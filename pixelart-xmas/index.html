@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>X-마스 픽셀아트 클래스</title>
+<!--
+  X-마스 픽셀아트 (저사양 7인치 태블릿용 경량판)
+  -----------------------------------------------------------
+  - 주제는 X-마스 하나만 있고, 단계(주인공 → 적 → 아이템)로 그립니다. 난이도는 16칸/26칸.
+  - 한 장짜리 HTML이라 이 파일 + xmas-game.html + guides/ 폴더만 있으면 실행됩니다.
+  - classroom-input-guard.js 는 기존 앱들과 같은 공용 파일을 같은 폴더에 두면 자동으로 쓰입니다(없어도 동작).
+  - 저장: localStorage (반+이름 별), 제출: Cloudinary unsigned upload (pixelart/{반})
+  - 가벼움을 위한 선택: 캔버스 2장(바닥=격자+가이드 / 위=그림)만 사용, 점 하나 찍을 때 그 칸만 다시 그림,
+    저장은 붓을 뗄 때만, 썸네일도 바뀐 것 하나만 갱신, 되돌리기는 20단계까지.
+-->
+<script src="classroom-input-guard.js" defer></script>
+<style>
+:root{
+  --paper:#fbf7ee; --ink:#2c2a26; --accent:#ff8a3d; --accent2:#3ec6a8; --accent3:#5b7fd1;
+  --panel:#fff; --line:#2c2a26; --danger:#e0524a;
+}
+*{box-sizing:border-box;}
+html,body{
+  height:100%; margin:0;
+  -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;
+  -webkit-tap-highlight-color:transparent;
+}
+input,select{ -webkit-user-select:text; user-select:text; }
+body{
+  font-family:'Segoe UI','Malgun Gothic',sans-serif; color:var(--ink);
+  background:var(--paper); overflow:hidden;
+}
+button{
+  font-family:inherit; cursor:pointer; border:2px solid var(--line); background:var(--panel);
+  color:var(--ink); border-radius:8px; padding:6px 10px; font-weight:700; font-size:14px;
+  box-shadow:2px 2px 0 var(--line); min-height:44px;
+}
+button:active{ transform:translate(2px,2px); box-shadow:none; }
+button:disabled{ opacity:.4; box-shadow:none; }
+button.accent{ background:var(--accent); color:#fff; }
+button.accent2{ background:var(--accent2); color:#fff; }
+button.toggled{ background:var(--ink); color:#fff; }
+input[type=text],select{
+  font-family:inherit; font-size:16px; padding:8px 10px; border:2px solid var(--line); border-radius:6px; width:100%;
+}
+.hidden{ display:none !important; }
+
+/* 시작 화면 */
+#entry-screen{ position:fixed; inset:0; display:flex; align-items:center; justify-content:center; overflow-y:auto; z-index:50; padding:8px; }
+.entry-card{
+  background:var(--panel); border:3px solid var(--line); border-radius:14px; box-shadow:6px 6px 0 var(--line);
+  padding:22px 30px; width:min(360px,94vw); text-align:center; margin:auto;
+}
+.entry-card h1{ font-size:24px; margin:0 0 2px; }
+.entry-card .sub{ font-size:13px; color:#8a8377; margin-bottom:6px; }
+.entry-card label{ display:block; text-align:left; font-size:13px; font-weight:700; margin:10px 0 4px; }
+.entry-card .start-btn{ width:100%; margin-top:16px; font-size:17px; padding:10px; }
+
+/* 모달 공통 */
+.modal-backdrop{ position:fixed; inset:0; background:rgba(44,42,38,.55); display:flex; align-items:center; justify-content:center; z-index:60; }
+.modal-card{
+  background:var(--panel); border:3px solid var(--line); border-radius:14px; box-shadow:6px 6px 0 var(--line);
+  padding:18px 20px; width:min(520px,94vw); max-height:94vh; overflow-y:auto; text-align:center;
+}
+.modal-card h2{ margin:0 0 10px; font-size:18px; }
+.diff-options{ display:flex; gap:10px; margin:12px 0; }
+.diff-btn{ flex:1; padding:14px 6px; font-size:15px; }
+.diff-btn small{ display:block; font-weight:400; color:#8a8377; margin-top:4px; }
+#guide-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+.gtile{
+  position:relative; border:3px solid var(--line); border-radius:10px; background:#fff; padding:4px 4px 0;
+  box-shadow:2px 2px 0 var(--line); min-height:0;
+}
+.gtile img{ width:100%; aspect-ratio:1/1; object-fit:contain; image-rendering:pixelated; background:#f3efe6; display:block; border-radius:4px; }
+.gtile .nm{ font-size:13px; padding:3px 0 4px; }
+.gtile.sel{ outline:4px solid var(--accent); }
+.gtile .used{ position:absolute; top:2px; right:4px; font-size:13px; color:#1d7a45; }
+
+/* 앱 화면 (7인치 가로: 위 48px / 아래 64px 고정, 가운데가 그림 칸) */
+#app-screen{ display:none; height:100vh; height:100dvh; flex-direction:column; }
+#app-screen.active{ display:flex; }
+.topbar{
+  height:48px; flex:0 0 auto; display:flex; align-items:center; gap:6px; padding:2px 8px;
+  background:var(--panel); border-bottom:3px solid var(--line);
+}
+.topbar button{ min-height:40px; padding:4px 10px; font-size:14px; }
+#who-label{ font-size:12px; font-weight:700; max-width:110px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#save-indicator{ font-size:11px; color:#2c9b6b; width:48px; flex:0 0 auto; }
+#stepper{ flex:1; display:flex; gap:4px; min-width:0; }
+.step{ flex:1; min-width:0; padding:2px 4px; font-size:13px; white-space:nowrap; }
+.step.current{ outline:3px solid var(--accent); outline-offset:1px; }
+.step.locked{ opacity:.45; }
+#minigame-btn.ready{ background:var(--accent2); color:#fff; animation:pulse 1s infinite alternate; }
+@keyframes pulse{ from{ transform:scale(1);} to{ transform:scale(1.07);} }
+#menu-pop{ position:fixed; top:50px; right:6px; z-index:70; background:#fff; border:3px solid var(--line); border-radius:10px; padding:8px; display:flex; flex-direction:column; gap:8px; box-shadow:4px 4px 0 var(--line); }
+
+.main-area{ flex:1; min-height:0; display:flex; }
+.side-tools{ flex:0 0 58px; display:flex; flex-direction:column; gap:6px; padding:6px; overflow-y:auto; background:var(--panel); border-right:3px solid var(--line); }
+.side-tools button{ width:46px; height:46px; padding:0; font-size:20px; }
+#canvas-area{ flex:1; min-width:0; overflow:auto; display:flex; background:#eee8d8; touch-action:none; }
+#canvas-stack{ position:relative; margin:auto; flex:0 0 auto; background:#fff; }
+#canvas-stack canvas{ position:absolute; left:0; top:0; display:block; }
+#draw-canvas{ touch-action:none; }
+#palette-panel{ flex:0 0 100px; padding:6px; overflow-y:auto; background:var(--panel); border-left:3px solid var(--line); display:flex; flex-direction:column; gap:6px; }
+#swatch-grid{ display:grid; grid-template-columns:repeat(2,1fr); gap:5px; }
+.swatch{ height:34px; border:2px solid var(--line); border-radius:6px; padding:0; min-height:0; box-shadow:none; }
+.swatch.sel{ outline:4px solid var(--accent); outline-offset:0; }
+#palette-panel button.pbtn{ font-size:12px; padding:4px 2px; }
+
+.bottombar{ height:64px; flex:0 0 auto; display:flex; align-items:center; gap:8px; padding:4px 8px; background:var(--panel); border-top:3px solid var(--line); }
+#frame-add-btn{ flex:0 0 auto; font-size:13px; }
+#frame-list{ flex:1; min-width:0; display:flex; gap:10px; overflow-x:auto; padding:6px 4px 2px; }
+.fthumb{ position:relative; flex:0 0 auto; width:48px; height:48px; border:2px solid var(--line); border-radius:6px; background:#fff; padding:0; min-height:0; box-shadow:none; }
+.fthumb canvas{ width:100%; height:100%; image-rendering:pixelated; display:block; }
+.fthumb.active{ outline:3px solid var(--accent); outline-offset:1px; }
+.fthumb .del{ position:absolute; top:-9px; right:-9px; width:22px; height:22px; border-radius:50%; background:var(--danger); color:#fff; border:2px solid var(--line); font-size:11px; display:flex; align-items:center; justify-content:center; }
+#prog{ flex:0 0 150px; font-size:12px; font-weight:700; }
+#prog-bar{ height:10px; border:2px solid var(--line); border-radius:6px; margin-top:4px; background:#fff; overflow:hidden; }
+#prog-bar i{ display:block; height:100%; width:0; background:var(--accent2); }
+
+.toast{ position:fixed; bottom:76px; left:50%; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 18px; border-radius:10px; font-weight:700; z-index:100; display:none; max-width:90vw; font-size:14px; text-align:center; }
+.toast.show{ display:block; }
+@media (max-width:760px){ .step .lbl{ display:none; } #who-label{ display:none; } }
+</style>
+</head>
+<body>
+
+<!-- 시작 화면: 이름 + 반만 고르면 시작 -->
+<div id="entry-screen">
+  <div class="entry-card">
+    <h1>🎄 X-마스 픽셀아트</h1>
+    <div class="sub">이름과 반을 선택하고 수업을 시작해요</div>
+    <label for="student-name">이름</label>
+    <input type="text" id="student-name" placeholder="예: 김민준" maxlength="10">
+    <label for="student-class">반</label>
+    <select id="student-class">
+      <option value="">반을 선택하세요</option>
+      <option value="신도림초A">신도림초 A반</option>
+      <option value="신도림초B">신도림초 B반</option>
+      <option value="등현초A">등현초 A반</option>
+      <option value="등현초B">등현초 B반</option>
+      <option value="신남초A">신남초 A반</option>
+      <option value="신남초B">신남초 B반</option>
+      <option value="신미림초A">신미림초 A반</option>
+      <option value="신미림초B">신미림초 B반</option>
+    </select>
+    <button class="accent start-btn" id="start-btn">🎨 수업 시작하기</button>
+  </div>
+</div>
+
+<!-- 난이도 선택 -->
+<div class="modal-backdrop hidden" id="diff-modal">
+  <div class="modal-card" style="width:min(420px,94vw);">
+    <h2 id="diff-modal-title">난이도를 선택하세요</h2>
+    <div class="diff-options">
+      <button class="diff-btn" data-size="16">16 × 16<small>초급</small></button>
+      <button class="diff-btn" data-size="26">26 × 26<small>중급</small></button>
+    </div>
+    <button id="diff-continue-btn" class="hidden accent2" style="width:100%;">이어서 그리기</button>
+  </div>
+</div>
+
+<!-- 가이드 고르기 (큰 그림으로) -->
+<div class="modal-backdrop hidden" id="guide-modal">
+  <div class="modal-card">
+    <h2 id="guide-title">무엇을 그릴까요?</h2>
+    <div id="guide-grid"></div>
+    <button id="guide-close" class="accent" style="width:100%;margin-top:12px;">✓ 이걸로 그릴래요</button>
+  </div>
+</div>
+
+<!-- 확인창 (네이티브 confirm은 전체화면이 풀려서 직접 만듦) -->
+<div class="modal-backdrop hidden" id="custom-confirm-modal">
+  <div class="modal-card" style="width:300px;">
+    <div id="custom-confirm-message" style="font-size:15px; line-height:1.6; margin-bottom:14px;"></div>
+    <div style="display:flex; gap:10px;">
+      <button id="custom-confirm-cancel" style="flex:1;">취소</button>
+      <button id="custom-confirm-ok" class="accent" style="flex:1;">확인</button>
+    </div>
+  </div>
+</div>
+
+<!-- 앱 화면 -->
+<div id="app-screen">
+  <div class="topbar">
+    <span id="who-label"></span>
+    <div id="stepper">
+      <button class="step" id="step-0" data-stage="0">🎅<span class="lbl"> 주인공</span> <b></b></button>
+      <button class="step" id="step-1" data-stage="1">👾<span class="lbl"> 적</span> <b></b></button>
+      <button class="step" id="step-2" data-stage="2">🎁<span class="lbl"> 아이템</span> <b></b></button>
+    </div>
+    <span id="save-indicator"></span>
+    <button id="minigame-btn" disabled title="주인공·적·아이템을 1종씩 그리면 열려요">🎮 게임</button>
+    <button class="accent" id="submit-btn">📤 제출</button>
+    <button id="menu-btn" title="메뉴">⋯</button>
+  </div>
+  <div id="menu-pop" class="hidden">
+    <button id="new-btn">🆕 새 작품</button>
+    <button id="fullscreen-btn">⛶ 전체화면</button>
+  </div>
+
+  <div class="main-area">
+    <div class="side-tools">
+      <button id="tool-pencil" class="toggled" title="연필">✏️</button>
+      <button id="tool-fill" title="채우기">🪣</button>
+      <button id="tool-eraser" title="지우개">🧽</button>
+      <button id="undo-btn" title="되돌리기">↩️</button>
+      <button id="redo-btn" title="다시 하기">↪️</button>
+      <button id="zoom-btn" title="확대/축소">🔍</button>
+    </div>
+    <div id="canvas-area">
+      <div id="canvas-stack">
+        <canvas id="bg-canvas"></canvas>
+        <canvas id="draw-canvas"></canvas>
+      </div>
+    </div>
+    <div id="palette-panel">
+      <div id="swatch-grid"></div>
+      <button class="pbtn" id="guide-pick-btn">🖼 가이드<br>바꾸기</button>
+      <button class="pbtn toggled" id="guide-toggle-btn">👁 가이드 켬</button>
+    </div>
+  </div>
+
+  <div class="bottombar">
+    <button id="frame-add-btn" class="accent2">➕ 적 추가</button>
+    <div id="frame-list"></div>
+    <div id="prog"><div id="prog-text">그림 0/20칸</div><div id="prog-bar"><i></i></div></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script>
+(function(){
+"use strict";
+
+/* ===== 0. 설정 ===== */
+const CLOUDINARY_URL = "https://api.cloudinary.com/v1_1/qmbonapf/image/upload";
+const CLOUDINARY_UPLOAD_PRESET = "stickman";
+const TOPIC = "xmas";            // 주제는 하나뿐 (저장 키에 그대로 사용 → 게임 파일과 같은 키)
+const EXPORT_CELL = 32;          // 제출 이미지 한 칸 크기
+const MAX_HISTORY = 20;          // 되돌리기 단계 (메모리 절약)
+const MIN_PIXELS = 20;           // 이 칸 수 이상 채워야 "그린 것"
+const ZOOM_FACTOR = 1.5;         // 확대 버튼 배율 (한 단계만)
+
+// 16색 고정 팔레트 (X-마스용: 흰색·진한 초록·진한 빨강·분홍 포함)
+const PALETTE = [
+  "#000000","#888888","#ffffff","#ffcc99",
+  "#8b5a2b","#e74c3c","#a02323","#f39c12",
+  "#f1c40f","#2ecc71","#1e8449","#3ec6a8",
+  "#3498db","#2c3e50","#9b59b6","#f8b4c8"
+];
+
+// 단계(역할) 정보
+const STAGES = [
+  { role:"hero",  max:1, emoji:"🎅", label:"주인공", pick:"🎅 주인공을 골라요!",            add:"" },
+  { role:"enemy", max:3, emoji:"👾", label:"적",     pick:"👾 어떤 적을 그릴까요?",          add:"➕ 적 추가" },
+  { role:"item",  max:6, emoji:"🎁", label:"아이템", pick:"🎁 어떤 아이템을 그릴까요?",      add:"➕ 아이템 추가" }
+];
+
+// 가이드 이미지 (초급 16 / 중급 26) — 단계별로 다른 목록
+const G = (role, size, items)=> items.map(([k,label])=>({ id:`${size}_${role}_${k}`, label, src:`guides/xmas/${size}_${role}_${k}.png` }));
+const GUIDES = {
+  hero: {
+    16: G("hero",16,[["santa","산타"],["cookie","쿠키몬"]]),
+    26: G("hero",26,[["santa1","산타 1"],["santa2","산타 2"]])
+  },
+  enemy: {
+    16: G("enemy",16,[["bigbird","빅버드"],["oscar","오스카"],["cookiemonster","쿠키몬스터"]]),
+    26: G("enemy",26,[["grinch","그린치"],["evilsnowman","악당 눈사람"],["icemonster","얼음 몬스터"]])
+  },
+  item: {
+    16: G("item",16,[["stocking","양말"],["bell","종"],["tree","트리"],["candycane","지팡이사탕"],["star","별"],["gift","선물"]]),
+    26: G("item",26,[["stocking","양말"],["bell","종"],["tree","트리"],["candycane","지팡이사탕"],["ornament","장식 볼"],["gift","선물"]])
+  }
+};
+
+/* ===== 1. 상태 ===== */
+let state = null;          // { studentName, className, topic, size, frames[], roles[], frameGuides[], currentFrame, guideOn, submitted, gamePlayed }
+let history = [], redoStack = [];
+let tool = "pencil", color = PALETTE[0];
+let zoomed = false, cell = 16;
+let strokeChanged = false;
+const $ = (id)=> document.getElementById(id);
+const bg = $("bg-canvas"), draw = $("draw-canvas");
+const bctx = bg.getContext("2d"), dctx = draw.getContext("2d");
+const grayCache = {};      // 가이드 이미지를 회색으로 바꾼 결과 (한 번만 계산)
+let guideCanvas = null;    // 지금 프레임의 회색 가이드
+
+function newProject(size, name, cls){
+  const first = (GUIDES.hero[size] && GUIDES.hero[size][0]) ? GUIDES.hero[size][0].id : null;
+  return { studentName:name, className:cls, topic:TOPIC, size,
+    frames:[ new Array(size*size).fill(null) ], roles:["hero"], frameGuides:[first],
+    currentFrame:0, guideOn:true, submitted:false, updatedAt:Date.now() };
+}
+function storageKey(cls,name){ return `pixelart_project_${cls}_${name}_${TOPIC}`; }
+function roleOf(i){ return (state.roles && state.roles[i]) || (i === 0 ? "hero" : "enemy"); }
+function stageIdx(role){ const k = STAGES.findIndex(s=>s.role===role); return k<0?1:k; }
+function filled(p){ let n=0; for(let i=0;i<p.length;i++) if(p[i]) n++; return n; }
+function pixels(){ return state.frames[state.currentFrame]; }
+function guideList(role){ return (GUIDES[role||roleOf(state.currentFrame)]||{})[state.size] || []; }
+
+/* ===== 2. 작은 도우미 ===== */
+function showToast(msg, ms){
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(showToast._t); showToast._t = setTimeout(()=> t.classList.remove("show"), ms||2400);
+}
+function showConfirm(message, onOk){
+  const m = $("custom-confirm-modal"), ok = $("custom-confirm-ok"), no = $("custom-confirm-cancel");
+  $("custom-confirm-message").textContent = message; m.classList.remove("hidden");
+  function done(){ m.classList.add("hidden"); ok.onclick = no.onclick = null; }
+  ok.onclick = ()=>{ done(); onOk(); }; no.onclick = done;
+}
+// 어떤 환경에서도 같은 순서로 저장되도록 "붓을 뗄 때/프레임 바꿀 때"만 저장 (0.5초 뒤 한 번)
+let saveTimer = null, pendingSave = false;
+function doSave(){
+  pendingSave = false; clearTimeout(saveTimer);
+  try{
+    state.updatedAt = Date.now();
+    localStorage.setItem(storageKey(state.className,state.studentName), JSON.stringify(state));
+    $("save-indicator").textContent = "✓ 저장";
+  }catch(e){ $("save-indicator").textContent = "⚠ 저장실패"; }
+}
+function scheduleSave(){
+  pendingSave = true; $("save-indicator").textContent = "…";
+  clearTimeout(saveTimer); saveTimer = setTimeout(doSave, 500);
+}
+function flushSave(){ if(pendingSave && state) doSave(); }
+window.addEventListener("pagehide", flushSave);
+window.addEventListener("beforeunload", flushSave);
+window.addEventListener("pageshow", (e)=>{ // 뒤로가기로 돌아왔을 때 저장된 최신 내용으로 맞춤
+  if(e.persisted && state && $("app-screen").classList.contains("active")){
+    try{ const raw = localStorage.getItem(storageKey(state.className,state.studentName)); if(raw){ state = JSON.parse(raw); fixState(); loadAll(); } }catch(err){}
+  }
+});
+document.addEventListener("contextmenu", e=> e.preventDefault()); // 길게 눌러서 메뉴/글자선택 방지
+
+/* ===== 3. 시작 화면 ===== */
+function enterKiosk(){
+  try{
+    if(window.ClassroomInputGuard && typeof window.ClassroomInputGuard.enterKioskMode === "function") window.ClassroomInputGuard.enterKioskMode();
+    else if(document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{});
+  }catch(e){}
+}
+let pending = null;
+$("start-btn").addEventListener("click", ()=>{
+  const name = $("student-name").value.trim(), cls = $("student-class").value;
+  if(!name){ showToast("이름을 입력해주세요"); return; }
+  if(!cls){ showToast("반을 선택해주세요"); return; }
+  enterKiosk();
+  $("entry-screen").classList.add("hidden");
+  $("who-label").textContent = `${cls} · ${name}`;
+  let can = false;
+  try{ const raw = localStorage.getItem(storageKey(cls,name)); can = !!raw && !JSON.parse(raw).gamePlayed; }catch(e){} // 게임을 끝낸 작품은 이어 그리기 잠금
+  openDiff(cls, name, can);
+});
+function openDiff(cls, name, can){
+  pending = { cls, name };
+  $("diff-modal").classList.remove("hidden");
+  $("diff-continue-btn").classList.toggle("hidden", !can);
+  $("diff-modal-title").textContent = can ? "새로 시작할까요, 이어서 그릴까요?" : "난이도를 선택하세요";
+}
+document.querySelectorAll(".diff-btn").forEach(b=> b.addEventListener("click", ()=>{
+  state = newProject(parseInt(b.dataset.size,10), pending.name, pending.cls);
+  $("diff-modal").classList.add("hidden"); startApp(true);
+}));
+$("diff-continue-btn").addEventListener("click", ()=>{
+  try{ state = JSON.parse(localStorage.getItem(storageKey(pending.cls,pending.name))); }catch(e){ state = null; }
+  if(!state) return;
+  $("diff-modal").classList.add("hidden"); startApp(false);
+});
+
+// 저장 데이터가 빠졌거나 어긋나 있어도 안전하게 복구
+function fixState(){
+  state.topic = TOPIC;
+  if(!Array.isArray(state.roles)) state.roles = [];
+  if(!Array.isArray(state.frameGuides)) state.frameGuides = [];
+  while(state.roles.length < state.frames.length) state.roles.push(state.roles.length===0 ? "hero" : "enemy");
+  state.roles.length = state.frames.length; state.roles[0] = "hero";
+  while(state.frameGuides.length < state.frames.length) state.frameGuides.push(null);
+  state.frameGuides.length = state.frames.length;
+  if(!(state.currentFrame >= 0 && state.currentFrame < state.frames.length)) state.currentFrame = 0;
+  if(state.guideOn === undefined) state.guideOn = true;
+}
+function startApp(isNew){
+  fixState();
+  $("app-screen").classList.add("active");
+  buildPalette();
+  loadAll();
+  if(isNew) openGuidePicker(); // 새 작품은 먼저 주인공 고르기
+  scheduleSave();
+}
+
+/* ===== 4. 팔레트/도구 ===== */
+function buildPalette(){
+  const g = $("swatch-grid"); g.innerHTML = "";
+  PALETTE.forEach((c,i)=>{
+    const b = document.createElement("button");
+    b.className = "swatch" + (c===color ? " sel" : ""); b.style.background = c; b.title = c;
+    b.addEventListener("click", ()=>{
+      color = c; if(tool === "eraser") tool = "pencil";
+      g.querySelectorAll(".swatch").forEach(s=> s.classList.toggle("sel", s===b)); updateTools();
+    });
+    g.appendChild(b);
+  });
+}
+function updateTools(){
+  $("tool-pencil").classList.toggle("toggled", tool==="pencil");
+  $("tool-fill").classList.toggle("toggled", tool==="fill");
+  $("tool-eraser").classList.toggle("toggled", tool==="eraser");
+  $("zoom-btn").classList.toggle("toggled", zoomed);
+}
+$("tool-pencil").onclick = ()=>{ tool="pencil"; updateTools(); };
+$("tool-fill").onclick   = ()=>{ tool="fill"; updateTools(); };
+$("tool-eraser").onclick = ()=>{ tool="eraser"; updateTools(); };
+$("zoom-btn").onclick = ()=>{ zoomed = !zoomed; updateTools(); layout(); showToast(zoomed ? "🔍 확대: 손가락 두 개로 끌어서 움직여요" : "🔍 화면에 맞춤", 1800); };
+function pushHistory(){ history.push(pixels().slice()); if(history.length > MAX_HISTORY) history.shift(); redoStack = []; }
+$("undo-btn").onclick = ()=>{ if(!history.length) return; redoStack.push(pixels().slice()); state.frames[state.currentFrame] = history.pop(); drawAll(); afterEdit(); };
+$("redo-btn").onclick = ()=>{ if(!redoStack.length) return; history.push(pixels().slice()); state.frames[state.currentFrame] = redoStack.pop(); drawAll(); afterEdit(); };
+
+/* ===== 5. 캔버스 (바닥: 격자+가이드 / 위: 그림) ===== */
+function layout(){
+  if(!state) return;
+  const area = $("canvas-area");
+  const avail = Math.min(area.clientWidth, area.clientHeight) - 12;
+  let fit = Math.floor(avail / state.size); if(fit < 8) fit = 8;
+  cell = zoomed ? Math.floor(fit * ZOOM_FACTOR) : fit;
+  const px = cell * state.size;
+  [bg, draw, $("canvas-stack")].forEach(el=>{ el.width = px; el.height = px; });
+  $("canvas-stack").style.width = px + "px"; $("canvas-stack").style.height = px + "px";
+  [bg, draw].forEach(c=>{ c.style.width = px + "px"; c.style.height = px + "px"; });
+  drawBg(); drawAll();
+}
+function drawBg(){
+  const px = cell * state.size;
+  bctx.clearRect(0,0,px,px);
+  if(state.guideOn && guideCanvas){ bctx.globalAlpha = 0.3; bctx.drawImage(guideCanvas, 0, 0, px, px); bctx.globalAlpha = 1; }
+  bctx.strokeStyle = "#d9d3c6"; bctx.lineWidth = 1; bctx.beginPath();
+  for(let i=0;i<=state.size;i++){ const p = i*cell + 0.5; bctx.moveTo(p,0); bctx.lineTo(p,px); bctx.moveTo(0,p); bctx.lineTo(px,p); }
+  bctx.stroke(); // 격자는 선 전체를 한 번에 그림
+}
+function drawAll(){
+  const px = cell * state.size; dctx.clearRect(0,0,px,px);
+  const p = pixels(), n = state.size;
+  for(let y=0;y<n;y++) for(let x=0;x<n;x++){ const c = p[y*n+x]; if(c){ dctx.fillStyle = c; dctx.fillRect(x*cell, y*cell, cell, cell); } }
+}
+function drawCell(x,y){ // 점 하나만 다시 그림 (전체를 다시 그리지 않음)
+  const c = pixels()[y*state.size+x];
+  dctx.clearRect(x*cell, y*cell, cell, cell);
+  if(c){ dctx.fillStyle = c; dctx.fillRect(x*cell, y*cell, cell, cell); }
+}
+// 가이드를 회색으로: 이미지당 한 번만 계산해서 보관
+function loadGuide(){
+  guideCanvas = null;
+  const id = state.frameGuides[state.currentFrame];
+  const g = guideList().find(x=> x.id === id);
+  if(!g){ drawBg(); return; }
+  if(grayCache[g.src]){ guideCanvas = grayCache[g.src]; drawBg(); return; }
+  const img = new Image();
+  img.onload = ()=>{
+    const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+    const x = c.getContext("2d"); x.drawImage(img,0,0);
+    try{
+      const d = x.getImageData(0,0,c.width,c.height), a = d.data;
+      for(let i=0;i<a.length;i+=4){ const l = (a[i]*0.3 + a[i+1]*0.59 + a[i+2]*0.11)|0; a[i]=a[i+1]=a[i+2]=l; }
+      x.putImageData(d,0,0);
+    }catch(e){}
+    grayCache[g.src] = c;
+    if(state.frameGuides[state.currentFrame] === id){ guideCanvas = c; drawBg(); }
+  };
+  img.onerror = ()=>{ drawBg(); };
+  img.src = g.src;
+  drawBg();
+}
+function loadAll(){ layout(); loadGuide(); renderFrames(); updateUI(); updateTools(); $("guide-toggle-btn").textContent = state.guideOn ? "👁 가이드 켬" : "👁 가이드 끔"; $("guide-toggle-btn").classList.toggle("toggled", state.guideOn); }
+window.addEventListener("resize", ()=>{ if(state) layout(); });
+
+/* ===== 6. 그리기 (포인터) ===== */
+const ptrs = new Map(); let drawing = false, last = null, panStart = null, rect = null;
+function cellAt(e){
+  const x = Math.floor((e.clientX - rect.left) / cell), y = Math.floor((e.clientY - rect.top) / cell), n = state.size;
+  return (x<0||y<0||x>=n||y>=n) ? null : {x,y};
+}
+function paint(x,y){
+  const i = y*state.size+x, v = tool==="eraser" ? null : color, p = pixels();
+  if(p[i] === v) return; p[i] = v; strokeChanged = true; drawCell(x,y);
+}
+function line(a,b){ // 손가락을 빨리 움직여도 빈 칸이 생기지 않게 두 점 사이를 이어줌
+  let x0=a.x,y0=a.y; const x1=b.x,y1=b.y, dx=Math.abs(x1-x0), dy=-Math.abs(y1-y0), sx=x0<x1?1:-1, sy=y0<y1?1:-1; let err=dx+dy;
+  for(;;){ paint(x0,y0); if(x0===x1&&y0===y1) break; const e2=2*err; if(e2>=dy){ err+=dy; x0+=sx; } if(e2<=dx){ err+=dx; y0+=sy; } }
+}
+function fillArea(sx,sy){
+  const p = pixels(), n = state.size, v = color, t = p[sy*n+sx]; if(t === v) return;
+  const st = [[sx,sy]];
+  while(st.length){ const [x,y] = st.pop(); if(x<0||y<0||x>=n||y>=n) continue; const i=y*n+x; if(p[i]!==t) continue; p[i]=v; st.push([x+1,y],[x-1,y],[x,y+1],[x,y-1]); }
+  strokeChanged = true; drawAll();
+}
+draw.addEventListener("pointerdown", (e)=>{
+  e.preventDefault(); try{ draw.setPointerCapture(e.pointerId); }catch(_){}
+  ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if(ptrs.size >= 2){ // 두 손가락 = 화면 이동 (그리던 건 멈춤)
+    drawing = false; const a=[...ptrs.values()]; const ar=$("canvas-area");
+    panStart = { mx:(a[0].x+a[1].x)/2, my:(a[0].y+a[1].y)/2, sl:ar.scrollLeft, st:ar.scrollTop }; return;
+  }
+  rect = draw.getBoundingClientRect();
+  const c = cellAt(e); if(!c) return;
+  pushHistory(); strokeChanged = false;
+  if(tool === "fill"){ fillArea(c.x,c.y); endStroke(); return; }
+  drawing = true; last = c; paint(c.x,c.y);
+});
+draw.addEventListener("pointermove", (e)=>{
+  if(!ptrs.has(e.pointerId)) return;
+  ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if(panStart && ptrs.size >= 2){
+    const a=[...ptrs.values()], ar=$("canvas-area");
+    ar.scrollLeft = panStart.sl - ((a[0].x+a[1].x)/2 - panStart.mx); ar.scrollTop = panStart.st - ((a[0].y+a[1].y)/2 - panStart.my); return;
+  }
+  if(!drawing) return;
+  const c = cellAt(e); if(!c) return;
+  if(!last || c.x!==last.x || c.y!==last.y){ line(last||c, c); last = c; }
+});
+function endPtr(e){
+  ptrs.delete(e.pointerId);
+  if(ptrs.size < 2) panStart = null;
+  if(drawing && ptrs.size === 0){ drawing = false; endStroke(); }
+}
+draw.addEventListener("pointerup", endPtr);
+draw.addEventListener("pointercancel", endPtr);
+function endStroke(){
+  if(!strokeChanged){ history.pop(); return; } // 아무것도 안 바뀌었으면 되돌리기 기록도 취소
+  afterEdit();
+}
+// 그림이 바뀐 뒤: 썸네일 1개만 갱신 + 진행 표시 + 저장
+function afterEdit(){ refreshThumb(state.currentFrame); updateUI(); scheduleSave(); }
+
+/* ===== 7. 단계 / 프레임 규칙 ===== */
+function readyIdx(role){ const o=[]; state.frames.forEach((f,i)=>{ if(roleOf(i)===role && filled(f)>=MIN_PIXELS) o.push(i); }); return o; }
+function gameReady(){ return readyIdx("hero").length>=1 && readyIdx("enemy").length>=1 && readyIdx("item").length>=1; }
+function unlocked(n){ return n===0 || (n===1 && readyIdx("hero").length>=1) || (n===2 && readyIdx("hero").length>=1 && readyIdx("enemy").length>=1); }
+function lockMsg(n){ return n===1 ? `🎅 주인공을 ${MIN_PIXELS}칸 이상 그려야 2단계가 열려요!` : `👾 적을 1종 이상(${MIN_PIXELS}칸 이상) 그려야 3단계가 열려요!`; }
+function countRole(role){ return state.frames.filter((_,i)=> roleOf(i)===role).length; }
+function defaultGuide(role){ // 같은 단계에서 아직 안 쓴 가이드를 먼저 줌
+  const list = guideList(role); if(!list.length) return null;
+  const used = state.frames.map((_,i)=> roleOf(i)===role ? state.frameGuides[i] : null);
+  return (list.find(g=> !used.includes(g.id)) || list[0]).id;
+}
+function insertFrame(role, px){ // 같은 역할 그룹의 맨 끝에 넣음 → 주인공 → 적 → 아이템 순서가 항상 유지됨
+  let at = state.frames.length;
+  for(let i=state.frames.length-1;i>=0;i--) if(roleOf(i)===role){ at=i+1; break; }
+  state.frames.splice(at,0,px); state.roles.splice(at,0,role); state.frameGuides.splice(at,0,defaultGuide(role));
+  switchFrame(at); openGuidePicker(); scheduleSave();
+}
+function canAdd(role){
+  const st = STAGES[stageIdx(role)];
+  if(countRole(role) >= st.max){ showToast(role==="hero" ? "🎅 주인공은 1명만 그려요! 위에서 ② 적을 눌러보세요" : `${st.emoji} ${st.label}은(는) 최대 ${st.max}개까지 그릴 수 있어요!`); return false; }
+  const lack = state.frames.findIndex((f,i)=> roleOf(i)===role && filled(f)<MIN_PIXELS);
+  if(lack !== -1){ showToast(`${st.emoji} 지금 그림을 ${MIN_PIXELS}칸 이상 채워야 다음을 만들 수 있어요! (지금 ${filled(state.frames[lack])}칸)`); return false; }
+  return true;
+}
+function canDelete(i){
+  if(roleOf(i)==="enemy" && countRole("item")>0 && countRole("enemy")<=1){ showToast("👾 아이템을 그린 뒤에는 적이 1종 이상 남아있어야 해요!"); return false; }
+  return true;
+}
+function switchFrame(i){
+  state.currentFrame = i; history = []; redoStack = [];
+  layout(); loadGuide(); renderFrames(); updateUI();
+}
+function goStage(n){
+  if(!unlocked(n)){ showToast(lockMsg(n)); return; }
+  const role = STAGES[n].role, first = state.frames.findIndex((_,i)=> roleOf(i)===role);
+  if(first === -1){ insertFrame(role, new Array(state.size*state.size).fill(null)); return; }
+  switchFrame(first);
+}
+document.querySelectorAll(".step").forEach(b=> b.addEventListener("click", ()=> goStage(parseInt(b.dataset.stage,10))));
+$("frame-add-btn").addEventListener("click", ()=>{
+  const role = roleOf(state.currentFrame); if(!canAdd(role)) return;
+  insertFrame(role, new Array(state.size*state.size).fill(null));
+});
+
+/* ===== 8. 아래 프레임 막대 (지금 단계의 그림만) / 위 단계 표시 ===== */
+const thumbs = {};
+function paintThumb(c, p){
+  const n = state.size, x = c.getContext("2d"); x.clearRect(0,0,n,n);
+  for(let i=0;i<p.length;i++) if(p[i]){ x.fillStyle = p[i]; x.fillRect(i%n, (i/n)|0, 1, 1); }
+}
+function renderFrames(){
+  const list = $("frame-list"); list.innerHTML = ""; for(const k in thumbs) delete thumbs[k];
+  const role = roleOf(state.currentFrame);
+  state.frames.forEach((p,i)=>{
+    if(roleOf(i) !== role) return;
+    const b = document.createElement("button"); b.className = "fthumb" + (i===state.currentFrame ? " active" : "");
+    const c = document.createElement("canvas"); c.width = state.size; c.height = state.size; paintThumb(c,p); b.appendChild(c); thumbs[i] = c;
+    if(i !== 0){
+      const d = document.createElement("span"); d.className = "del"; d.textContent = "✕";
+      d.addEventListener("click", (e)=>{ e.stopPropagation(); if(!canDelete(i)) return;
+        showConfirm("이 그림을 삭제할까요?", ()=>{
+          const role = roleOf(i);
+          state.frames.splice(i,1); state.roles.splice(i,1); state.frameGuides.splice(i,1);
+          // 지운 뒤에도 같은 단계에 머물도록: 같은 역할 그림 중 가까운 것으로 이동(없으면 앞 단계)
+          const same = state.frames.map((_,k)=>k).filter(k=> roleOf(k)===role);
+          const next = same.length ? (same.find(k=> k>=i) !== undefined ? same.find(k=> k>=i) : same[same.length-1]) : Math.max(0,i-1);
+          switchFrame(next); scheduleSave();
+        }); });
+      b.appendChild(d);
+    }
+    b.addEventListener("click", ()=>{ if(i !== state.currentFrame) switchFrame(i); });
+    list.appendChild(b);
+  });
+  const st = STAGES[stageIdx(role)];
+  $("frame-add-btn").textContent = st.add || "➕";
+  $("frame-add-btn").classList.toggle("hidden", role === "hero");
+}
+function refreshThumb(i){ if(thumbs[i]) paintThumb(thumbs[i], state.frames[i]); }
+let prevUnlock = [true,false,false];
+function updateUI(){
+  const cur = stageIdx(roleOf(state.currentFrame));
+  STAGES.forEach((st,n)=>{
+    const b = $("step-"+n), r = readyIdx(st.role).length;
+    b.classList.toggle("current", n===cur); b.classList.toggle("locked", !unlocked(n));
+    b.querySelector("b").textContent = !unlocked(n) ? "🔒" : (n===0 ? (r?"✓":"") : `${r}/${st.max}`);
+  });
+  const nf = filled(pixels());
+  $("prog-text").textContent = `${STAGES[cur].emoji} 그림 ${Math.min(nf,MIN_PIXELS)}/${MIN_PIXELS}칸 ${nf>=MIN_PIXELS?"✓":""}`;
+  $("prog-bar").firstElementChild.style.width = Math.min(100, nf/MIN_PIXELS*100) + "%";
+  const ready = gameReady(); $("minigame-btn").disabled = !ready; $("minigame-btn").classList.toggle("ready", ready);
+  [1,2].forEach(n=>{ const u = unlocked(n); if(u && !prevUnlock[n]) showToast(`${STAGES[n].emoji} ${n+1}단계가 열렸어요! 위에서 눌러보세요`, 3000); prevUnlock[n] = u; });
+}
+
+/* ===== 9. 가이드 고르기 / 켜고 끄기 ===== */
+function openGuidePicker(){
+  const role = roleOf(state.currentFrame), list = guideList(role), grid = $("guide-grid"); grid.innerHTML = "";
+  $("guide-title").textContent = STAGES[stageIdx(role)].pick;
+  if(!list.length){ grid.innerHTML = '<div style="grid-column:1/-1;font-size:13px;color:#8a8377;">이 난이도에는 가이드가 아직 없어요. 자유롭게 그려요!</div>'; }
+  const mine = state.frameGuides[state.currentFrame];
+  list.forEach(g=>{
+    const t = document.createElement("button"); t.className = "gtile" + (g.id===mine ? " sel" : "");
+    t.innerHTML = `<img src="${g.src}" alt=""><div class="nm">${g.label}</div>`;
+    if(state.frames.some((_,i)=> i!==state.currentFrame && state.frameGuides[i]===g.id && roleOf(i)===role)) t.insertAdjacentHTML("beforeend",'<span class="used">✓</span>');
+    t.addEventListener("click", ()=>{ state.frameGuides[state.currentFrame] = g.id; grid.querySelectorAll(".gtile").forEach(x=> x.classList.toggle("sel", x===t)); loadGuide(); scheduleSave(); });
+    grid.appendChild(t);
+  });
+  $("guide-modal").classList.remove("hidden");
+}
+$("guide-close").onclick = ()=> $("guide-modal").classList.add("hidden");
+$("guide-pick-btn").onclick = openGuidePicker;
+$("guide-toggle-btn").onclick = ()=>{
+  state.guideOn = !state.guideOn; $("guide-toggle-btn").textContent = state.guideOn ? "👁 가이드 켬" : "👁 가이드 끔";
+  $("guide-toggle-btn").classList.toggle("toggled", state.guideOn); drawBg(); scheduleSave();
+};
+
+/* ===== 10. 메뉴 ===== */
+$("menu-btn").onclick = (e)=>{ e.stopPropagation(); $("menu-pop").classList.toggle("hidden"); };
+document.addEventListener("pointerdown", (e)=>{ if(!e.target.closest("#menu-pop") && e.target.id !== "menu-btn") $("menu-pop").classList.add("hidden"); });
+$("fullscreen-btn").onclick = ()=>{
+  $("menu-pop").classList.add("hidden");
+  if(document.fullscreenElement) document.exitFullscreen().catch(()=>{}); else enterKiosk();
+};
+$("new-btn").onclick = ()=>{
+  $("menu-pop").classList.add("hidden");
+  showConfirm("새 작품을 시작하면 지금 그림은 저장된 채로 남고, 새 캔버스가 열려요. 계속할까요?", ()=>{
+    flushSave(); $("app-screen").classList.remove("active"); openDiff(state.className, state.studentName, false);
+  });
+};
+
+/* ===== 11. 제출 (주인공+적+아이템을 한 장으로 합쳐서 업로드) ===== */
+function buildSubmitBlob(cb){
+  const h = readyIdx("hero")[0], e = readyIdx("enemy")[0], it = readyIdx("item")[0];
+  const panel = state.size*EXPORT_CELL, gap = 24, nameH = 36, labelH = 44, W = panel*3+gap*4, H = nameH+panel+labelH+gap/2;
+  const c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d");
+  x.fillStyle = "#fff"; x.fillRect(0,0,W,H);
+  x.fillStyle = "#2c2a26"; x.font = "bold 20px sans-serif"; x.textAlign = "left"; x.fillText(`${state.className} ${state.studentName} · X-마스`, gap, 26);
+  [[h,"🎅 주인공"],[e,"👾 적"],[it,"🎁 아이템"]].forEach(([idx,label],k)=>{
+    const ox = gap + k*(panel+gap), oy = nameH;
+    x.fillStyle = "#f3efe6"; x.fillRect(ox,oy,panel,panel);
+    const p = state.frames[idx], n = state.size;
+    for(let i=0;i<p.length;i++) if(p[i]){ x.fillStyle = p[i]; x.fillRect(ox+(i%n)*EXPORT_CELL, oy+((i/n)|0)*EXPORT_CELL, EXPORT_CELL, EXPORT_CELL); }
+    x.fillStyle = "#2c2a26"; x.font = "bold 22px sans-serif"; x.textAlign = "center"; x.fillText(label, ox+panel/2, oy+panel+30);
+  });
+  c.toBlob(cb, "image/png");
+}
+async function upload(blob, suffix){
+  const f = new FormData();
+  f.append("file", blob, `${state.studentName}_${suffix}.png`); f.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
+  f.append("folder", `pixelart/${state.className}`); f.append("context", `student=${state.studentName}`);
+  const r = await fetch(CLOUDINARY_URL, { method:"POST", body:f }); if(!r.ok) throw new Error("upload"); await r.json();
+}
+$("submit-btn").addEventListener("click", ()=>{
+  if(!gameReady()){ showToast(`🎄 주인공·적·아이템을 1종씩, ${MIN_PIXELS}칸 이상 그려야 제출할 수 있어요!`); return; }
+  showConfirm("주인공 + 적 + 아이템을 한 장으로 합쳐서 선생님께 제출할까요?", ()=>{
+    $("submit-btn").disabled = true;
+    buildSubmitBlob(async (blob)=>{
+      try{
+        if(!blob) throw new Error("blob");
+        await upload(blob, "xmas"); state.submitted = true; scheduleSave(); showToast("🎉 제출 완료! 잘했어요", 3500);
+      }catch(err){ showToast("⚠️ 제출에 실패했어요. 다시 시도해주세요"); }
+      finally{ $("submit-btn").disabled = false; }
+    });
+  });
+});
+$("minigame-btn").addEventListener("click", ()=>{
+  if(!gameReady()){ showToast("🎄 주인공·적·아이템을 1종씩 그려야 게임이 열려요!"); return; }
+  flushSave();
+  location.href = `xmas-game.html?class=${encodeURIComponent(state.className)}&name=${encodeURIComponent(state.studentName)}&topic=${TOPIC}`;
+});
+
+/* ===== 12. 게임에서 "그림 그리기로 나가기"로 돌아올 때 바로 그림 화면으로 ===== */
+(function resumeFromGame(){
+  const p = new URLSearchParams(location.search);
+  if(p.get("resume") !== "1") return;
+  const cls = p.get("class")||"", name = p.get("name")||""; if(!cls || !name) return;
+  try{
+    const raw = localStorage.getItem(storageKey(cls,name)); if(!raw) return;
+    state = JSON.parse(raw); $("who-label").textContent = `${cls} · ${name}`;
+    $("entry-screen").classList.add("hidden"); startApp(false);
+  }catch(e){}
+})();
+
+})();
+</script>
+</body>
+</html>

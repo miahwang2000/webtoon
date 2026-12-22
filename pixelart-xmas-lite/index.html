@@ -215,7 +215,7 @@ input[type=text],select{
       <button class="step" id="step-2" data-stage="2">🎁<span class="lbl"> 아이템</span> <b></b></button>
     </div>
     <span id="save-indicator"></span>
-    <button id="minigame-btn" disabled title="주인공·적·아이템을 1종씩 그리면 열려요">🎮 게임</button>
+    <button id="minigame-btn" disabled title="주인공·적·아이템을 그리고 제출하면 열려요">🎮 게임</button>
     <button class="accent" id="submit-btn">📤 제출</button>
     <button id="menu-btn" title="메뉴">⋯</button>
   </div>
@@ -234,7 +234,7 @@ input[type=text],select{
       <button id="redo-btn" title="다시 하기">↪️</button>
       <button id="zoom-in-btn" title="확대"><img class="tool-icon" src="icons/zoom-in.png" alt="확대"></button>
       <button id="zoom-out-btn" title="축소"><img class="tool-icon" src="icons/zoom-out.png" alt="축소"></button>
-      <button id="zoom-reset-btn" title="처음 화면"><img class="tool-icon" src="icons/zoom-reset.png" alt="처음 화면"></button>
+      <button id="tool-pan" title="손바닥 (그림 옮기기)">✋</button>
     </div>
     <div id="canvas-area">
       <div id="canvas-stack">
@@ -437,12 +437,14 @@ function updateTools(){
   $("tool-pencil").classList.toggle("toggled", tool==="pencil");
   $("tool-fill").classList.toggle("toggled", tool==="fill");
   $("tool-eraser").classList.toggle("toggled", tool==="eraser");
+  $("tool-pan").classList.toggle("toggled", tool==="pan");
   $("zoom-in-btn").disabled = zoomIdx >= ZOOM_STEPS.length-1;
   $("zoom-out-btn").disabled = zoomIdx <= 0;
 }
 $("tool-pencil").onclick = ()=>{ tool="pencil"; updateTools(); };
 $("tool-fill").onclick   = ()=>{ tool="fill"; updateTools(); };
 $("tool-eraser").onclick = ()=>{ tool="eraser"; updateTools(); };
+$("tool-pan").onclick    = ()=>{ tool="pan"; updateTools(); };
 // 확대/축소: 보던 가운데 위치를 유지하면서 배율만 바꿈 (확대·축소·처음 화면은 각각 별도 버튼)
 function setZoom(idx){
   idx = Math.max(0, Math.min(ZOOM_STEPS.length-1, idx)); if(idx === zoomIdx) return;
@@ -453,7 +455,6 @@ function setZoom(idx){
 }
 $("zoom-in-btn").onclick = ()=> setZoom(zoomIdx+1);
 $("zoom-out-btn").onclick = ()=> setZoom(zoomIdx-1);
-$("zoom-reset-btn").onclick = ()=> setZoom(ZOOM_HOME);
 
 /* ===== 무지개 색상 팝업 (원하는 색을 직접 고름) ===== */
 const svCanvas = $("sv-canvas"), hueCanvas = $("hue-canvas"), svCtx = svCanvas.getContext("2d"), hueCtx = hueCanvas.getContext("2d");
@@ -595,12 +596,16 @@ function fillArea(sx,sy){
   while(st.length){ const [x,y] = st.pop(); if(x<0||y<0||x>=n||y>=n) continue; const i=y*n+x; if(p[i]!==t) continue; p[i]=v; st.push([x+1,y],[x-1,y],[x,y+1],[x,y-1]); }
   strokeChanged = true; drawAll();
 }
+// 지금 닿아 있는 손가락들의 중심을 기준점으로 저장 (손가락 수가 바뀔 때마다 다시 호출 → 화면이 튀지 않음)
+function seedPan(){
+  const a=[...ptrs.values()], ar=$("canvas-area"); if(!a.length){ panStart = null; return; }
+  panStart = { mx:a.reduce((t,p)=>t+p.x,0)/a.length, my:a.reduce((t,p)=>t+p.y,0)/a.length, sl:ar.scrollLeft, st:ar.scrollTop };
+}
 draw.addEventListener("pointerdown", (e)=>{
   e.preventDefault(); try{ draw.setPointerCapture(e.pointerId); }catch(_){}
   ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY});
-  if(ptrs.size >= 2){ // 두 손가락 = 화면 이동 (그리던 건 멈춤)
-    drawing = false; const a=[...ptrs.values()]; const ar=$("canvas-area");
-    panStart = { mx:(a[0].x+a[1].x)/2, my:(a[0].y+a[1].y)/2, sl:ar.scrollLeft, st:ar.scrollTop }; return;
+  if(ptrs.size >= 2 || tool === "pan"){ // 두 손가락, 또는 손바닥 도구 = 화면 이동 (그리던 건 멈춤)
+    drawing = false; seedPan(); return;
   }
   rect = draw.getBoundingClientRect();
   const c = cellAt(e); if(!c) return;
@@ -611,9 +616,9 @@ draw.addEventListener("pointerdown", (e)=>{
 draw.addEventListener("pointermove", (e)=>{
   if(!ptrs.has(e.pointerId)) return;
   ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY});
-  if(panStart && ptrs.size >= 2){
-    const a=[...ptrs.values()], ar=$("canvas-area");
-    ar.scrollLeft = panStart.sl - ((a[0].x+a[1].x)/2 - panStart.mx); ar.scrollTop = panStart.st - ((a[0].y+a[1].y)/2 - panStart.my); return;
+  if(panStart){
+    const a=[...ptrs.values()], ar=$("canvas-area"), mx=a.reduce((t,p)=>t+p.x,0)/a.length, my=a.reduce((t,p)=>t+p.y,0)/a.length;
+    ar.scrollLeft = panStart.sl - (mx - panStart.mx); ar.scrollTop = panStart.st - (my - panStart.my); return;
   }
   if(!drawing) return;
   const c = cellAt(e); if(!c) return;
@@ -621,7 +626,7 @@ draw.addEventListener("pointermove", (e)=>{
 });
 function endPtr(e){
   ptrs.delete(e.pointerId);
-  if(ptrs.size < 2) panStart = null;
+  if(panStart){ if(ptrs.size >= 1 && (ptrs.size >= 2 || tool === "pan")) seedPan(); else panStart = null; }
   if(drawing && ptrs.size === 0){ drawing = false; endStroke(); }
 }
 draw.addEventListener("pointerup", endPtr);
@@ -721,7 +726,8 @@ function updateUI(){
   const nf = filled(pixels());
   $("prog-text").textContent = `${STAGES[cur].emoji} 그림 ${Math.min(nf,MIN_PIXELS)}/${MIN_PIXELS}칸 ${nf>=MIN_PIXELS?"✓":""}`;
   $("prog-bar").firstElementChild.style.width = Math.min(100, nf/MIN_PIXELS*100) + "%";
-  const ready = gameReady(); $("minigame-btn").disabled = !ready; $("minigame-btn").classList.toggle("ready", ready);
+  const ready = gameReady() && !!state.submitted; // 제출을 마쳐야 게임이 열림 (제출 후 수정해도 유지)
+  $("minigame-btn").disabled = !ready; $("minigame-btn").classList.toggle("ready", ready);
 }
 
 /* ===== 9. 가이드 고르기 / 켜고 끄기 ===== */
@@ -793,14 +799,14 @@ $("submit-btn").addEventListener("click", ()=>{
     buildSubmitBlob(async (blob)=>{
       try{
         if(!blob) throw new Error("blob");
-        await upload(blob, "xmas"); state.submitted = true; scheduleSave(); showToast("🎉 제출 완료! 잘했어요", 3500);
+        await upload(blob, "xmas"); state.submitted = true; scheduleSave(); updateUI(); showToast("🎉 제출 완료! 이제 게임을 할 수 있어요", 3500);
       }catch(err){ showToast("⚠️ 제출에 실패했어요. 다시 시도해주세요"); }
       finally{ $("submit-btn").disabled = false; }
     });
   });
 });
 $("minigame-btn").addEventListener("click", ()=>{
-  if(!gameReady()){ showToast("🎄 주인공·적·아이템을 1종씩 그려야 게임이 열려요!"); return; }
+  if(!gameReady() || !state.submitted){ showToast("🎄 그림을 제출하면 게임이 열려요!"); return; }
   flushSave();
   location.href = `xmas-game.html?class=${encodeURIComponent(state.className)}&name=${encodeURIComponent(state.studentName)}&topic=${TOPIC}`;
 });

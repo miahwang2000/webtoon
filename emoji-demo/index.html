@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>나만의 이모지 체험실</title>
+<style>
+  :root {
+    --bg: #F4F6FA;
+    --card: #FFFFFF;
+    --text: #1E2430;
+    --sub: #647084;
+    --line: #E2E7F0;
+    --primary: #2F7CF6;
+    --primary-dark: #1E63D6;
+    --kakao-bg: #ABC1D1;
+    --kakao-me: #FEE500;
+    --kakao-you: #FFFFFF;
+    --sms-me: #2B7EF6;
+    --sms-you: #EFF1F5;
+    --emoji-size: 24px;
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  .app {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 14px 14px calc(22px + var(--safe-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 2px 2px 0;
+  }
+  .title-wrap {
+    min-width: 0;
+  }
+  h1 {
+    margin: 0;
+    font-family: "Jua", "Pretendard", sans-serif;
+    font-size: 24px;
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    color: #161C27;
+  }
+  .subtitle {
+    margin: 2px 0 0;
+    font-size: 13px;
+    color: var(--sub);
+  }
+  .notice-pill {
+    flex-shrink: 0;
+    background: #FFF4DC;
+    color: #8A5A00;
+    border: 1px solid #F6DDA3;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 10px;
+    white-space: nowrap;
+  }
+
+  /* Tabs */
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    background: #E8ECF4;
+    padding: 4px;
+    border-radius: 14px;
+  }
+  .tab-btn {
+    border: none;
+    background: transparent;
+    color: #4D586B;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    min-height: 44px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background 0.16s, color 0.16s, box-shadow 0.16s;
+  }
+  .tab-btn.active {
+    background: var(--card);
+    color: #161C27;
+    box-shadow: 0 2px 6px rgba(20, 30, 50, 0.08);
+  }
+  .tab-btn[data-mode="kakao"].active { background: #FEE500; color: #191600; }
+  .tab-btn[data-mode="sms"].active { background: #2B7EF6; color: #FFFFFF; }
+  .tab-btn[data-mode="email"].active { background: #FFFFFF; color: #D93025; }
+
+  /* Emoji Tray */
+  .tray-card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .tray-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .tray-label {
+    font-size: 13px;
+    font-weight: 700;
+    color: #364152;
+  }
+  .size-seg {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #F0F3F8;
+    padding: 3px;
+    border-radius: 10px;
+  }
+  .size-btn {
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    color: #546075;
+    padding: 6px 9px;
+    min-height: 32px;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+  .size-btn.active {
+    background: #FFFFFF;
+    color: #161C27;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+  .emoji-list {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    min-width: 0;
+    padding-bottom: 2px;
+  }
+  .emoji-chip {
+    position: relative;
+    flex-shrink: 0;
+    width: 60px;
+    height: 60px;
+    border-radius: 14px;
+    border: 1.5px solid #E3E8F0;
+    background: #F8FAFC;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 6px;
+    transition: transform 0.1s, border-color 0.15s;
+  }
+  .emoji-chip:active { transform: scale(0.93); border-color: var(--primary); }
+  .emoji-chip img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    image-rendering: pixelated;
+    pointer-events: none;
+  }
+  .emoji-chip .chip-name {
+    position: absolute;
+    bottom: -1px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(25, 32, 46, 0.72);
+    color: #fff;
+    font-size: 9px;
+    padding: 1px 5px;
+    border-radius: 999px;
+    white-space: nowrap;
+    max-width: 56px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .upload-btn {
+    flex-shrink: 0;
+    height: 60px;
+    padding: 0 14px;
+    border-radius: 14px;
+    border: 1.5px dashed #99AAC6;
+    background: #F6F9FF;
+    color: #2B59A2;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .upload-btn:active { background: #E9F1FF; }
+  .bg-toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--sub);
+    flex-wrap: wrap;
+  }
+  .check-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    user-select: none;
+    color: #3C4759;
+    font-weight: 600;
+  }
+  .check-label input { width: 17px; height: 17px; accent-color: var(--primary); }
+
+  /* Preview Frame */
+  .preview-shell {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow: 0 6px 22px rgba(20, 32, 56, 0.06);
+    display: flex;
+    flex-direction: column;
+  }
+  .screen-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px;
+    min-height: 52px;
+    border-bottom: 1px solid rgba(0,0,0,0.06);
+  }
+  .screen-header.kakao { background: #9BB4C7; color: #191600; }
+  .screen-header.sms { background: #FFFFFF; color: #1A202C; }
+  .screen-header.email { background: #F8F9FA; color: #202124; }
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 16px;
+  }
+  .avatar-dot {
+    width: 34px;
+    height: 34px;
+    border-radius: 13px;
+    background: #FFFFFF;
+    color: #2B59A2;
+    font-size: 15px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+  }
+  .clear-btn {
+    border: none;
+    background: rgba(0,0,0,0.08);
+    color: inherit;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 7px 11px;
+    min-height: 34px;
+    border-radius: 9px;
+    cursor: pointer;
+  }
+  .clear-btn:active { opacity: 0.7; }
+
+  /* Chat Area */
+  .chat-body {
+    padding: 16px 12px;
+    min-height: 290px;
+    max-height: 430px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .chat-body.kakao { background: var(--kakao-bg); }
+  .chat-body.sms { background: #FFFFFF; }
+  .date-pill {
+    align-self: center;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 12px;
+    border-radius: 999px;
+    margin-bottom: 2px;
+  }
+  .chat-body.kakao .date-pill { background: rgba(0,0,0,0.12); color: #1E2430; }
+  .chat-body.sms .date-pill { background: #F1F3F7; color: #5E6A7D; }
+
+  .msg-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+    max-width: 100%;
+  }
+  .msg-row.me { justify-content: flex-end; }
+  .msg-row.you { justify-content: flex-start; }
+  .you-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 13px;
+    background: #FFFFFF;
+    border: 1px solid rgba(0,0,0,0.06);
+    flex-shrink: 0;
+    align-self: flex-start;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 800;
+    color: #3A4D6B;
+  }
+  .you-col {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    max-width: 78%;
+  }
+  .you-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: #2B3442;
+    margin-left: 2px;
+  }
+  .bubble-wrap {
+    display: flex;
+    align-items: flex-end;
+    gap: 5px;
+    max-width: 86%;
+  }
+  .msg-row.you .bubble-wrap { max-width: 100%; }
+  .msg-bubble {
+    padding: 9px 13px;
+    font-size: 16px;
+    line-height: 1.5;
+    word-break: break-word;
+    border-radius: 16px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+  }
+  .chat-body.kakao .msg-row.me .msg-bubble {
+    background: var(--kakao-me);
+    color: #191600;
+    border-top-right-radius: 5px;
+  }
+  .chat-body.kakao .msg-row.you .msg-bubble {
+    background: var(--kakao-you);
+    color: #1A202C;
+    border-top-left-radius: 5px;
+  }
+  .chat-body.sms .msg-row.me .msg-bubble {
+    background: var(--sms-me);
+    color: #FFFFFF;
+    border-bottom-right-radius: 5px;
+  }
+  .chat-body.sms .msg-row.you .msg-bubble {
+    background: var(--sms-you);
+    color: #1A202C;
+    border-bottom-left-radius: 5px;
+  }
+  .msg-time {
+    font-size: 11px;
+    color: #465468;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .chat-body.kakao .msg-time { color: #2D3D4E; }
+  .msg-bubble img.inline-emoji {
+    width: var(--emoji-size);
+    height: var(--emoji-size);
+    object-fit: contain;
+    vertical-align: -0.22em;
+    margin: 0 2px;
+    image-rendering: pixelated;
+  }
+  .msg-bubble img.inline-emoji.big {
+    display: inline-block;
+    vertical-align: middle;
+  }
+
+  /* Email View */
+  .email-body {
+    padding: 14px;
+    background: #FFFFFF;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 290px;
+  }
+  .email-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    border-bottom: 1px solid #EAECEF;
+    padding-bottom: 10px;
+  }
+  .email-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+  }
+  .email-row label {
+    width: 66px;
+    flex-shrink: 0;
+    color: #5F6368;
+    font-weight: 600;
+  }
+  .email-row input {
+    flex: 1;
+    min-width: 0;
+    border: 1px solid #E0E3E7;
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-family: inherit;
+    font-size: 14px;
+    color: #202124;
+    background: #FAFAFB;
+  }
+  .email-preview {
+    background: #FCFDFE;
+    border: 1px solid #EAECEF;
+    border-radius: 12px;
+    padding: 14px;
+    min-height: 150px;
+    font-size: 16px;
+    line-height: 1.7;
+    color: #202124;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .email-preview img.inline-emoji {
+    width: var(--emoji-size);
+    height: var(--emoji-size);
+    object-fit: contain;
+    vertical-align: -0.22em;
+    margin: 0 2px;
+    image-rendering: pixelated;
+  }
+
+  /* Composer Bar */
+  .composer {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    padding: 10px;
+    background: #F7F8FA;
+    border-top: 1px solid var(--line);
+  }
+  .editor-wrap {
+    flex: 1;
+    min-width: 0;
+    background: #FFFFFF;
+    border: 1.5px solid #D6DCE6;
+    border-radius: 20px;
+    padding: 9px 14px;
+    min-height: 44px;
+    max-height: 120px;
+    overflow-y: auto;
+    transition: border-color 0.15s;
+  }
+  .editor-wrap:focus-within { border-color: var(--primary); }
+  #composerInput {
+    min-height: 24px;
+    outline: none;
+    font-size: 16px;
+    line-height: 1.45;
+    word-break: break-word;
+    white-space: pre-wrap;
+    color: #161C27;
+  }
+  #composerInput:empty::before {
+    content: attr(data-placeholder);
+    color: #939FB2;
+    pointer-events: none;
+  }
+  #composerInput img.inline-emoji {
+    width: var(--emoji-size);
+    height: var(--emoji-size);
+    object-fit: contain;
+    vertical-align: -0.22em;
+    margin: 0 2px;
+    image-rendering: pixelated;
+  }
+  .send-btn {
+    flex-shrink: 0;
+    min-width: 64px;
+    min-height: 44px;
+    border: none;
+    border-radius: 22px;
+    background: var(--primary);
+    color: #FFFFFF;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 0 16px;
+    transition: transform 0.1s, opacity 0.15s;
+  }
+  .send-btn.kakao { background: #FEE500; color: #191600; }
+  .send-btn.sms { background: #2B7EF6; color: #FFFFFF; }
+  .send-btn.email { background: #D93025; color: #FFFFFF; }
+  .send-btn:active { transform: scale(0.95); }
+
+  .sender-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--sub);
+    padding: 0 4px;
+    flex-wrap: wrap;
+  }
+  .who-seg {
+    display: inline-flex;
+    gap: 4px;
+    background: #E8ECF4;
+    padding: 3px;
+    border-radius: 9px;
+  }
+  .who-btn {
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    color: #546075;
+    padding: 5px 10px;
+    min-height: 30px;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+  .who-btn.active {
+    background: #FFFFFF;
+    color: #161C27;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+  .helper-card {
+    background: #FFFFFF;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 12px 14px;
+    font-size: 13px;
+    line-height: 1.55;
+    color: #465266;
+  }
+  .helper-card strong { color: #1B2432; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="title-wrap">
+      <h1>나만의 이모지 체험실</h1>
+      <p class="subtitle">내가 그린 그림을 글자 사이에 넣어 보내 봐요</p>
+    </div>
+    <span class="notice-pill">수업 체험용</span>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button class="tab-btn active" data-mode="kakao" role="tab">카톡</button>
+    <button class="tab-btn" data-mode="sms" role="tab">문자</button>
+    <button class="tab-btn" data-mode="email" role="tab">이메일</button>
+  </div>
+
+  <section class="tray-card">
+    <div class="tray-head">
+      <span class="tray-label">이모지를 눌러 입력창에 넣기</span>
+      <div class="size-seg" aria-label="이모지 크기">
+        <button class="size-btn" data-size="22">작게</button>
+        <button class="size-btn active" data-size="30">보통</button>
+        <button class="size-btn" data-size="46">크게</button>
+      </div>
+    </div>
+    <div class="emoji-list" id="emojiList">
+      <button class="upload-btn" id="uploadTrigger" type="button">+ 내 그림</button>
+      <input type="file" id="fileInput" accept="image/*" class="hidden" />
+    </div>
+    <div class="bg-toggle-row">
+      <label class="check-label">
+        <input type="checkbox" id="stripWhiteBg" checked />
+        올린 그림의 바깥 흰 배경 자동 제거
+      </label>
+      <span id="uploadStatus">샘플: 산타</span>
+    </div>
+  </section>
+
+  <section class="preview-shell">
+    <div class="screen-header kakao" id="screenHeader">
+      <div class="header-left">
+        <span class="avatar-dot" id="headerAvatar">반</span>
+        <span id="headerTitle">웹툰반 단톡방</span>
+      </div>
+      <button class="clear-btn" id="resetBtn" type="button">예시 다시</button>
+    </div>
+
+    <!-- Kakao / SMS -->
+    <div class="chat-body kakao" id="chatBody"></div>
+
+    <!-- Email -->
+    <div class="email-body hidden" id="emailBody">
+      <div class="email-meta">
+        <div class="email-row">
+          <label for="emailTo">받는 사람</label>
+          <input id="emailTo" type="text" value="보호자님 <parent@example.com>" />
+        </div>
+        <div class="email-row">
+          <label for="emailSubject">제목</label>
+          <input id="emailSubject" type="text" value="메리 크리스마스! 직접 만든 이모지예요" />
+        </div>
+      </div>
+      <div class="email-preview" id="emailPreview"></div>
+    </div>
+
+    <div class="composer">
+      <div class="editor-wrap">
+        <div id="composerInput" contenteditable="true" data-placeholder="글자를 쓰고 위 이모지를 눌러 보세요"></div>
+      </div>
+      <button class="send-btn kakao" id="sendBtn" type="button">전송</button>
+    </div>
+  </section>
+
+  <div class="sender-toggle">
+    <div class="who-seg" id="whoSeg">
+      <button class="who-btn active" data-who="me" type="button">내가 보내기</button>
+      <button class="who-btn" data-who="you" type="button">상대 답장</button>
+    </div>
+    <span>엔터(Enter)로도 전송돼요</span>
+  </div>
+
+  <div class="helper-card">
+    <strong>수업 안내:</strong> 실제 문자(SMS/MMS)는 글자 사이에 커스텀 그림을 넣는 규격이 없어 <strong>스티커</strong>로 보내지만, <strong>디스코드·슬랙</strong> 같은 메신저나 이 체험 화면에서는 진짜 이모지처럼 문장 속에서 쓸 수 있어요.
+  </div>
+</div>
+
+<script>
+(function() {
+  const SANTA_URI = "data:image/png;base64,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";
+
+  const state = {
+    mode: "kakao",
+    emojiSize: 30,
+    who: "me",
+    emojis: [
+      { id: "santa", name: "산타", src: SANTA_URI }
+    ],
+    messages: {
+      kakao: [
+        { who: "you", name: "친구", time: "오후 2:10", html: "오늘 수업에서 뭐 만들었어?" },
+        { who: "me", time: "오후 2:11", html: `메리 크리스마스 <img class="inline-emoji" src="${SANTA_URI}" alt="산타"> 직접 그린 이모지야 <img class="inline-emoji" src="${SANTA_URI}" alt="산타">` }
+      ],
+      sms: [
+        { who: "you", name: "엄마", time: "오후 4:02", html: "오늘 방과후 수업 어땠어?" },
+        { who: "me", time: "오후 4:03", html: `엄마! 내가 만든 산타 이모지야 <img class="inline-emoji" src="${SANTA_URI}" alt="산타"> 메리 크리스마스!` }
+      ]
+    },
+    emailHtml: `안녕하세요, 보호자님!\n오늘 수업에서 직접 그린 나만의 이모지예요 <img class="inline-emoji" src="${SANTA_URI}" alt="산타">\n\n모두 따뜻한 크리스마스 보내세요 <img class="inline-emoji" src="${SANTA_URI}" alt="산타">`
+  };
+
+  let savedRange = null;
+
+  const emojiListEl = document.getElementById("emojiList");
+  const uploadTrigger = document.getElementById("uploadTrigger");
+  const fileInput = document.getElementById("fileInput");
+  const stripWhiteBg = document.getElementById("stripWhiteBg");
+  const uploadStatus = document.getElementById("uploadStatus");
+  const screenHeader = document.getElementById("screenHeader");
+  const headerAvatar = document.getElementById("headerAvatar");
+  const headerTitle = document.getElementById("headerTitle");
+  const chatBody = document.getElementById("chatBody");
+  const emailBody = document.getElementById("emailBody");
+  const emailPreview = document.getElementById("emailPreview");
+  const composerInput = document.getElementById("composerInput");
+  const sendBtn = document.getElementById("sendBtn");
+  const resetBtn = document.getElementById("resetBtn");
+  const whoSeg = document.getElementById("whoSeg");
+
+  function setEmojiSize(px) {
+    state.emojiSize = px;
+    document.documentElement.style.setProperty("--emoji-size", px + "px");
+    document.querySelectorAll(".size-btn").forEach(btn => {
+      btn.classList.toggle("active", Number(btn.dataset.size) === px);
+    });
+  }
+
+  function renderEmojiTray() {
+    emojiListEl.querySelectorAll(".emoji-chip").forEach(el => el.remove());
+    state.emojis.forEach(item => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "emoji-chip";
+      btn.title = item.name + " 넣기";
+      btn.innerHTML = `<img src="${item.src}" alt="${item.name}"><span class="chip-name">${item.name}</span>`;
+      btn.addEventListener("pointerdown", () => saveSelection());
+      btn.addEventListener("click", () => insertEmoji(item));
+      emojiListEl.insertBefore(btn, uploadTrigger);
+    });
+  }
+
+  function saveSelection() {
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0) {
+      const r = sel.getRangeAt(0);
+      if (composerInput.contains(r.commonAncestorContainer)) {
+        savedRange = r.cloneRange();
+      }
+    }
+  }
+
+  function insertEmoji(item) {
+    composerInput.focus();
+    const sel = window.getSelection();
+    let range = savedRange;
+    if (!range || !composerInput.contains(range.commonAncestorContainer)) {
+      range = document.createRange();
+      range.selectNodeContents(composerInput);
+      range.collapse(false);
+    }
+    const img = document.createElement("img");
+    img.src = item.src;
+    img.alt = item.name;
+    img.className = "inline-emoji";
+
+    const space = document.createTextNode("\u200B");
+    range.deleteContents();
+    range.insertNode(space);
+    range.insertNode(img);
+
+    const newRange = document.createRange();
+    newRange.setStartAfter(space);
+    newRange.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(newRange);
+    savedRange = newRange.cloneRange();
+  }
+
+  function currentTimeLabel() {
+    const now = new Date();
+    let h = now.getHours();
+    const m = String(now.getMinutes()).padStart(2, "0");
+    const ampm = h >= 12 ? "오후" : "오전";
+    h = h % 12 || 12;
+    return `${ampm} ${h}:${m}`;
+  }
+
+  function renderMode() {
+    const mode = state.mode;
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.mode === mode);
+    });
+    screenHeader.className = "screen-header " + mode;
+    chatBody.className = "chat-body " + mode;
+    sendBtn.className = "send-btn " + mode;
+
+    if (mode === "kakao") {
+      headerAvatar.textContent = "반";
+      headerTitle.textContent = "웹툰반 단톡방";
+      sendBtn.textContent = "전송";
+      chatBody.classList.remove("hidden");
+      emailBody.classList.add("hidden");
+      whoSeg.classList.remove("hidden");
+      renderMessages("kakao");
+    } else if (mode === "sms") {
+      headerAvatar.textContent = "맘";
+      headerTitle.textContent = "부모님 문자";
+      sendBtn.textContent = "보내기";
+      chatBody.classList.remove("hidden");
+      emailBody.classList.add("hidden");
+      whoSeg.classList.remove("hidden");
+      renderMessages("sms");
+    } else {
+      headerAvatar.textContent = "M";
+      headerTitle.textContent = "이메일 미리보기";
+      sendBtn.textContent = "넣기";
+      chatBody.classList.add("hidden");
+      emailBody.classList.remove("hidden");
+      whoSeg.classList.add("hidden");
+      emailPreview.innerHTML = state.emailHtml;
+    }
+  }
+
+  function renderMessages(mode) {
+    chatBody.innerHTML = `<div class="date-pill">오늘 · 수업 체험 화면</div>`;
+    state.messages[mode].forEach(msg => {
+      const row = document.createElement("div");
+      row.className = "msg-row " + msg.who;
+      if (msg.who === "you") {
+        row.innerHTML = `
+          <div class="you-avatar">${(msg.name || "친").slice(0, 1)}</div>
+          <div class="you-col">
+            <div class="you-name">${msg.name || "친구"}</div>
+            <div class="bubble-wrap">
+              <div class="msg-bubble">${msg.html}</div>
+              <span class="msg-time">${msg.time}</span>
+            </div>
+          </div>`;
+      } else {
+        row.innerHTML = `
+          <div class="bubble-wrap">
+            <span class="msg-time">${msg.time}</span>
+            <div class="msg-bubble">${msg.html}</div>
+          </div>`;
+      }
+      chatBody.appendChild(row);
+    });
+    chatBody.scrollTop = chatBody.scrollHeight;
+  }
+
+  function cleanComposerHtml(html) {
+    return html.replace(/\u200B/g, "").trim();
+  }
+
+  function handleSend() {
+    const raw = cleanComposerHtml(composerInput.innerHTML);
+    if (!raw || raw === "<br>") {
+      composerInput.focus();
+      return;
+    }
+    if (state.mode === "email") {
+      state.emailHtml = raw.replace(/<div>/g, "\n").replace(/<\/div>/g, "");
+      emailPreview.innerHTML = state.emailHtml;
+    } else {
+      const msg = {
+        who: state.who,
+        name: state.mode === "kakao" ? "친구" : "엄마",
+        time: currentTimeLabel(),
+        html: raw
+      };
+      state.messages[state.mode].push(msg);
+      renderMessages(state.mode);
+    }
+    composerInput.innerHTML = "";
+    savedRange = null;
+    composerInput.focus();
+  }
+
+  function removeOuterWhite(canvas) {
+    const ctx = canvas.getContext("2d");
+    const w = canvas.width, h = canvas.height;
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const d = imgData.data;
+    const visited = new Uint8Array(w * h);
+    const queue = new Int32Array(w * h * 2);
+    let qh = 0, qt = 0;
+
+    function isWhite(idx) {
+      const p = idx * 4;
+      const r = d[p], g = d[p + 1], b = d[p + 2], a = d[p + 3];
+      if (a < 20) return true;
+      return r >= 228 && g >= 228 && b >= 228 &&
+             Math.abs(r - g) <= 22 && Math.abs(g - b) <= 22;
+    }
+    function push(x, y) {
+      const idx = y * w + x;
+      if (visited[idx] || !isWhite(idx)) return;
+      visited[idx] = 1;
+      queue[qt++] = x;
+      queue[qt++] = y;
+    }
+    for (let x = 0; x < w; x++) { push(x, 0); push(x, h - 1); }
+    for (let y = 0; y < h; y++) { push(0, y); push(w - 1, y); }
+    while (qh < qt) {
+      const x = queue[qh++], y = queue[qh++];
+      if (x > 0) push(x - 1, y);
+      if (x < w - 1) push(x + 1, y);
+      if (y > 0) push(x, y - 1);
+      if (y < h - 1) push(x, y + 1);
+    }
+    for (let i = 0; i < w * h; i++) {
+      if (visited[i]) d[i * 4 + 3] = 0;
+    }
+    ctx.putImageData(imgData, 0, 0);
+  }
+
+  uploadTrigger.addEventListener("click", () => fileInput.click());
+  fileInput.addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const size = 160;
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        const scale = Math.min(size / img.width, size / img.height);
+        const dw = img.width * scale, dh = img.height * scale;
+        ctx.drawImage(img, (size - dw) / 2, (size - dh) / 2, dw, dh);
+        if (stripWhiteBg.checked) {
+          removeOuterWhite(canvas);
+        }
+        const dataUrl = canvas.toDataURL("image/png");
+        const shortName = file.name.replace(/\.[^.]+$/, "").slice(0, 6) || "내그림";
+        const newEmoji = { id: "u_" + Date.now(), name: shortName, src: dataUrl };
+        state.emojis.push(newEmoji);
+        renderEmojiTray();
+        insertEmoji(newEmoji);
+        uploadStatus.textContent = `추가됨: ${shortName}`;
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+    fileInput.value = "";
+  });
+
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.mode = btn.dataset.mode;
+      renderMode();
+    });
+  });
+
+  document.querySelectorAll(".size-btn").forEach(btn => {
+    btn.addEventListener("click", () => setEmojiSize(Number(btn.dataset.size)));
+  });
+
+  document.querySelectorAll(".who-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.who = btn.dataset.who;
+      document.querySelectorAll(".who-btn").forEach(b => b.classList.toggle("active", b === btn));
+    });
+  });
+
+  composerInput.addEventListener("keyup", saveSelection);
+  composerInput.addEventListener("mouseup", saveSelection);
+  composerInput.addEventListener("touchend", saveSelection);
+  composerInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleSend();
+    }
+  });
+  sendBtn.addEventListener("click", handleSend);
+
+  resetBtn.addEventListener("click", () => {
+    if (state.mode === "kakao") {
+      state.messages.kakao = [
+        { who: "you", name: "친구", time: "오후 2:10", html: "오늘 수업에서 뭐 만들었어?" },
+        { who: "me", time: "오후 2:11", html: `메리 크리스마스 <img class="inline-emoji" src="${SANTA_URI}" alt="산타"> 직접 그린 이모지야 <img class="inline-emoji" src="${SANTA_URI}" alt="산타">` }
+      ];
+      renderMessages("kakao");
+    } else if (state.mode === "sms") {
+      state.messages.sms = [
+        { who: "you", name: "엄마", time: "오후 4:02", html: "오늘 방과후 수업 어땠어?" },
+        { who: "me", time: "오후 4:03", html: `엄마! 내가 만든 산타 이모지야 <img class="inline-emoji" src="${SANTA_URI}" alt="산타"> 메리 크리스마스!` }
+      ];
+      renderMessages("sms");
+    } else {
+      state.emailHtml = `안녕하세요, 보호자님!\n오늘 수업에서 직접 그린 나만의 이모지예요 <img class="inline-emoji" src="${SANTA_URI}" alt="산타">\n\n모두 따뜻한 크리스마스 보내세요 <img class="inline-emoji" src="${SANTA_URI}" alt="산타">`;
+      emailPreview.innerHTML = state.emailHtml;
+    }
+  });
+
+  setEmojiSize(30);
+  renderEmojiTray();
+  renderMode();
+})();
+</script>
+</body>
+</html>

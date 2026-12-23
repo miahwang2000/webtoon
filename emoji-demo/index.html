@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<title>나만의 이모지 체험실</title>
+<title>나만의 이모티콘 체험실</title>
 <style>
   :root {
     --bg: #F4F6FA;
@@ -578,7 +578,7 @@
 <div class="app">
   <header>
     <div class="title-wrap">
-      <h1>나만의 이모지 체험실</h1>
+      <h1>나만의 이모티콘 체험실</h1>
       <p class="subtitle">내가 그린 그림을 글자 사이에 넣어 보내 봐요</p>
     </div>
     <span class="notice-pill">수업 체험용</span>
@@ -592,8 +592,8 @@
 
   <section class="tray-card">
     <div class="tray-head">
-      <span class="tray-label">이모지를 눌러 입력창에 넣기</span>
-      <div class="size-seg" aria-label="이모지 크기">
+      <span class="tray-label">이모티콘을 눌러 입력창에 넣기</span>
+      <div class="size-seg" aria-label="이모티콘 크기">
         <button class="size-btn" data-size="22">작게</button>
         <button class="size-btn active" data-size="30">보통</button>
         <button class="size-btn" data-size="46">크게</button>
@@ -633,7 +633,7 @@
         </div>
         <div class="email-row">
           <label for="emailSubject">제목</label>
-          <input id="emailSubject" type="text" value="메리 크리스마스! 직접 만든 이모지예요" />
+          <input id="emailSubject" type="text" value="메리 크리스마스! 직접 만든 이모티콘이에요" />
         </div>
       </div>
       <div class="email-preview" id="emailPreview"></div>
@@ -641,7 +641,7 @@
 
     <div class="composer">
       <div class="editor-wrap">
-        <div id="composerInput" contenteditable="true" data-placeholder="글자를 쓰고 위 이모지를 눌러 보세요"></div>
+        <div id="composerInput" contenteditable="true" data-placeholder="글자를 쓰고 위 이모티콘을 눌러 보세요"></div>
       </div>
       <button class="send-btn kakao" id="sendBtn" type="button">전송</button>
     </div>
@@ -656,7 +656,7 @@
   </div>
 
   <div class="helper-card">
-    <strong>수업 안내:</strong> 실제 문자(SMS/MMS)는 글자 사이에 커스텀 그림을 넣는 규격이 없어 <strong>스티커</strong>로 보내지만, <strong>디스코드·슬랙</strong> 같은 메신저나 이 체험 화면에서는 진짜 이모지처럼 문장 속에서 쓸 수 있어요.
+    <strong>수업 안내:</strong> 실제 문자(SMS/MMS)는 글자 사이에 커스텀 그림을 넣는 규격이 없어 <strong>스티커</strong>로 보내지만, <strong>디스코드·슬랙</strong> 같은 메신저나 이 체험 화면에서는 진짜 이모티콘처럼 문장 속에서 쓸 수 있어요.
   </div>
 </div>
 
@@ -674,14 +674,14 @@
     messages: {
       kakao: [
         { who: "you", name: "친구", time: "오후 2:10", html: "오늘 수업에서 뭐 만들었어?" },
-        { who: "me", time: "오후 2:11", html: `메리 크리스마스 <img class="inline-emoji" src="${SANTA_URI}" alt="산타"> 직접 그린 이모지야 <img class="inline-emoji" src="${SANTA_URI}" alt="산타">` }
+        { who: "me", time: "오후 2:11", html: `메리 크리스마스 <img class="inline-emoji" src="${SANTA_URI}" alt="산타"> 직접 그린 이모티콘이야 <img class="inline-emoji" src="${SANTA_URI}" alt="산타">` }
       ],
       sms: [
         { who: "you", name: "엄마", time: "오후 4:02", html: "오늘 방과후 수업 어땠어?" },
-        { who: "me", time: "오후 4:03", html: `엄마! 내가 만든 산타 이모지야 <img class="inline-emoji" src="${SANTA_URI}" alt="산타"> 메리 크리스마스!` }
+        { who: "me", time: "오후 4:03", html: `엄마! 내가 만든 산타 이모티콘이야 <img class="inline-emoji" src="${SANTA_URI}" alt="산타"> 메리 크리스마스!` }
       ]
     },
-    emailHtml: `안녕하세요, 보호자님!\n오늘 수업에서 직접 그린 나만의 이모지예요 <img class="inline-emoji" src="${SANTA_URI}" alt="산타">\n\n모두 따뜻한 크리스마스 보내세요 <img class="inline-emoji" src="${SANTA_URI}" alt="산타">`
+    emailHtml: `안녕하세요, 보호자님!\n오늘 수업에서 직접 그린 나만의 이모티콘이에요 <img class="inline-emoji" src="${SANTA_URI}" alt="산타">\n\n모두 따뜻한 크리스마스 보내세요 <img class="inline-emoji" src="${SANTA_URI}" alt="산타">`
   };
 
   let savedRange = null;
@@ -965,17 +965,17 @@
     if (state.mode === "kakao") {
       state.messages.kakao = [
         { who: "you", name: "친구", time: "오후 2:10", html: "오늘 수업에서 뭐 만들었어?" },
-        { who: "me", time: "오후 2:11", html: `메리 크리스마스 <img class="inline-emoji" src="${SANTA_URI}" alt="산타"> 직접 그린 이모지야 <img class="inline-emoji" src="${SANTA_URI}" alt="산타">` }
+        { who: "me", time: "오후 2:11", html: `메리 크리스마스 <img class="inline-emoji" src="${SANTA_URI}" alt="산타"> 직접 그린 이모티콘이야 <img class="inline-emoji" src="${SANTA_URI}" alt="산타">` }
       ];
       renderMessages("kakao");
     } else if (state.mode === "sms") {
       state.messages.sms = [
         { who: "you", name: "엄마", time: "오후 4:02", html: "오늘 방과후 수업 어땠어?" },
-        { who: "me", time: "오후 4:03", html: `엄마! 내가 만든 산타 이모지야 <img class="inline-emoji" src="${SANTA_URI}" alt="산타"> 메리 크리스마스!` }
+        { who: "me", time: "오후 4:03", html: `엄마! 내가 만든 산타 이모티콘이야 <img class="inline-emoji" src="${SANTA_URI}" alt="산타"> 메리 크리스마스!` }
       ];
       renderMessages("sms");
     } else {
-      state.emailHtml = `안녕하세요, 보호자님!\n오늘 수업에서 직접 그린 나만의 이모지예요 <img class="inline-emoji" src="${SANTA_URI}" alt="산타">\n\n모두 따뜻한 크리스마스 보내세요 <img class="inline-emoji" src="${SANTA_URI}" alt="산타">`;
+      state.emailHtml = `안녕하세요, 보호자님!\n오늘 수업에서 직접 그린 나만의 이모티콘이에요 <img class="inline-emoji" src="${SANTA_URI}" alt="산타">\n\n모두 따뜻한 크리스마스 보내세요 <img class="inline-emoji" src="${SANTA_URI}" alt="산타">`;
       emailPreview.innerHTML = state.emailHtml;
     }
   });

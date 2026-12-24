@@ -245,19 +245,6 @@
   .face-front canvas{ border-radius: 18px; box-shadow: 0 20px 40px -14px rgba(90,45,20,.45); }
   .face-back{ transform: rotateY(180deg); }
   .face-back canvas{ border-radius: 18px 6px 6px 18px; box-shadow: 0 18px 36px -14px rgba(90,45,20,.4); }
-  .open-badge{
-    position:absolute; left:50%; bottom: 29%; transform: translateX(-50%);
-    background: rgba(40,22,12,.62); color:#fff; font-weight:700; white-space:nowrap;
-    font-size: clamp(11px, calc(var(--cw) * 0.04), 15px); padding: 8px 14px; border-radius: 999px;
-    pointer-events:none; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
-    animation: badgePulse 1.9s ease-in-out infinite;
-  }
-  .book.open .open-badge{ opacity:0; transition: opacity .2s; }
-  @keyframes badgePulse{
-    0%,100%{ transform: translateX(-50%) translateY(0); opacity:.92; }
-    50%{ transform: translateX(-50%) translateY(-4px); opacity:1; }
-  }
-
   /* ---------- Viewer mode (?view=1) ---------- */
   .viewer-only{ display:none !important; }
   body.view-mode{ overflow:hidden; }
@@ -300,7 +287,7 @@
   }
 
   @media (prefers-reduced-motion: reduce){
-    .book, .cover, .open-badge, .step-panel:not([hidden]){ transition: none !important; animation: none !important; }
+    .book, .cover, .step-panel:not([hidden]){ transition: none !important; animation: none !important; }
   }
 </style>
 </head>
@@ -341,7 +328,6 @@
             <div class="face cover" id="cover">
               <div class="face-side face-front">
                 <canvas id="cvCover" width="600" height="840" aria-hidden="true"></canvas>
-                <div class="open-badge" id="openBadge">눌러서 펼쳐 보기 ▸</div>
               </div>
               <div class="face-side face-back"><canvas id="cvLeft" width="600" height="840" aria-hidden="true"></canvas></div>
             </div>
@@ -402,21 +388,14 @@
       <!-- STEP 2 -->
       <div class="step-panel" data-step-panel="2" hidden>
         <div class="panel">
-          <h3><span class="num">1</span>표지 제목</h3>
-          <div class="field">
-            <label for="titleInput">카드 겉표지에 크게 들어가요</label>
-            <input class="input" id="titleInput" type="text" maxlength="20" placeholder="예: 2027 새해" autocomplete="off">
-          </div>
-        </div>
-        <div class="panel">
-          <h3><span class="num">2</span>누구에게 보내는 카드인가요?</h3>
+          <h3><span class="num">1</span>누구에게 보내는 카드인가요?</h3>
           <div class="field">
             <label for="toInput">받는 분</label>
             <input class="input" id="toInput" type="text" maxlength="30" placeholder="예: 사랑하는 엄마, 아빠께" autocomplete="off">
           </div>
         </div>
         <div class="panel">
-          <h3><span class="num">3</span>새해 인사말</h3>
+          <h3><span class="num">2</span>새해 인사말</h3>
           <div class="field">
             <label for="msgInput">펼치면 오른쪽 페이지에 적혀요</label>
             <div class="chips" id="phraseChips" aria-label="추천 문구"></div>
@@ -425,7 +404,7 @@
           </div>
         </div>
         <div class="panel">
-          <h3><span class="num">4</span>보내는 사람</h3>
+          <h3><span class="num">3</span>보내는 사람</h3>
           <div class="field">
             <label for="fromInput">카드 아래에 들어가요</label>
             <input class="input" id="fromInput" type="text" maxlength="20" placeholder="예: 미화 올림" autocomplete="off">
@@ -498,16 +477,12 @@
     newyear: {
       name: '2027 새해',
       title: '2027 새해',
-      subtitle: '모든 날이 꽃처럼 빛나길',
-      topLine: 'HAPPY NEW YEAR',
       insideHead: '2027 새해 인사',
       caption: '새해의 첫 마음을 담아'
     },
     seollal: {
       name: '설날',
       title: '2027 설날',
-      subtitle: '새해 복 많이 받으세요',
-      topLine: '2027 · 정미년',
       insideHead: '2027 설날 인사',
       caption: '복 많이 받으세요'
     }
@@ -532,7 +507,6 @@
     from: '마음을 담아',
     img: null
   };
-  let titleTouched = false;
   let currentStep = 1;
   let isOpen = false;
 
@@ -561,13 +535,6 @@
       ctx.restore();
     }
     ctx.fillStyle = center; ctx.beginPath(); ctx.arc(0, 0, r * 0.3, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
-  }
-
-  function drawTape(ctx, cx, cy, w, h, rot, color){
-    ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot);
-    ctx.fillStyle = color; roundRectPath(ctx, -w/2, -h/2, w, h, 3); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.fillRect(-w/2+5, -h/2+4, w-10, 4);
     ctx.restore();
   }
 
@@ -639,44 +606,11 @@
     ctx.restore();
   }
 
-  function spacedText(ctx, text, cx, y, spacing, font, color){
-    ctx.save(); ctx.font = font; ctx.fillStyle = color; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    const chars = Array.from(text);
-    const ws = chars.map(function(ch){ return ctx.measureText(ch).width; });
-    let total = 0; ws.forEach(function(w){ total += w + spacing; }); total -= spacing;
-    let x = cx - total / 2;
-    chars.forEach(function(ch, i){ ctx.fillText(ch, x, y); x += ws[i] + spacing; });
-    ctx.restore();
-  }
-
   function drawSpacedLeft(ctx, text, x, y, spacing, font, color){
     ctx.save(); ctx.font = font; ctx.fillStyle = color; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     let cx = x;
     for(const ch of text){ ctx.fillText(ch, cx, y); cx += ctx.measureText(ch).width + spacing; }
     ctx.restore();
-  }
-
-  function drawFitCentered(ctx, text, cx, y, maxSize, minSize, weight, color, family, maxW, shadow){
-    let s = maxSize;
-    for(;;){
-      ctx.font = weight + ' ' + s + 'px ' + family;
-      if(ctx.measureText(text).width <= maxW || s <= minSize) break;
-      s -= 2;
-    }
-    // 최소 크기에서도 넘치면 뒤를 잘라서 말줌임표 붙이기
-    if(ctx.measureText(text).width > maxW){
-      let t = text;
-      while(t.length > 1 && ctx.measureText(t + '…').width > maxW) t = t.slice(0, -1);
-      text = t + '…';
-    }
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    if(shadow){
-      ctx.save(); ctx.shadowColor = shadow; ctx.shadowBlur = Math.round(s * 0.16); ctx.shadowOffsetY = Math.round(s * 0.05);
-      ctx.fillStyle = color; ctx.fillText(text, cx, y); ctx.restore();
-    } else {
-      ctx.fillStyle = color; ctx.fillText(text, cx, y);
-    }
-    return s;
   }
 
   function wrapLines(ctx, text, maxW){
@@ -710,24 +644,6 @@
       lines[maxLines - 1] = last + '…';
     }
     return { size: size, lines: lines, lineH: lineH };
-  }
-
-  function drawImageFit(ctx, st, x, y, w, h, r){
-    ctx.save();
-    roundRectPath(ctx, x, y, w, h, r); ctx.clip();
-    const img = st.img || getSample(st.theme);
-    const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
-    if(st.fit === 'contain'){
-      ctx.fillStyle = st.theme === 'seollal' ? '#FFF8E8' : '#FFFBF3';
-      ctx.fillRect(x, y, w, h);
-      const s = Math.min(w / iw, h / ih), dw = iw * s, dh = ih * s;
-      ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
-    } else {
-      const s = Math.max(w / iw, h / ih), dw = iw * s, dh = ih * s;
-      ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
-    }
-    ctx.restore();
-    ctx.save(); ctx.strokeStyle = 'rgba(60,30,10,0.10)'; ctx.lineWidth = 1.5; roundRectPath(ctx, x, y, w, h, r); ctx.stroke(); ctx.restore();
   }
 
   /* =========================================================
@@ -810,104 +726,18 @@
   /* =========================================================
      카드 그리기 (600 x 840)
      ========================================================= */
-  function drawCoverNewyear(ctx, st){
-    const T = THEMES.newyear;
-    let g = ctx.createLinearGradient(0, 0, 0, CH);
-    g.addColorStop(0, '#FFFBF3'); g.addColorStop(0.55, '#FFEFDA'); g.addColorStop(1, '#FFDCC6');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, CW, CH);
-    let rg = ctx.createRadialGradient(CW/2, 30, 10, CW/2, 30, 430);
-    rg.addColorStop(0, 'rgba(255,196,122,0.55)'); rg.addColorStop(0.6, 'rgba(255,196,122,0.12)'); rg.addColorStop(1, 'rgba(255,196,122,0)');
-    ctx.fillStyle = rg; ctx.fillRect(0, 0, CW, CH);
-    ctx.fillStyle = 'rgba(232,150,60,0.16)';
-    for(let y=46; y<CH-10; y+=36){
-      const off = ((y/36)|0) % 2 ? 34 : 17;
-      for(let x=off; x<CW; x+=34){ ctx.beginPath(); ctx.arc(x, y, 1.8, 0, Math.PI*2); ctx.fill(); }
+  function drawCoverImage(ctx, st){
+    const img = st.img || getSample(st.theme);
+    const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+    if(st.fit === 'contain'){
+      ctx.fillStyle = st.theme === 'seollal' ? '#FFF8E8' : '#FFFBF3';
+      ctx.fillRect(0, 0, CW, CH);
+      const s = Math.min(CW / iw, CH / ih), dw = iw * s, dh = ih * s;
+      ctx.drawImage(img, (CW - dw) / 2, (CH - dh) / 2, dw, dh);
+    } else {
+      const s = Math.max(CW / iw, CH / ih), dw = iw * s, dh = ih * s;
+      ctx.drawImage(img, (CW - dw) / 2, (CH - dh) / 2, dw, dh);
     }
-    ctx.strokeStyle = 'rgba(220,156,66,0.8)'; ctx.lineWidth = 3; roundRectPath(ctx, 24, 24, CW-48, CH-48, 32); ctx.stroke();
-    ctx.strokeStyle = 'rgba(220,156,66,0.35)'; ctx.lineWidth = 1.5; roundRectPath(ctx, 34, 34, CW-68, CH-68, 26); ctx.stroke();
-
-    // 모서리 꽃
-    [[66,66,0], [CW-66,66,1], [66,CH-66,2], [CW-66,CH-66,3]].forEach(function(p, k){
-      drawFlower(ctx, p[0], p[1], 20 + (k % 2) * 2, k % 2 ? '#FFB199' : '#FF8E7A', '#F6B73C', k * 0.7);
-      drawFlower(ctx, p[0] + (k % 2 ? -30 : 30), p[1] + (k < 2 ? 26 : -26), 11, '#FFD28A', '#F2A93B');
-    });
-
-    spacedText(ctx, T.topLine, CW/2, 100, 6, '700 21px ' + FONT_BODY, '#D8654B');
-    drawFitCentered(ctx, (st.title || '').trim() || T.title, CW/2, 174, 92, 46, 900, '#E4563F', FONT_TITLE, 494);
-
-    // 그림 프레임
-    const fx = 66, fy = 238, fw = CW - 132, fh = 362;
-    ctx.save(); ctx.shadowColor = 'rgba(190,110,60,0.28)'; ctx.shadowBlur = 26; ctx.shadowOffsetY = 12;
-    ctx.fillStyle = '#FFFDF9'; roundRectPath(ctx, fx-13, fy-13, fw+26, fh+26, 34); ctx.fill(); ctx.restore();
-    ctx.fillStyle = '#FFFDF9'; roundRectPath(ctx, fx-13, fy-13, fw+26, fh+26, 34); ctx.fill();
-    ctx.strokeStyle = '#F3C57C'; ctx.lineWidth = 3; roundRectPath(ctx, fx-6, fy-6, fw+12, fh+12, 28); ctx.stroke();
-    drawImageFit(ctx, st, fx, fy, fw, fh, 22);
-
-    // 테이프
-    drawTape(ctx, fx + 18, fy - 18, 78, 24, -0.32, 'rgba(255,150,130,0.85)');
-    drawTape(ctx, fx + fw - 18, fy - 18, 78, 24, 0.32, 'rgba(255,205,110,0.88)');
-    drawTape(ctx, fx + 18, fy + fh + 18, 78, 24, 0.30, 'rgba(255,205,110,0.85)');
-    drawTape(ctx, fx + fw - 18, fy + fh + 18, 78, 24, -0.30, 'rgba(255,150,130,0.85)');
-
-    drawFitCentered(ctx, T.subtitle, CW/2, 668, 36, 22, 400, '#7A5340', FONT_BODY, 470);
-
-    ctx.strokeStyle = 'rgba(217,150,60,0.7)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(150, 722); ctx.lineTo(262, 722); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(338, 722); ctx.lineTo(450, 722); ctx.stroke();
-    drawFlower(ctx, 300, 722, 16, '#FF8E7A', '#F6B73C');
-
-    spacedText(ctx, '2027 · 정미년', CW/2, 768, 4, '700 20px ' + FONT_BODY, '#C2874A');
-  }
-
-  function drawCoverSeollal(ctx, st){
-    const T = THEMES.seollal;
-    let g = ctx.createLinearGradient(0, 0, 0, CH);
-    g.addColorStop(0, '#B52424'); g.addColorStop(0.5, '#9A1A1D'); g.addColorStop(1, '#7E1116');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, CW, CH);
-
-    // 은은한 동전 무늬
-    ctx.strokeStyle = 'rgba(240,194,90,0.10)'; ctx.lineWidth = 3;
-    for(let y=46; y<CH; y+=64){
-      for(let x=36 + ((y/64|0) % 2) * 32; x<CW; x+=64){ ctx.beginPath(); ctx.arc(x, y, 16, 0, Math.PI*2); ctx.stroke(); }
-    }
-    let rg = ctx.createRadialGradient(CW/2, 80, 10, CW/2, 80, 440);
-    rg.addColorStop(0, 'rgba(255,210,120,0.22)'); rg.addColorStop(0.6, 'rgba(255,210,120,0.05)'); rg.addColorStop(1, 'rgba(255,210,120,0)');
-    ctx.fillStyle = rg; ctx.fillRect(0, 0, CW, CH);
-
-    // 금빛 이중 테두리
-    ctx.strokeStyle = '#E3B44C'; ctx.lineWidth = 5; roundRectPath(ctx, 22, 22, CW-44, CH-44, 26); ctx.stroke();
-    ctx.strokeStyle = 'rgba(227,180,76,0.55)'; ctx.lineWidth = 2; roundRectPath(ctx, 35, 35, CW-70, CH-70, 20); ctx.stroke();
-    // 모서리 매화 문양
-    [[64,64,0.2],[CW-64,64,0.7],[64,CH-64,0.5],[CW-64,CH-64,0.9]].forEach(function(p){
-      drawFlower(ctx, p[0], p[1], 17, '#E3B44C', '#8E1519', p[2]);
-      drawFlower(ctx, p[0] + (p[0] < CW/2 ? 30 : -30), p[1] + (p[1] < CH/2 ? 24 : -24), 9, 'rgba(227,180,76,0.75)', '#8E1519', p[2]);
-    });
-
-    spacedText(ctx, T.topLine, CW/2, 100, 6, '700 22px ' + FONT_BODY, '#F5D27E');
-    drawFitCentered(ctx, (st.title || '').trim() || T.title, CW/2, 174, 90, 46, 900, '#FFF1CF', FONT_TITLE, 492, 'rgba(60,8,8,0.55)');
-
-    const fx = 66, fy = 238, fw = CW - 132, fh = 362;
-    ctx.save(); ctx.shadowColor = 'rgba(30,0,0,0.45)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 10;
-    ctx.fillStyle = '#FBEBCB'; roundRectPath(ctx, fx-12, fy-12, fw+24, fh+24, 30); ctx.fill(); ctx.restore();
-    ctx.fillStyle = '#FBEBCB'; roundRectPath(ctx, fx-12, fy-12, fw+24, fh+24, 30); ctx.fill();
-    ctx.strokeStyle = '#E3B44C'; ctx.lineWidth = 6; roundRectPath(ctx, fx-7, fy-7, fw+14, fh+14, 26); ctx.stroke();
-    drawImageFit(ctx, st, fx, fy, fw, fh, 18);
-    // 프레임 모서리 금장
-    [[fx-7,fy-7,0],[fx+fw+7,fy-7,1],[fx-7,fy+fh+7,2],[fx+fw+7,fy+fh+7,3]].forEach(function(p){
-      ctx.save(); ctx.translate(p[0], p[1]);
-      ctx.fillStyle = '#E3B44C';
-      const dx = (p[2] === 0 || p[2] === 2) ? 1 : -1;
-      const dy = (p[2] <= 1) ? 1 : -1;
-      ctx.fillRect(dx > 0 ? 0 : -22, dy > 0 ? 0 : -7, 22, 7);
-      ctx.fillRect(dx > 0 ? 0 : -7, dy > 0 ? 0 : -22, 7, 22);
-      ctx.restore();
-    });
-
-    drawFitCentered(ctx, T.subtitle, CW/2, 664, 36, 22, 700, '#FFE7B2', FONT_BODY, 460);
-
-    drawBokjumeoni(ctx, 98, 748, 0.42, '#D0342E', '#F0C25A', '#FFF3D0');
-    drawBokjumeoni(ctx, CW - 98, 748, 0.42, '#D0342E', '#F0C25A', '#FFF3D0');
-    drawSaekdong(ctx, 48, 791, CW - 96, 16);
   }
 
   function drawLeftNewyear(ctx, st){
@@ -1061,7 +891,7 @@
 
   function drawCover(ctx, st){
     ctx.save(); ctx.clearRect(0, 0, CW, CH);
-    if(st.theme === 'seollal') drawCoverSeollal(ctx, st); else drawCoverNewyear(ctx, st);
+    drawCoverImage(ctx, st);
     ctx.restore();
   }
   function drawLeft(ctx, st){
@@ -1077,7 +907,7 @@
   const cCover = $('cvCover'), cLeft = $('cvLeft'), cRight = $('cvRight');
   const ctxCover = cCover.getContext('2d'), ctxLeft = cLeft.getContext('2d'), ctxRight = cRight.getContext('2d');
   const stage = $('stage'), book = $('book'), toggleBtn = $('toggleBtn');
-  const titleInput = $('titleInput'), toInput = $('toInput'), msgInput = $('msgInput'), fromInput = $('fromInput');
+  const toInput = $('toInput'), msgInput = $('msgInput'), fromInput = $('fromInput');
   const msgCount = $('msgCount');
   const fileInput = $('fileInput'), dropZone = $('dropZone'), dzText = $('dzText'), fileNameEl = $('fileName'), resetImgBtn = $('resetImgBtn');
   const btnPngCover = $('btnPngCover'), btnPngInside = $('btnPngInside'), btnGif = $('btnGif');
@@ -1170,14 +1000,8 @@
      ========================================================= */
   function setTheme(th){
     if(th !== 'newyear' && th !== 'seollal') return;
-    const oldDefault = THEMES[state.theme].title;
-    const cur = (titleInput.value || '').trim();
     state.theme = th;
-    if(!titleTouched || cur === '' || cur === oldDefault){
-      state.title = THEMES[th].title;
-      titleInput.value = state.title;
-      titleTouched = false;
-    }
+    state.title = THEMES[th].title;
     document.querySelectorAll('.theme-btn').forEach(function(b){
       const on = b.dataset.theme === th;
       b.classList.toggle('active', on);
@@ -1197,19 +1021,6 @@
     });
   });
 
-  titleInput.addEventListener('input', function(){
-    titleTouched = true;
-    state.title = titleInput.value;
-    scheduleRender();
-  });
-  titleInput.addEventListener('blur', function(){
-    if(!titleInput.value.trim()){
-      titleTouched = false;
-      state.title = THEMES[state.theme].title;
-      titleInput.value = state.title;
-      scheduleRender();
-    }
-  });
   toInput.addEventListener('input', function(){ state.to = toInput.value; scheduleRender(); });
   fromInput.addEventListener('input', function(){ state.from = fromInput.value; scheduleRender(); });
   msgInput.addEventListener('input', function(){
@@ -1290,7 +1101,7 @@
   }
   function fileName(kind, ext){
     const th = state.theme === 'seollal' ? '설날' : '새해';
-    const tt = safeName((state.title || '').trim() || THEMES[state.theme].title);
+    const tt = safeName(THEMES[state.theme].title);
     return '연하장_' + th + '_' + tt + '_' + kind + '.' + ext;
   }
   function downloadBlob(blob, name){
@@ -1663,7 +1474,6 @@
     p.set('view', '1');
     p.set('img', imgUrl);
     p.set('theme', state.theme);
-    p.set('title', (state.title || '').trim());
     p.set('to', (state.to || '').trim());
     p.set('msg', state.msg || '');
     p.set('from', (state.from || '').trim());
@@ -1728,9 +1538,7 @@
     if(th === 'seollal' || th === 'newyear') state.theme = th;
     const fit = q.get('fit');
     if(fit === 'contain' || fit === 'cover') state.fit = fit;
-    const title = q.get('title');
-    if(title !== null){ state.title = title.slice(0, 40); titleTouched = true; }
-    else { state.title = THEMES[state.theme].title; }
+    state.title = THEMES[state.theme].title; // 표지에는 제목을 넣지 않음 (title 파라미터는 무시)
     const to = q.get('to'); if(to !== null) state.to = to.slice(0, 40);
     const msg = q.get('msg'); if(msg !== null) state.msg = msg.slice(0, 300);
     const from = q.get('from'); if(from !== null) state.from = from.slice(0, 30);
@@ -1745,7 +1553,6 @@
   }
 
   function syncUi(){
-    titleInput.value = state.title;
     toInput.value = state.to;
     msgInput.value = state.msg;
     fromInput.value = state.from;

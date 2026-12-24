@@ -83,6 +83,7 @@
   .card-zone{ display:flex; flex-direction:column; align-items:center; gap: 6px; width:100%; }
   .zone-actions{ display:flex; gap:10px; align-items:center; justify-content:center; flex-wrap:wrap; }
   .preview-tip{ margin: 2px 0 0; font-size: 12.5px; color:#9A826D; text-align:center; }
+  body[data-step="3"] .preview-tip{ display:none; }
 
   /* ---------- Panels & fields ---------- */
   .step-panel{ display:flex; flex-direction:column; gap: 14px; }
@@ -1395,33 +1396,91 @@
     return out.out();
   }
 
-  const LUT6 = new Uint8Array(256);
-  for(let i=0;i<256;i++) LUT6[i] = Math.round(i / 51);
-
-  function quantizeToIndices(imgData, out){
-    const d = imgData.data, n = out.length;
-    for(let i=0, j=0; i<n; i++, j+=4){
-      out[i] = LUT6[d[j]] * 36 + LUT6[d[j+1]] * 6 + LUT6[d[j+2]];
+  /* 적응형 256색 팔레트(중앙값 분할) — 고정 색상 큐브에서 생기던 색 띠를 없앰 */
+  function buildAdaptivePalette(rgbaList){
+    const hist = new Uint32Array(32768);
+    for(let f=0; f<rgbaList.length; f++){
+      const d = rgbaList[f];
+      for(let j=0; j<d.length; j+=8){
+        hist[((d[j] >> 3) << 10) | ((d[j+1] >> 3) << 5) | (d[j+2] >> 3)]++;
+      }
     }
+    const bins = [];
+    for(let k=0;k<32768;k++){
+      if(hist[k]) bins.push({ r: ((k >> 10) & 31) * 8 + 4, g: ((k >> 5) & 31) * 8 + 4, b: (k & 31) * 8 + 4, n: hist[k] });
+    }
+    function range(box, ch){
+      let mn = 255, mx = 0;
+      for(let i=0;i<box.bins.length;i++){ const v = box.bins[i][ch]; if(v < mn) mn = v; if(v > mx) mx = v; }
+      return mx - mn;
+    }
+    const boxes = [{ bins: bins, n: bins.reduce(function(s, x){ return s + x.n; }, 0) }];
+    while(boxes.length < 256){
+      let bi = -1, best = -1;
+      for(let i=0;i<boxes.length;i++){
+        const bx = boxes[i];
+        if(bx.bins.length < 2) continue;
+        const rg = Math.max(range(bx, 'r'), range(bx, 'g'), range(bx, 'b'));
+        if(rg === 0) continue;
+        const score = bx.n * (rg + 1);
+        if(score > best){ best = score; bi = i; }
+      }
+      if(bi < 0) break;
+      const bx = boxes[bi];
+      let ch = 'r', rg = range(bx, 'r');
+      const gg = range(bx, 'g'); if(gg > rg){ ch = 'g'; rg = gg; }
+      const bb = range(bx, 'b'); if(bb > rg){ ch = 'b'; }
+      const arr = bx.bins.slice().sort(function(a, b){ return a[ch] - b[ch]; });
+      const half = bx.n / 2;
+      let acc = 0, cut = 1;
+      for(let i=0;i<arr.length-1;i++){ acc += arr[i].n; if(acc >= half){ cut = i + 1; break; } }
+      const A = arr.slice(0, cut), B = arr.slice(cut);
+      boxes.splice(bi, 1,
+        { bins: A, n: A.reduce(function(s, x){ return s + x.n; }, 0) },
+        { bins: B, n: B.reduce(function(s, x){ return s + x.n; }, 0) });
+    }
+    const pal = new Uint8Array(768);
+    for(let i=0;i<boxes.length;i++){
+      const bx = boxes[i]; let r = 0, g = 0, b = 0;
+      for(let j=0;j<bx.bins.length;j++){ const x = bx.bins[j]; r += x.r * x.n; g += x.g * x.n; b += x.b * x.n; }
+      const n = bx.n || 1;
+      pal[i*3] = Math.round(r / n); pal[i*3+1] = Math.round(g / n); pal[i*3+2] = Math.round(b / n);
+    }
+    for(let i=boxes.length;i<256;i++){
+      const src = (boxes.length ? boxes.length - 1 : 0) * 3;
+      pal[i*3] = pal[src]; pal[i*3+1] = pal[src+1]; pal[i*3+2] = pal[src+2];
+    }
+    return pal;
   }
 
-  function buildGif(indicesFrames, w, h){
+  function makeQuantizer(pal){
+    const cache = new Int16Array(32768).fill(-1);
+    return function(imgData, out){
+      const d = imgData.data, n = out.length;
+      for(let i=0, j=0; i<n; i++, j+=4){
+        const r = d[j], g = d[j+1], b = d[j+2];
+        const key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+        let idx = cache[key];
+        if(idx < 0){
+          let best = 1e18, bi = 0;
+          for(let k=0;k<256;k++){
+            const dr = r - pal[k*3], dg = g - pal[k*3+1], db = b - pal[k*3+2];
+            const dist = dr*dr + dg*dg + db*db;
+            if(dist < best){ best = dist; bi = k; }
+          }
+          idx = bi; cache[key] = idx;
+        }
+        out[i] = idx;
+      }
+    };
+  }
+
+  function buildGif(indicesFrames, w, h, pal){
     const buf = new Buf(1 << 20);
     buf.arr([0x47, 0x49, 0x46, 0x38, 0x39, 0x61]); // GIF89a
     buf.u16(w); buf.u16(h);
     buf.u8(0xF7); // 전역 색상표 있음(256색)
     buf.u8(0); buf.u8(0);
-    // 전역 색상표: 6x6x6 컬러 큐브(216) + 회색 40단계
-    const pal = new Uint8Array(768);
-    const lv = [0, 51, 102, 153, 204, 255];
-    for(let r=0;r<6;r++) for(let g=0;g<6;g++) for(let b=0;b<6;b++){
-      const i = (r*36 + g*6 + b) * 3;
-      pal[i] = lv[r]; pal[i+1] = lv[g]; pal[i+2] = lv[b];
-    }
-    for(let k=0;k<40;k++){
-      const v = Math.round(k * 255 / 39), i = (216 + k) * 3;
-      pal[i] = v; pal[i+1] = v; pal[i+2] = v;
-    }
     buf.arr(pal);
     // 무한 반복 (NETSCAPE2.0)
     buf.arr([0x21, 0xFF, 0x0B, 0x4E, 0x45, 0x54, 0x53, 0x43, 0x41, 0x50, 0x45, 0x32, 0x2E, 0x30, 0x03, 0x01, 0x00, 0x00, 0x00]);
@@ -1538,15 +1597,23 @@
       const plan = gifFramePlan();
       const fcv = document.createElement('canvas'); fcv.width = GIF_FW; fcv.height = GIF_FH;
       const fctx = fcv.getContext('2d', { willReadFrequently: true });
+      function grab(t){
+        fctx.setTransform(1, 0, 0, 1, 0, 0);
+        fctx.clearRect(0, 0, GIF_FW, GIF_FH);
+        renderGifFrame(fctx, t);
+        return fctx.getImageData(0, 0, GIF_FW, GIF_FH);
+      }
+      // 1) 닫힘·펼침 대표 프레임에서 팔레트에 쓸 색을 모아 적응형 256색 팔레트 만들기
+      setStatus('카드에 쓸 색을 고르는 중이에요…');
+      await tick();
+      const pal = buildAdaptivePalette([grab(0).data, grab(1).data]);
+      const quantize = makeQuantizer(pal);
       const frames = [];
       const pxCount = GIF_FW * GIF_FH;
       for(let i=0;i<plan.length;i++){
-        fctx.setTransform(1, 0, 0, 1, 0, 0);
-        fctx.clearRect(0, 0, GIF_FW, GIF_FH);
-        renderGifFrame(fctx, plan[i].t);
-        const imgData = fctx.getImageData(0, 0, GIF_FW, GIF_FH);
+        const imgData = grab(plan[i].t);
         const pxData = new Uint8Array(pxCount);
-        quantizeToIndices(imgData, pxData);
+        quantize(imgData, pxData);
         frames.push({ pxData: pxData, delay: plan[i].delay });
         setStatus('펼쳐지는 카드를 만드는 중이에요… (' + (i + 1) + ' / ' + plan.length + ')');
         setProgress(3 + (i + 1) / plan.length * 82);
@@ -1555,7 +1622,7 @@
       setStatus('움직이는 카드를 마무리하는 중이에요…');
       setProgress(90);
       await tick();
-      const gifBytes = buildGif(frames, GIF_FW, GIF_FH);
+      const gifBytes = buildGif(frames, GIF_FW, GIF_FH, pal);
       const blob = new Blob([gifBytes], { type: 'image/gif' });
       downloadBlob(blob, fileName('펼치는카드', 'gif'));
       setProgress(100);

@@ -1525,7 +1525,7 @@
 
   function renderGifFrame(ctx, t){
     const W = GIF_FW, H = GIF_FH, PW = GIF_PW, PH = GIF_PH;
-    // GIF 팔레트(216색)에서 색 띠가 생기지 않도록 단색 배경 사용
+    // 팔레트에서 색 띠가 생기지 않도록 단색 배경 사용
     ctx.fillStyle = state.theme === 'seollal' ? '#F6E8D2' : '#FFEFDC';
     ctx.fillRect(0, 0, W, H);
 
@@ -1546,34 +1546,32 @@
     // 오른쪽 속지 (평면)
     ctx.drawImage(cRight, hingeX, cy - PH/2, PW, PH);
 
-    // 표지 (3D 회전) — 세로 조각으로 나눠 원근 투영
-    const N = 56, texH = CH;
-    const cosNow = Math.cos(theta);
+    // 표지 (3D 회전) — 세로 열 단위로 나눠 원근 투영
+    // (회전해도 세로선은 세로선이므로, 각 열을 정확한 높이로 그으면 깔끔하다)
+    const N = 280, cosNow = Math.cos(theta);
+    function projX(x){
+      const X = x * cosT, Z = -x * sinT, s = D / (D - Z);
+      return W/2 + (X - Xcam) * s;
+    }
     for(let j=0;j<N;j++){
-      const x0 = PW * j / N;
-      const x1 = Math.min(PW, PW * (j + 1) / N + (PW / N) * 0.06);
-      let tex, aTop, bTop, aBot, sxL, sxR;
+      const x0 = PW * j / N, x1 = PW * (j + 1) / N, xc = (x0 + x1) / 2;
+      const sA = projX(x0), sB = projX(x1);
+      let tex, sxL, sxR, dstL, dstW;
       if(cosNow >= 0){
-        tex = cCover;
-        aTop = proj(x0, -PH/2); bTop = proj(x1, -PH/2); aBot = proj(x0, PH/2);
+        tex = cCover; dstL = sA; dstW = sB - sA;
         sxL = (x0 / PW) * CW; sxR = (x1 / PW) * CW;
       } else {
         // 뒷면(속지 왼쪽): 3D x=PW 쪽이 속지 왼쪽 끝, x=0 쪽이 접힘선(오른쪽 끝)
-        tex = cLeft;
-        aTop = proj(x1, -PH/2); bTop = proj(x0, -PH/2); aBot = proj(x1, PH/2);
+        tex = cLeft; dstL = sB; dstW = sA - sB;
         sxL = (1 - x1 / PW) * CW; sxR = (1 - x0 / PW) * CW;
       }
-      const sw = sxR - sxL;
-      if(sw <= 0.01) continue;
-      const a = (bTop[0] - aTop[0]) / sw, b = (bTop[1] - aTop[1]) / sw;
-      const c = (aBot[0] - aTop[0]) / texH, d = (aBot[1] - aTop[1]) / texH;
-      ctx.save();
-      ctx.setTransform(a, b, c, d, aTop[0], aTop[1]);
-      ctx.drawImage(tex, sxL, 0, sw, texH, 0, 0, sw, texH);
-      ctx.restore();
+      if(dstW <= 0.01) continue;
+      const sc = D / (D - (-xc * sinT));
+      const top = cy - (PH / 2) * sc, hgt = PH * sc;
+      ctx.drawImage(tex, sxL, 0, sxR - sxL, CH, dstL, top, dstW + 0.6, hgt);
     }
     // 회전 각도에 따른 살짝 어두운 음영
-    const shade = 0.24 * Math.abs(sinT);
+    const shade = 0.18 * Math.abs(sinT);
     if(shade > 0.002){
       const p1 = proj(0, -PH/2), p2 = proj(PW, -PH/2), p3 = proj(PW, PH/2), p4 = proj(0, PH/2);
       ctx.save();

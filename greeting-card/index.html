@@ -42,6 +42,12 @@
     color:#7A4A34; background:#FFF8EE; border:1.5px solid #EAD3B8;
     padding:8px 14px; border-radius:999px; font-size:14px; font-weight:700;
   }
+  .who-btn{
+    margin-left:auto; font-family:inherit; font-size:12.5px; font-weight:700; color:#8A6A52;
+    background:#FFF8EE; border:1.5px solid #EAD3B8; border-radius:999px; padding:8px 12px;
+    cursor:pointer; max-width:55%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .who-btn[hidden]{ display:none; }
   .hero{ text-align:center; margin: 2px 0 14px; }
   .hero h1{
     font-family:'Gowun Dodum', 'Noto Sans KR', sans-serif;
@@ -259,6 +265,40 @@
     backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
   }
 
+  /* ---------- 입장 화면 ---------- */
+  body:not(.booted) .app{ display:none; }
+  body.entry-mode .app{ display:none; }
+  body.entry-mode{ overflow:hidden; }
+  .entry-screen{
+    position:fixed; inset:0; z-index:60; display:none; align-items:center; justify-content:center;
+    padding: 20px 16px; overflow-y:auto;
+    background:
+      radial-gradient(900px 500px at 12% 0%, #FFF8EC 0%, rgba(255,248,236,0) 70%),
+      radial-gradient(700px 500px at 100% 8%, #FFEBDD 0%, rgba(255,235,221,0) 70%),
+      var(--bg);
+  }
+  body.entry-mode .entry-screen{ display:flex; }
+  body.view-mode .entry-screen{ display:none !important; }
+  .entry-card{
+    width: min(360px, 94vw); margin:auto; background: rgba(255,255,255,.92);
+    border: 1.5px solid var(--line); border-radius: 22px; padding: 26px 24px 22px;
+    box-shadow: 0 18px 40px -20px rgba(120,80,40,.45);
+    display:flex; flex-direction:column; gap: 8px;
+  }
+  .entry-card h1{
+    font-family:'Gowun Dodum', 'Noto Sans KR', sans-serif; font-size: 26px; font-weight: 400;
+    text-align:center; margin: 0 0 10px; letter-spacing:-0.01em;
+  }
+  .entry-card label{ font-size: 13px; font-weight: 700; color:#6B4E3C; margin-top: 6px; }
+  .entry-card select, .entry-card input{
+    width:100%; font-family:inherit; font-size: 16px; color: var(--ink); background:#FFFCF7;
+    border: 1.5px solid #E7D3BA; border-radius: 12px; padding: 11px 12px; outline:none; line-height:1.5;
+  }
+  .entry-card select:focus, .entry-card input:focus{ border-color:#E9725A; box-shadow: 0 0 0 3px rgba(233,114,90,.15); }
+  .entry-card input::placeholder{ color:#BDA48D; }
+  .entry-msg{ margin: 0; min-height: 18px; font-size: 12.5px; color:#C0392B; font-weight:700; text-align:center; }
+  .entry-card .btn{ width:100%; min-height: 52px; font-size:16px; margin-top: 6px; }
+
   @media (max-width: 900px){
     .app{ padding: 12px 12px 40px; }
     .layout{ grid-template-columns: minmax(0,1fr) !important; gap: 12px !important; max-width: 640px !important; }
@@ -283,11 +323,37 @@
 </style>
 </head>
 <body data-step="1">
+
+<div class="entry-screen" id="entryScreen" aria-label="입장">
+  <div class="entry-card">
+    <h1>나만의 연하장</h1>
+    <label for="entrySchool">학교</label>
+    <select id="entrySchool">
+      <option value="">학교 선택</option>
+      <option value="신도림초">신도림초</option>
+      <option value="등현초">등현초</option>
+      <option value="신남초">신남초</option>
+      <option value="신미림초">신미림초</option>
+    </select>
+    <label for="entryClass">반</label>
+    <select id="entryClass">
+      <option value="">선택 안 함</option>
+      <option value="A반">A반</option>
+      <option value="B반">B반</option>
+    </select>
+    <label for="entryName">이름</label>
+    <input type="text" id="entryName" maxlength="10" placeholder="예: 홍길동" autocomplete="off">
+    <p class="entry-msg" id="entryMsg" aria-live="polite"></p>
+    <button type="button" class="btn primary" id="entryStart">시작하기</button>
+  </div>
+</div>
+
 <div class="app" id="app">
 
   <header class="editor-only">
     <div class="top-row">
       <a class="back-link" href="../">← 디지털 드로잉 클래스로 돌아가기</a>
+      <button type="button" class="who-btn" id="whoBtn" hidden></button>
     </div>
     <div class="hero">
       <h1>나만의 연하장</h1>
@@ -2784,6 +2850,7 @@ qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
   };
   let currentStep = 1;
   let isOpen = false;
+  let profile = null; // 입장 화면에서 받은 { school, cls, name }
 
   /* =========================================================
      캔버스 헬퍼
@@ -3189,6 +3256,7 @@ qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
   const progressWrap = $('progressWrap'), progressBar = $('progressBar'), saveStatus = $('saveStatus');
   const qrImgUrl = $('qrImgUrl'), btnMakeQr = $('btnMakeQr'), qrResult = $('qrResult'), qrCanvas = $('qrCanvas'), btnSaveQr = $('btnSaveQr'), qrStatus = $('qrStatus');
   const prevBtn = $('prevBtn'), nextBtn = $('nextBtn'), makeBtn = $('makeBtn');
+  const entrySchool = $('entrySchool'), entryClass = $('entryClass'), entryName = $('entryName'), entryMsg = $('entryMsg'), entryStart = $('entryStart'), whoBtn = $('whoBtn');
   const stepItems = Array.from(document.querySelectorAll('.step-item'));
   const panels = Array.from(document.querySelectorAll('.step-panel'));
 
@@ -3369,13 +3437,14 @@ qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
   /* =========================================================
      저장 (PNG)
      ========================================================= */
-  function safeName(t){
-    return String(t).replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 24) || '연하장';
+  function filePart(t){
+    return String(t || '').replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, '').trim();
   }
   function fileName(kind, ext){
-    const th = state.theme === 'seollal' ? '설날' : '새해';
-    const tt = safeName(THEMES[state.theme].title);
-    return '연하장_' + th + '_' + tt + '_' + kind + '.' + ext;
+    // 입장 화면의 학교 · 반 · 이름으로 파일명을 만들어요. (반은 없으면 생략)
+    const parts = profile ? [filePart(profile.school), filePart(profile.cls), filePart(profile.name)].filter(Boolean) : [];
+    const prefix = parts.length ? parts.join('_') + '_연하장' : '연하장';
+    return prefix + (kind ? '_' + kind : '') + '.' + ext;
   }
   function downloadBlob(blob, name){
     const url = URL.createObjectURL(blob);
@@ -3723,7 +3792,7 @@ qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
       await tick();
       const gifBytes = buildGif(frames, GIF_FW, GIF_FH, pal);
       const blob = new Blob([gifBytes], { type: 'image/gif' });
-      downloadBlob(blob, fileName('펼치는카드', 'gif'));
+      downloadBlob(blob, fileName('', 'gif'));
       setProgress(100);
       setStatus('움직이는 카드 GIF를 저장했어요!', 'done');
     }catch(err){
@@ -3824,7 +3893,7 @@ qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
 
   btnSaveQr.addEventListener('click', function(){
     if(!qrHasCode) return;
-    saveCanvasPng(qrCanvas, fileName('QR코드', 'png')).then(function(){
+    saveCanvasPng(qrCanvas, fileName('QR', 'png')).then(function(){
       setQrStatus('QR 코드를 저장했어요.', 'done');
     }).catch(function(err){
       setQrStatus('QR 코드를 저장하지 못했어요. ' + (err && err.message ? err.message : ''), 'err');
@@ -3886,6 +3955,50 @@ qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
   }
 
   /* =========================================================
+     입장 화면 (학교 · 반 · 이름)
+     - QR/뷰어 모드(?view=1 또는 ?img=)로 열리면 건너뛰고 바로 카드를 보여 줘요.
+     ========================================================= */
+  function setEntryMsg(text){
+    entryMsg.textContent = text || '';
+  }
+  function applyProfileUi(){
+    if(profile){
+      whoBtn.textContent = profile.school + ' · ' + profile.name;
+      whoBtn.hidden = false;
+      whoBtn.title = '학교 · 반 · 이름 바꾸기';
+    } else {
+      whoBtn.textContent = '';
+      whoBtn.hidden = true;
+    }
+  }
+  function openEntry(){
+    if(profile){
+      entrySchool.value = profile.school;
+      entryClass.value = profile.cls || '';
+      entryName.value = profile.name;
+    }
+    setEntryMsg('');
+    document.body.classList.add('entry-mode');
+    requestAnimationFrame(function(){ try{ entryName.focus(); }catch(e){} });
+  }
+  function startEntry(){
+    const school = entrySchool.value;
+    const name = entryName.value.trim();
+    if(!school){ setEntryMsg('학교를 선택해 주세요.'); return; }
+    if(!name){ setEntryMsg('이름을 입력해 주세요.'); return; }
+    profile = { school: school, cls: entryClass.value || '', name: name.slice(0, 10) };
+    applyProfileUi();
+    document.body.classList.remove('entry-mode');
+    requestAnimationFrame(function(){ sizeCard(); window.scrollTo(0, 0); });
+  }
+  entryStart.addEventListener('click', startEntry);
+  entryName.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); startEntry(); } });
+  entrySchool.addEventListener('change', function(){ setEntryMsg(''); });
+  entryClass.addEventListener('change', function(){ setEntryMsg(''); });
+  entryName.addEventListener('input', function(){ setEntryMsg(''); });
+  whoBtn.addEventListener('click', openEntry);
+
+  /* =========================================================
      초기화
      ========================================================= */
   const startedInView = initFromUrl();
@@ -3893,13 +4006,21 @@ qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
   updateUploadInfo('');
   goStep(1);
   renderAll();
-  sizeCard();
+  document.body.classList.add('booted');
+  if(startedInView){
+    document.body.classList.remove('entry-mode');
+    sizeCard();
+  } else {
+    applyProfileUi();
+    openEntry();
+  }
 
   makeBtn.addEventListener('click', function(){
     document.body.classList.remove('view-mode');
     setOpen(false);
     if(state.img) updateUploadInfo('링크 그림');
     try{ history.replaceState(null, '', location.pathname); }catch(e){}
+    if(!profile) openEntry();
     requestAnimationFrame(function(){ sizeCard(); window.scrollTo(0, 0); });
   });
 

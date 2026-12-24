@@ -1396,58 +1396,75 @@
     return out.out();
   }
 
-  /* 적응형 256색 팔레트(중앙값 분할) — 고정 색상 큐브에서 생기던 색 띠를 없앰 */
+  /* 적응형 256색 팔레트 — 표본 픽셀의 고유 색(8비트)을 중앙값으로 계속 쪼개는 median cut */
   function buildAdaptivePalette(rgbaList){
-    const hist = new Uint32Array(32768);
+    const map = new Map();
     for(let f=0; f<rgbaList.length; f++){
       const d = rgbaList[f];
-      for(let j=0; j<d.length; j+=8){
-        hist[((d[j] >> 3) << 10) | ((d[j+1] >> 3) << 5) | (d[j+2] >> 3)]++;
+      for(let j=0; j<d.length; j+=32){
+        const key = (d[j] << 16) | (d[j+1] << 8) | d[j+2];
+        map.set(key, (map.get(key) || 0) + 1);
       }
     }
-    const bins = [];
-    for(let k=0;k<32768;k++){
-      if(hist[k]) bins.push({ r: ((k >> 10) & 31) * 8 + 4, g: ((k >> 5) & 31) * 8 + 4, b: (k & 31) * 8 + 4, n: hist[k] });
+    const m = map.size;
+    if(m === 0){ const pal = new Uint8Array(768); pal[0] = 255; pal[1] = 255; pal[2] = 255; return pal; }
+    const R = new Uint8Array(m), G = new Uint8Array(m), B = new Uint8Array(m), WT = new Uint32Array(m);
+    let t = 0;
+    map.forEach(function(w, key){ R[t] = (key >> 16) & 255; G[t] = (key >> 8) & 255; B[t] = key & 255; WT[t] = w; t++; });
+    function makeBox(idx){
+      let mnR = 255, mxR = 0, mnG = 255, mxG = 0, mnB = 255, mxB = 0, tot = 0;
+      for(let i=0;i<idx.length;i++){
+        const k = idx[i], r = R[k], g = G[k], b = B[k], w = WT[k];
+        tot += w;
+        if(r < mnR) mnR = r; if(r > mxR) mxR = r;
+        if(g < mnG) mnG = g; if(g > mxG) mxG = g;
+        if(b < mnB) mnB = b; if(b > mxB) mxB = b;
+      }
+      const rr = mxR - mnR, rg = mxG - mnG, rb = mxB - mnB;
+      let ch = 0, rng = rr;
+      if(rg > rng){ ch = 1; rng = rg; }
+      if(rb > rng){ ch = 2; rng = rb; }
+      return { idx: idx, n: tot, ch: ch, rng: rng };
     }
-    function range(box, ch){
-      let mn = 255, mx = 0;
-      for(let i=0;i<box.bins.length;i++){ const v = box.bins[i][ch]; if(v < mn) mn = v; if(v > mx) mx = v; }
-      return mx - mn;
-    }
-    const boxes = [{ bins: bins, n: bins.reduce(function(s, x){ return s + x.n; }, 0) }];
+    const rootIdx = new Int32Array(m);
+    for(let i=0;i<m;i++) rootIdx[i] = i;
+    const boxes = [makeBox(rootIdx)];
     while(boxes.length < 256){
-      let bi = -1, best = -1;
+      let bi = -1, best = 0;
       for(let i=0;i<boxes.length;i++){
         const bx = boxes[i];
-        if(bx.bins.length < 2) continue;
-        const rg = Math.max(range(bx, 'r'), range(bx, 'g'), range(bx, 'b'));
-        if(rg === 0) continue;
-        const score = bx.n * (rg + 1);
+        if(bx.idx.length < 2 || bx.rng === 0) continue;
+        const score = bx.n * (bx.rng + 1);
         if(score > best){ best = score; bi = i; }
       }
       if(bi < 0) break;
-      const bx = boxes[bi];
-      let ch = 'r', rg = range(bx, 'r');
-      const gg = range(bx, 'g'); if(gg > rg){ ch = 'g'; rg = gg; }
-      const bb = range(bx, 'b'); if(bb > rg){ ch = 'b'; }
-      const arr = bx.bins.slice().sort(function(a, b){ return a[ch] - b[ch]; });
-      const half = bx.n / 2;
-      let acc = 0, cut = 1;
-      for(let i=0;i<arr.length-1;i++){ acc += arr[i].n; if(acc >= half){ cut = i + 1; break; } }
-      const A = arr.slice(0, cut), B = arr.slice(cut);
-      boxes.splice(bi, 1,
-        { bins: A, n: A.reduce(function(s, x){ return s + x.n; }, 0) },
-        { bins: B, n: B.reduce(function(s, x){ return s + x.n; }, 0) });
+      const box = boxes[bi];
+      const arr = box.ch === 0 ? R : box.ch === 1 ? G : B;
+      // 256칸 계수 정렬로 채널값 순서로 줄 세우고, 픽셀 수(가중치) 절반 경계에서 자르기
+      const cnt = new Uint32Array(256);
+      const wsum = new Float64Array(256);
+      for(let i=0;i<box.idx.length;i++){ const id = box.idx[i], v = arr[id]; cnt[v]++; wsum[v] += WT[id]; }
+      const starts = new Uint32Array(256);
+      let acc = 0;
+      for(let v=0;v<256;v++){ starts[v] = acc; acc += cnt[v]; }
+      const order = new Int32Array(box.idx.length);
+      const pos = starts.slice();
+      for(let i=0;i<box.idx.length;i++){ const id = box.idx[i]; order[pos[arr[id]]++] = id; }
+      const half = box.n / 2;
+      let cum = 0, cut = 1;
+      for(let v=0;v<256;v++){ if(!cnt[v]) continue; cum += wsum[v]; if(cum >= half){ cut = starts[v] + cnt[v]; break; } }
+      if(cut >= box.idx.length) cut = box.idx.length - 1;
+      boxes.splice(bi, 1, makeBox(order.slice(0, cut)), makeBox(order.slice(cut)));
     }
     const pal = new Uint8Array(768);
     for(let i=0;i<boxes.length;i++){
-      const bx = boxes[i]; let r = 0, g = 0, b = 0;
-      for(let j=0;j<bx.bins.length;j++){ const x = bx.bins[j]; r += x.r * x.n; g += x.g * x.n; b += x.b * x.n; }
-      const n = bx.n || 1;
-      pal[i*3] = Math.round(r / n); pal[i*3+1] = Math.round(g / n); pal[i*3+2] = Math.round(b / n);
+      const idx = boxes[i].idx; let r = 0, g = 0, b = 0, tw = 0;
+      for(let k=0;k<idx.length;k++){ const id = idx[k], w = WT[id]; r += R[id] * w; g += G[id] * w; b += B[id] * w; tw += w; }
+      const den = tw || 1;
+      pal[i*3] = Math.round(r / den); pal[i*3+1] = Math.round(g / den); pal[i*3+2] = Math.round(b / den);
     }
     for(let i=boxes.length;i<256;i++){
-      const src = (boxes.length ? boxes.length - 1 : 0) * 3;
+      const src = (boxes.length - 1) * 3;
       pal[i*3] = pal[src]; pal[i*3+1] = pal[src+1]; pal[i*3+2] = pal[src+2];
     }
     return pal;

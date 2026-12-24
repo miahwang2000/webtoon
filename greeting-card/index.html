@@ -245,7 +245,7 @@
   .face-back{ transform: rotateY(180deg); }
   .face-back canvas{ border-radius: 18px 6px 6px 18px; box-shadow: 0 18px 36px -14px rgba(90,45,20,.4); }
   .open-badge{
-    position:absolute; left:50%; bottom: 5.5%; transform: translateX(-50%);
+    position:absolute; left:50%; bottom: 29%; transform: translateX(-50%);
     background: rgba(40,22,12,.62); color:#fff; font-weight:700; white-space:nowrap;
     font-size: clamp(11px, calc(var(--cw) * 0.04), 15px); padding: 8px 14px; border-radius: 999px;
     pointer-events:none; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
@@ -662,6 +662,12 @@
       if(ctx.measureText(text).width <= maxW || s <= minSize) break;
       s -= 2;
     }
+    // 최소 크기에서도 넘치면 뒤를 잘라서 말줌임표 붙이기
+    if(ctx.measureText(text).width > maxW){
+      let t = text;
+      while(t.length > 1 && ctx.measureText(t + '…').width > maxW) t = t.slice(0, -1);
+      text = t + '…';
+    }
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     if(shadow){
       ctx.save(); ctx.shadowColor = shadow; ctx.shadowBlur = Math.round(s * 0.16); ctx.shadowOffsetY = Math.round(s * 0.05);
@@ -941,8 +947,8 @@
     ctx.fillText(T.caption, cx, 628);
 
     ctx.strokeStyle = 'rgba(217,150,60,0.6)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(110, 628); ctx.lineTo(150, 628); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(CW-150, 628); ctx.lineTo(CW-110, 628); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(48, 628); ctx.lineTo(86, 628); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(CW-86, 628); ctx.lineTo(CW-48, 628); ctx.stroke();
 
     drawSeal(ctx, 300, 722, 94, '복', '#D8463A');
   }
@@ -1114,7 +1120,7 @@
     } else if(currentStep === 3){
       const col = document.querySelector('.preview-col');
       const availW = Math.min(col ? col.clientWidth : vw - 24, vw - 20);
-      cw = Math.min((availW - 10) / 2, Math.max(160, (vh - 300) / 1.4), 385);
+      cw = Math.min((availW - 10) / 2, Math.max(160, (vh - 330) / 1.4), 350);
     } else {
       const sw = stage.clientWidth || 320;
       cw = Math.min((sw - 10) / 2, 245, Math.max(150, (vh - 250) / 1.4));
@@ -1443,14 +1449,9 @@
 
   function renderGifFrame(ctx, t){
     const W = GIF_FW, H = GIF_FH, PW = GIF_PW, PH = GIF_PH;
-    const g = ctx.createLinearGradient(0, 0, 0, H);
-    if(state.theme === 'seollal'){ g.addColorStop(0, '#FBF0DC'); g.addColorStop(1, '#F0DEC2'); }
-    else { g.addColorStop(0, '#FFF6EA'); g.addColorStop(1, '#FFE7D2'); }
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    // 부드러운 빛무리
-    const rg = ctx.createRadialGradient(W/2, H/2, 20, W/2, H/2, W*0.55);
-    rg.addColorStop(0, 'rgba(255,255,255,0.55)'); rg.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+    // GIF 팔레트(216색)에서 색 띠가 생기지 않도록 단색 배경 사용
+    ctx.fillStyle = state.theme === 'seollal' ? '#F6E8D2' : '#FFEFDC';
+    ctx.fillRect(0, 0, W, H);
 
     const cy = H / 2;
     const D = PW * 3.4;
@@ -1689,6 +1690,7 @@
   makeBtn.addEventListener('click', function(){
     document.body.classList.remove('view-mode');
     setOpen(false);
+    if(state.img) updateUploadInfo('링크 그림');
     try{ history.replaceState(null, '', location.pathname); }catch(e){}
     requestAnimationFrame(function(){ sizeCard(); window.scrollTo(0, 0); });
   });

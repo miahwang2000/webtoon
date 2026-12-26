@@ -13,7 +13,7 @@
     pixelart-xmas-lite 와 똑같이 맞췄습니다.
   - 16×16 칸(초급) 12동물: 쥐·소·호랑이·토끼·용·뱀·말·양·원숭이·닭·개·돼지
   - 저장: localStorage (학교·반·이름별 / 동물별 16×16 픽셀 배열) 키 pzodiac_v1::{학교}::{반}::{이름}
-  - 제출: Cloudinary unsigned upload (cloud_name: qmbonapf, upload_preset: stickman, folder: pixelart/{학교}{반})
+  - 제출: Cloudinary unsigned upload (cloud_name: qmbonapf, upload_preset: stickman, folder: pixelart/class_{sn|sd|dh|sm}[_{A|B}] — CLOUDINARY_FOLDER_MAP)
     — pixelart-xmas-lite 와 같은 방식. 지금 고른 동물 1종을 투명 배경 512×512(한 칸 32px) PNG로 올림
   - PNG 저장: ⋯ 메뉴 안에 있음. 누를 때만 1회, 투명 배경 512×512(한 칸 32px) PNG로 내보내기
   - 가이드 밑그림: 캔버스에 그리는 가이드만 흑백(휘도 변환)으로 보여 줌 (스트립·가이드 고르기 썸네일은 컬러)
@@ -870,12 +870,24 @@ function canvasToPngBlob(c, cb){
   }catch(e){}
   fromDataUrl();
 }
+/* Cloudinary upload folder — 영문 통일: pixelart/class_{학교}_{반} (예: 신남초A → pixelart/class_sn_A) */
+const CLOUDINARY_FOLDER_MAP = {
+  "신남초A": "class_sn_A", "신남초B": "class_sn_B",
+  "신도림초A": "class_sd_A", "신도림초B": "class_sd_B",
+  "등현초A": "class_dh_A", "등현초B": "class_dh_B",
+  "신미림초A": "class_sm_A", "신미림초B": "class_sm_B",
+  "신남초": "class_sn", "신도림초": "class_sd",
+  "등현초": "class_dh", "신미림초": "class_sm",
+};
+function cloudFolder(classKey){
+  return `pixelart/${CLOUDINARY_FOLDER_MAP[classKey] || classKey}`;
+}
 async function uploadSubmit(blob, baseName){
   const a = animalById(sel);
   const f = new FormData();
   f.append("file", blob, baseName);
   f.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
-  f.append("folder", `pixelart/${classKey()}`);
+  f.append("folder", cloudFolder(classKey()));
   f.append("context", `student=${project.name}|school=${project.school}|className=${project.cls || ""}|animal=${a.name}`);
   const r = await fetch(CLOUDINARY_URL, { method:"POST", body:f });
   if(!r.ok) throw new Error("upload");

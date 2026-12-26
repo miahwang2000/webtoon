@@ -19,7 +19,7 @@
   아이템을 그린 뒤에는 마지막 적을 삭제할 수 없습니다.
 - **미니게임 활성화**: 주인공 + 적 1종 + 아이템 1종(각 20칸 이상, 최소 3프레임). 제출 여부와 무관.
 - **제출**: 같은 조건(주인공·적·아이템 각 1종)이 되면 가능하며, **주인공+적+아이템(각각 그린 순서상 첫 번째)을
-  한 장의 PNG로 합쳐서** `pixelart/{반}`에 업로드합니다(파일명 `{이름}_xmas.png`, 이름·반·라벨 포함).
+  한 장의 PNG로 합쳐서** `pixelart/class_{학교약어}_{반}`에 업로드합니다(파일명 `{이름}_xmas.png`, 이름·반·라벨 포함). `CLOUDINARY_FOLDER_MAP`으로 영문 통일 — 신남초 `sn` · 신도림초 `sd` · 등현초 `dh` · 신미림초 `sm`, A/B반은 `_A`/`_B` (예: `등현초B` → `pixelart/class_dh_B`).
 - **미니게임 = `xmas-game.html`**(보글보글 스타일, v1 최신 완성본 기반, X-마스 빨강·초록 테마):
   - 적 1종이면 3개 스테이지 모두 같은 적, 2~3종이면 12마리(3+4+5)에 걸쳐 고르게 섞여 나옵니다.
   - 그린 아이템은 점수 아이템 자리(스테이지별 2·2·3곳)에 **랜덤**으로 놓이며 스테이지 1→2→3 순으로 한 자리씩
@@ -316,7 +316,7 @@ pixelart/
 - PNG 저장: 현재 프레임을 배경 투명 PNG로 다운로드 (32px/칸 고해상도)
 - 제출: **대표 프레임(★) 1장만** PNG로 Cloudinary에 업로드
   - `cloud_name: qmbonapf`, `upload_preset: stickman`
-  - 저장 경로: `pixelart/{반}` 폴더, `context: student={이름}`
+  - 저장 경로: `pixelart/class_{학교약어}_{반}` 폴더(`CLOUDINARY_FOLDER_MAP` 영문 통일 매핑, 예: `신도림초A` → `pixelart/class_sd_A`; 표에 없는 값은 예전처럼 `pixelart/{반}`), `context: student={이름}`
   - 나머지 프레임(미니게임용 애니메이션 소스)은 서버로 보내지 않고 `localStorage`에만 보관됩니다.
 
 ## ⚠️ 파일명은 항상 영문/숫자로
@@ -382,7 +382,7 @@ pixelart/
 
 ## 다음에 확인하시면 좋은 것 (v3 진행하면서 채워야 할 것)
 1. `classroom-input-guard.js`를 실제로 복사해 넣고 함수 이름이 맞는지 한 번 실행 확인
-2. Cloudinary `pixelart/{반}` 폴더가 실제로 잘 쌓이는지 제출 테스트 1회
+2. Cloudinary `pixelart/class_{학교약어}_{반}` 폴더(예: `pixelart/class_dh_B`)가 실제로 잘 쌓이는지 제출 테스트 1회
 3. 가격/예산 배수(5,000원 단위) 등을 다르게 하고 싶으면 `minigame.html`과
    `index.html` 양쪽의 `MENU_CATEGORIES`(둘이 같아야 함), `BUDGET_PER_ITEM`
    값만 고치면 됩니다.

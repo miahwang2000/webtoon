@@ -32,7 +32,8 @@
 - **📤 제출**: 상단바 주황 버튼. `pixelart-xmas-lite` 와 같은 Cloudinary unsigned upload.
   - 누르면 확인창 → `제출 중…`(버튼 비활성) → 지금 고른 동물 1종을 투명 배경 512×512 PNG로 업로드.
   - Cloudinary: `https://api.cloudinary.com/v1_1/qmbonapf/image/upload`, `upload_preset: stickman`
-  - 폴더 `pixelart/{학교}{반}` (예: `pixelart/신도림초A` — 반은 `A반`→`A`, 반을 고르지 않으면 `pixelart/{학교}`)
+  - 폴더 `pixelart/class_{학교약어}_{반}` — `CLOUDINARY_FOLDER_MAP`으로 영문 통일 (예: `신도림초A` → `pixelart/class_sd_A`, `신도림초` → `pixelart/class_sd` — 반은 `A반`→`A`, 반을 고르지 않으면 반 없이)
+    - 매핑: 신남초 `sn` · 신도림초 `sd` · 등현초 `dh` · 신미림초 `sm` (A/B반은 `_A`/`_B`). 표에 없는 값은 예전처럼 `pixelart/{학교}{반}`
   - 파일명 `{학교}{반}_{이름}_{동물명}_pixelart.png` (예: `신도림초A_김민준_쥐_pixelart.png`)
   - context `student={이름}|school={학교}|className={반}|animal={동물명}`
   - 성공 토스트 `🎉 제출 완료! 잘했어요`, 실패 `⚠️ 제출에 실패했어요. 다시 시도해주세요`

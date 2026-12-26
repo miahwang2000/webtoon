@@ -16,7 +16,7 @@
     (파일이 아직 없으면 회색 안내 박스로 대체 표시됩니다)
   - 저장: localStorage 자동 저장 (반+이름 별로 구분)
   - 제출: Cloudinary unsigned upload (cloud_name: qmbonapf, upload_preset: stickman)
-          폴더: pixelart/{반}, context: student={이름}
+          폴더: pixelart/class_{sn|sd|dh|sm}_{A|B} (CLOUDINARY_FOLDER_MAP), context: student={이름}
           대표 프레임 1장만 PNG로 업로드, 나머지 프레임은 localStorage 에만 보관
   -----------------------------------------------------------
 -->
@@ -1951,6 +1951,18 @@ function buildXmasSubmitBlob(callback){
   c.toBlob(callback, "image/png");
 }
 
+/* Cloudinary upload folder — 영문 통일: pixelart/class_{학교}_{반} (예: 등현초B → pixelart/class_dh_B) */
+const CLOUDINARY_FOLDER_MAP = {
+  "신남초A": "class_sn_A", "신남초B": "class_sn_B",
+  "신도림초A": "class_sd_A", "신도림초B": "class_sd_B",
+  "등현초A": "class_dh_A", "등현초B": "class_dh_B",
+  "신미림초A": "class_sm_A", "신미림초B": "class_sm_B",
+  "신남초": "class_sn", "신도림초": "class_sd",
+  "등현초": "class_dh", "신미림초": "class_sm",
+};
+function cloudFolder(classKey){
+  return `pixelart/${CLOUDINARY_FOLDER_MAP[classKey] || classKey}`;
+}
 $("submit-btn").addEventListener("click", ()=>{
   if(state.topic === "xmas" && !xmasGameReady()){
     showToast(`🎄 주인공·적·아이템을 1종씩, ${XMAS_MIN_PIXELS}칸 이상 그려야 제출할 수 있어요!`);
@@ -1969,7 +1981,7 @@ $("submit-btn").addEventListener("click", ()=>{
           const form = new FormData();
           form.append("file", blob, `${state.studentName}_${suffix}.png`);
           form.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
-          form.append("folder", `pixelart/${state.className}`);
+          form.append("folder", cloudFolder(state.className));
           form.append("context", `student=${state.studentName}`);
           const res = await fetch(CLOUDINARY_URL, { method:"POST", body: form });
           if(!res.ok) throw new Error("업로드 실패");

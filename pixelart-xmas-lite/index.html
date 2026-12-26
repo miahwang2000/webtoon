@@ -10,7 +10,7 @@
   - 주제는 X-마스 하나만 있고, 단계(주인공 → 적 → 아이템)로 그립니다. 난이도는 16칸/26칸.
   - 한 장짜리 HTML이라 이 파일 + xmas-game.html + guides/ 폴더만 있으면 실행됩니다.
   - classroom-input-guard.js 는 기존 앱들과 같은 공용 파일을 같은 폴더에 두면 자동으로 쓰입니다(없어도 동작).
-  - 저장: localStorage (반+이름 별), 제출: Cloudinary unsigned upload (pixelart/{반})
+  - 저장: localStorage (반+이름 별), 제출: Cloudinary unsigned upload (pixelart/class_{sn|sd|dh|sm}_{A|B} — CLOUDINARY_FOLDER_MAP)
   - 가벼움을 위한 선택: 캔버스 2장(바닥=격자+가이드 / 위=그림)만 사용, 점 하나 찍을 때 그 칸만 다시 그림,
     저장은 붓을 뗄 때만, 썸네일도 바뀐 것 하나만 갱신, 되돌리기는 20단계까지.
 -->
@@ -786,10 +786,22 @@ function buildSubmitBlob(cb){
   });
   c.toBlob(cb, "image/png");
 }
+/* Cloudinary upload folder — 영문 통일: pixelart/class_{학교}_{반} (예: 신도림초A → pixelart/class_sd_A) */
+const CLOUDINARY_FOLDER_MAP = {
+  "신남초A": "class_sn_A", "신남초B": "class_sn_B",
+  "신도림초A": "class_sd_A", "신도림초B": "class_sd_B",
+  "등현초A": "class_dh_A", "등현초B": "class_dh_B",
+  "신미림초A": "class_sm_A", "신미림초B": "class_sm_B",
+  "신남초": "class_sn", "신도림초": "class_sd",
+  "등현초": "class_dh", "신미림초": "class_sm",
+};
+function cloudFolder(classKey){
+  return `pixelart/${CLOUDINARY_FOLDER_MAP[classKey] || classKey}`;
+}
 async function upload(blob, suffix){
   const f = new FormData();
   f.append("file", blob, `${state.studentName}_${suffix}.png`); f.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
-  f.append("folder", `pixelart/${state.className}`); f.append("context", `student=${state.studentName}`);
+  f.append("folder", cloudFolder(state.className)); f.append("context", `student=${state.studentName}`);
   const r = await fetch(CLOUDINARY_URL, { method:"POST", body:f }); if(!r.ok) throw new Error("upload"); await r.json();
 }
 $("submit-btn").addEventListener("click", ()=>{

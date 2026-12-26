@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>열두 동물 픽셀아트</title>
+<!--
+  열두 동물(12지신) 픽셀아트 — 저사양 7인치 태블릿용 경량판
+  -----------------------------------------------------------
+  - 이 파일 + game.html + guides/ 폴더만 있으면 실행됩니다(외부 CDN 없음).
+  - 16×16 칸(초급) 12동물: 쥐·소·호랑이·토끼·용·뱀·말·양·원숭이·닭·개·돼지
+  - 저장: localStorage (학교·반·이름별 / 동물별 16×16 픽셀 배열)
+  - PNG 저장: 버튼을 누를 때만 1회, 투명 배경 512×512(한 칸 32px) PNG로 내보내기
+  - 게임: game.html (쉬움=3개 톡 퍼즐 / 보통=합치기 수박게임)
+
+  [중급 26×26 추가 방법 — 아래 SIZES·ANIMALS 설정만 고치면 됩니다]
+    1) guides/ 폴더에 26_rat.png … 26_pig.png 를 넣습니다.
+    2) SIZES 에  26: { grid: 26, exportCell: 20, filePrefix: "26_", label: "중급" }
+       한 줄을 추가하고, 화면에 크기 선택 버튼을 붙이면 됩니다.
+    (ANIMALS 의 src 는 guideSrc(size, id) 로 자동으로 만들어집니다)
+-->
+<style>
+:root{
+  --paper:#fbf7ee; --ink:#2c2a26; --accent:#ff8a3d; --accent2:#2f9e6e; --accent3:#5b7fd1;
+  --panel:#fff; --line:#2c2a26; --danger:#e0524a; --soft:#efe7d4;
+}
+*{ box-sizing:border-box; }
+html, body{
+  height:100%; margin:0;
+  -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;
+  -webkit-tap-highlight-color:transparent;
+}
+input, select{ -webkit-user-select:text; user-select:text; font-family:inherit; }
+body{
+  font-family:'Segoe UI','Malgun Gothic','Noto Sans KR',sans-serif; color:var(--ink);
+  background:var(--paper); overflow:hidden;
+}
+button{
+  font-family:inherit; cursor:pointer; border:2px solid var(--line); background:var(--panel);
+  color:var(--ink); border-radius:8px; padding:6px 10px; font-weight:700; font-size:14px;
+  box-shadow:2px 2px 0 var(--line); min-height:44px;
+}
+button:active{ transform:translate(2px,2px); box-shadow:none; }
+button:disabled{ opacity:.4; box-shadow:none; }
+button.accent{ background:var(--accent); color:#fff; }
+button.accent2{ background:var(--accent2); color:#fff; }
+button.toggled{ background:var(--ink); color:#fff; }
+select, input[type=text]{
+  font-size:16px; padding:8px 10px; border:2px solid var(--line); border-radius:6px; width:100%;
+}
+.hidden{ display:none !important; }
+
+/* ---------- 입장 화면 ---------- */
+#entry-screen{
+  position:fixed; inset:0; z-index:50; display:flex; align-items:center; justify-content:center;
+  padding:8px; overflow-y:auto;
+  background:var(--paper);
+}
+.entry-card{
+  background:var(--panel); border:3px solid var(--line); border-radius:14px;
+  box-shadow:6px 6px 0 var(--line); padding:20px 28px; width:min(340px,94vw); text-align:center; margin:auto;
+}
+.entry-card .logo{ font-size:38px; line-height:1; }
+.entry-card h1{ font-size:24px; margin:6px 0 2px; }
+.entry-card .sub{ font-size:13px; color:#8a8377; margin:0 0 4px; }
+.entry-card label{ display:block; text-align:left; font-size:13px; font-weight:700; margin:10px 0 4px; }
+.entry-card .big{ width:100%; margin-top:14px; font-size:17px; padding:10px; }
+
+/* ---------- 앱 화면 ---------- */
+#app-screen{ display:none; height:100vh; height:100dvh; flex-direction:column; }
+#app-screen.active{ display:flex; }
+
+.topbar{
+  height:50px; flex:0 0 auto; display:flex; align-items:center; gap:6px; padding:0 8px;
+  background:var(--panel); border-bottom:3px solid var(--line);
+}
+#who-label{ font-size:13px; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+.topbar .spacer{ flex:1; min-width:4px; }
+#save-ind{ font-size:11px; color:#2c9b6b; width:46px; flex:0 0 auto; text-align:right; }
+.topbar button{ min-height:40px; padding:4px 10px; font-size:14px; white-space:nowrap; }
+
+/* 동물 선택 스트립 */
+.strip{
+  flex:0 0 auto; display:flex; gap:6px; padding:6px 8px; overflow-x:auto;
+  background:var(--panel); border-bottom:3px solid var(--line);
+}
+.abtn{
+  position:relative; flex:0 0 auto; width:52px; padding:3px 3px 2px; min-height:0; box-shadow:none;
+  border:2px solid var(--line); border-radius:8px; background:#fff;
+}
+.abtn img{ width:100%; aspect-ratio:1/1; object-fit:contain; display:block; image-rendering:pixelated; background:#f3efe6; border-radius:4px; pointer-events:none; }
+.abtn .nm{ display:block; font-size:11px; line-height:1.3; font-weight:700; text-align:center; white-space:nowrap; }
+.abtn.sel{ outline:3px solid var(--accent); outline-offset:0; background:#fff3e0; }
+.abtn .badge{
+  display:none; position:absolute; top:-6px; right:-6px; width:20px; height:20px; border-radius:50%;
+  background:var(--accent2); color:#fff; font-size:12px; line-height:16px; text-align:center;
+  border:2px solid #fff; font-weight:900;
+}
+.abtn.done .badge{ display:block; }
+
+.main-area{ flex:1; min-height:0; display:flex; }
+.tools{
+  flex:0 0 58px; display:flex; flex-direction:column; gap:6px; padding:6px; overflow-y:auto;
+  background:var(--panel); border-right:3px solid var(--line);
+}
+.tools button{ width:46px; height:46px; min-height:0; padding:0; font-size:20px; }
+#canvas-area{
+  flex:1; min-width:0; display:flex; align-items:center; justify-content:center;
+  background:var(--soft); overflow:hidden; touch-action:none; padding:4px;
+}
+#canvas-stack{ position:relative; background:#fff; flex:0 0 auto; }
+#canvas-stack canvas{ position:absolute; left:0; top:0; display:block; }
+#draw-canvas{ touch-action:none; }
+.palette{
+  flex:0 0 136px; padding:6px; overflow-y:auto; background:var(--panel); border-left:3px solid var(--line);
+  display:flex; flex-direction:column; gap:8px;
+}
+#swatch-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:5px; }
+.swatch{ height:30px; border:2px solid var(--line); border-radius:6px; padding:0; min-height:0; box-shadow:none; }
+.swatch.sel{ outline:3px solid var(--accent); outline-offset:0; }
+.palette label{ display:block; font-size:11px; font-weight:700; color:#6b6357; text-align:center; }
+.palette input[type=color]{ width:100%; height:36px; padding:0; border:2px solid var(--line); border-radius:6px; background:#fff; }
+.palette input[type=range]{ width:100%; }
+
+/* 모달 */
+.modal-backdrop{ position:fixed; inset:0; background:rgba(44,42,38,.55); display:flex; align-items:center; justify-content:center; z-index:60; }
+.modal-card{
+  background:var(--panel); border:3px solid var(--line); border-radius:14px; box-shadow:6px 6px 0 var(--line);
+  padding:18px 20px; width:min(320px,92vw); text-align:center;
+}
+.modal-card .msg{ font-size:15px; line-height:1.6; margin-bottom:14px; }
+.modal-card .row{ display:flex; gap:10px; }
+.modal-card .row button{ flex:1; }
+
+.toast{
+  position:fixed; bottom:18px; left:50%; transform:translateX(-50%);
+  background:var(--ink); color:#fff; padding:10px 18px; border-radius:10px; font-weight:700;
+  z-index:100; display:none; max-width:90vw; font-size:14px; text-align:center;
+}
+.toast.show{ display:block; }
+
+@media (max-width:760px){
+  .palette{ flex-basis:118px; }
+  #who-label{ display:none; }
+}
+</style>
+</head>
+<body>
+
+<!-- ===================== 입장 화면 ===================== -->
+<div id="entry-screen">
+  <div class="entry-card">
+    <div class="logo" aria-hidden="true">🐮</div>
+    <h1>열두 동물 픽셀아트</h1>
+    <p class="sub">12띠 동물을 16×16 칸에 그려요</p>
+    <label for="in-school">학교</label>
+    <select id="in-school">
+      <option value="">학교를 선택하세요</option>
+      <option value="신도림초">신도림초</option>
+      <option value="등현초">등현초</option>
+      <option value="신남초">신남초</option>
+      <option value="신미림초">신미림초</option>
+    </select>
+    <label for="in-class">반</label>
+    <select id="in-class">
+      <option value="">선택 안 함</option>
+      <option value="A반">A반</option>
+      <option value="B반">B반</option>
+    </select>
+    <label for="in-name">이름</label>
+    <input type="text" id="in-name" placeholder="예: 김민준" maxlength="10" autocomplete="off">
+    <button class="accent big" id="start-btn">🎨 그리기 시작</button>
+  </div>
+</div>
+
+<!-- ===================== 그리기 화면 ===================== -->
+<div id="app-screen">
+  <div class="topbar">
+    <span id="who-label"></span>
+    <span class="spacer"></span>
+    <span id="save-ind"></span>
+    <button id="png-btn" class="accent2">🖼 PNG 저장</button>
+    <button id="game-btn" class="accent">🎮 게임하기</button>
+  </div>
+
+  <div class="strip" id="animal-strip" aria-label="그릴 동물 고르기"></div>
+
+  <div class="main-area">
+    <div class="tools">
+      <button id="tool-pencil" class="toggled" title="연필" aria-label="연필">✏️</button>
+      <button id="tool-fill" title="채우기" aria-label="채우기">🪣</button>
+      <button id="tool-eraser" title="지우개" aria-label="지우개">🧽</button>
+      <button id="undo-btn" title="되돌리기" aria-label="되돌리기">↩️</button>
+      <button id="clear-btn" title="전체 지우기" aria-label="전체 지우기">🗑️</button>
+      <button id="guide-toggle" class="toggled" title="가이드 켜기/끄기" aria-label="가이드 켜기/끄기">👁️</button>
+    </div>
+
+    <div id="canvas-area">
+      <div id="canvas-stack">
+        <canvas id="bg-canvas"></canvas>
+        <canvas id="draw-canvas"></canvas>
+      </div>
+    </div>
+
+    <div class="palette">
+      <div id="swatch-grid"></div>
+      <label for="custom-color">직접 고르기</label>
+      <input type="color" id="custom-color" value="#e74c3c">
+      <label for="guide-opacity">가이드 진하기</label>
+      <input type="range" id="guide-opacity" min="10" max="70" value="35">
+    </div>
+  </div>
+</div>
+
+<!-- 확인창 -->
+<div class="modal-backdrop hidden" id="confirm-modal">
+  <div class="modal-card">
+    <div class="msg" id="confirm-msg">지금 그림을 전부 지울까요?</div>
+    <div class="row">
+      <button id="confirm-cancel">취소</button>
+      <button id="confirm-ok" class="accent">확인</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+"use strict";
+
+/* ===== 0. 설정 ===== */
+// 크기별 설정 — 중급 26×26을 추가할 때는 여기에 한 줄만 추가하면 됩니다.
+const SIZES = {
+  16: { grid:16, exportCell:32, filePrefix:"16_", label:"초급" }
+  // 26: { grid:26, exportCell:20, filePrefix:"26_", label:"중급" }  ← guides/26_*.png 를 넣고 이 줄을 켜세요
+};
+const SIZE = 16;                       // 지금 그리는 크기 (16×16)
+const GRID = SIZES[SIZE].grid;         // 16
+const EXPORT_CELL = SIZES[SIZE].exportCell; // 32 → 512×512
+const MAX_HISTORY = 30;
+
+// 12지신 전통 순서
+const ANIMALS = [
+  { id:"rat",    name:"쥐" },
+  { id:"cow",    name:"소" },
+  { id:"tiger",  name:"호랑이" },
+  { id:"rabbit", name:"토끼" },
+  { id:"dragon", name:"용" },
+  { id:"snake",  name:"뱀" },
+  { id:"horse",  name:"말" },
+  { id:"lamb",   name:"양" },
+  { id:"monkey", name:"원숭이" },
+  { id:"hen",    name:"닭" },
+  { id:"dog",    name:"개" },
+  { id:"pig",    name:"돼지" }
+];
+function guideSrc(id){ return `guides/${SIZES[SIZE].filePrefix}${id}.png`; }
+
+// 12동물에 쓰인 색 + 그리기용 색 (16색)
+const PALETTE = [
+  "#000000", "#ffffff", "#9e9e9e", "#8b5a2b",
+  "#ad6b2c", "#ecb051", "#ffcc99", "#ffa8a8",
+  "#fd9c92", "#e74c3c", "#f39c12", "#f1c40f",
+  "#6ccc2e", "#2ecc71", "#3498db", "#9b59b6"
+];
+
+const PROFILE_KEY = "pzodiac_v1_profile";
+function projectKey(school, cls, name){ return `pzodiac_v1::${school}::${cls}::${name}`; }
+
+/* ===== 1. 상태 ===== */
+let project = null;        // { v:1, school, cls, name, boards:{"16":{rat:[...256]}}, sel:{"16":"rat"}, updatedAt }
+let sel = "rat";           // 지금 그리는 동물 id
+let tool = "pencil";       // pencil | fill | eraser
+let color = "#000000";
+let guideOn = true;
+let guideOpacity = 0.35;
+let history = [];
+
+const $ = (id)=> document.getElementById(id);
+const bg = $("bg-canvas"), draw = $("draw-canvas");
+const bctx = bg.getContext("2d"), dctx = draw.getContext("2d");
+let cell = 26, pxSize = GRID * cell;
+const guideImgs = {};      // id → Image
+let guideError = {};
+
+/* ===== 2. 작은 도우미 ===== */
+function showToast(msg, ms){
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(showToast._t); showToast._t = setTimeout(()=> t.classList.remove("show"), ms || 2200);
+}
+function showConfirm(msg, onOk){
+  const m = $("confirm-modal");
+  $("confirm-msg").textContent = msg;
+  m.classList.remove("hidden");
+  const ok = $("confirm-ok"), no = $("confirm-cancel");
+  function close(){ m.classList.add("hidden"); ok.onclick = no.onclick = null; }
+  ok.onclick = ()=>{ close(); onOk(); };
+  no.onclick = close;
+}
+function animalById(id){ return ANIMALS.find(a=> a.id === id) || ANIMALS[0]; }
+
+/* ===== 3. 저장 (localStorage) ===== */
+function boards(){ return project.boards[SIZE]; }
+function pixels(id){
+  const b = boards();
+  if(!Array.isArray(b[id]) || b[id].length !== GRID*GRID){
+    b[id] = new Array(GRID*GRID).fill(null);
+  }
+  return b[id];
+}
+function hasFilled(arr){
+  if(!Array.isArray(arr)) return false;
+  for(let i=0;i<arr.length;i++) if(arr[i]) return true;
+  return false;
+}
+function filledCount(arr){
+  let n = 0; if(!Array.isArray(arr)) return 0;
+  for(let i=0;i<arr.length;i++) if(arr[i]) n++;
+  return n;
+}
+function loadProject(school, cls, name){
+  try{
+    const raw = localStorage.getItem(projectKey(school, cls, name));
+    if(raw){
+      const p = JSON.parse(raw);
+      if(p && p.v === 1 && p.boards && p.boards[SIZE]) return p;
+    }
+  }catch(e){}
+  return { v:1, school, cls, name, boards:{ [SIZE]: {} }, sel:{ [SIZE]:"rat" }, updatedAt: Date.now() };
+}
+let saveTimer = null, pendingSave = false;
+function saveNow(){
+  if(!project) return;
+  pendingSave = false; clearTimeout(saveTimer);
+  try{
+    const b = boards();
+    for(const a of ANIMALS){ if(b[a.id] && !hasFilled(b[a.id])) delete b[a.id]; } // 빈 동물은 저장하지 않음
+    project.sel[SIZE] = sel; project.updatedAt = Date.now();
+    localStorage.setItem(projectKey(project.school, project.cls, project.name), JSON.stringify(project));
+    $("save-ind").textContent = "✓ 저장";
+  }catch(e){ $("save-ind").textContent = "⚠ 실패"; }
+}
+function scheduleSave(){
+  pendingSave = true; $("save-ind").textContent = "…";
+  clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 400);
+}
+function flushSave(){ if(pendingSave) saveNow(); }
+window.addEventListener("pagehide", flushSave);
+window.addEventListener("beforeunload", flushSave);
+document.addEventListener("visibilitychange", ()=>{ if(document.hidden) flushSave(); });
+document.addEventListener("contextmenu", (e)=> e.preventDefault());
+
+/* ===== 4. 입장 화면 ===== */
+function saveProfile(school, cls, name){
+  try{ localStorage.setItem(PROFILE_KEY, JSON.stringify({ school, cls, name })); }catch(e){}
+}
+function readProfile(){
+  try{ return JSON.parse(localStorage.getItem(PROFILE_KEY) || "null"); }catch(e){ return null; }
+}
+(function prefill(){
+  const p = readProfile(); if(!p) return;
+  if(p.school) $("in-school").value = p.school;
+  $("in-class").value = p.cls || "";
+  if(p.name) $("in-name").value = p.name;
+})();
+$("start-btn").addEventListener("click", ()=>{
+  const school = $("in-school").value, cls = $("in-class").value, name = $("in-name").value.trim();
+  if(!school){ showToast("학교를 선택해주세요"); return; }
+  if(!name){ showToast("이름을 입력해주세요"); return; }
+  saveProfile(school, cls, name);
+  enterApp(school, cls, name);
+});
+function enterApp(school, cls, name){
+  project = loadProject(school, cls, name);
+  sel = project.sel && project.sel[SIZE] && animalById(project.sel[SIZE]) ? project.sel[SIZE] : "rat";
+  $("who-label").textContent = `${school}${cls ? " · " + cls : ""} · ${name}`;
+  $("entry-screen").classList.add("hidden");
+  $("app-screen").classList.add("active");
+  buildStrip();
+  buildPalette();
+  loadGuide(sel);
+  layout();
+  updateAll();
+}
+
+/* ===== 5. 동물 스트립 ===== */
+function buildStrip(){
+  const strip = $("animal-strip"); strip.innerHTML = "";
+  ANIMALS.forEach(a=>{
+    const b = document.createElement("button");
+    b.className = "abtn"; b.dataset.id = a.id; b.type = "button";
+    b.innerHTML = `<img src="${guideSrc(a.id)}" alt="${a.name}" draggable="false"><span class="nm">${a.name}</span><span class="badge">✓</span>`;
+    b.addEventListener("click", ()=> selectAnimal(a.id));
+    strip.appendChild(b);
+  });
+}
+function updateStrip(){
+  const b = boards();
+  document.querySelectorAll(".abtn").forEach(btn=>{
+    const id = btn.dataset.id;
+    btn.classList.toggle("sel", id === sel);
+    btn.classList.toggle("done", hasFilled(b[id]));
+  });
+}
+function selectAnimal(id){
+  if(id === sel) return;
+  flushSave();
+  sel = id;
+  history = [];
+  loadGuide(sel);
+  updateAll();
+  scheduleSave();
+}
+
+/* ===== 6. 팔레트 · 도구 ===== */
+function buildPalette(){
+  const g = $("swatch-grid"); g.innerHTML = "";
+  PALETTE.forEach(c=>{
+    const b = document.createElement("button");
+    b.className = "swatch" + (c.toLowerCase() === color.toLowerCase() ? " sel" : "");
+    b.style.background = c; b.title = c; b.type = "button"; b.dataset.color = c;
+    b.addEventListener("click", ()=>{
+      color = c; if(tool === "eraser") tool = "pencil";
+      $("custom-color").value = /^#[0-9a-f]{6}$/i.test(c) ? c : "#e74c3c";
+      updateTools();
+    });
+    g.appendChild(b);
+  });
+}
+$("custom-color").addEventListener("input", (e)=>{
+  color = e.target.value;
+  if(tool === "eraser") tool = "pencil";
+  updateTools();
+});
+function updateTools(){
+  $("tool-pencil").classList.toggle("toggled", tool === "pencil");
+  $("tool-fill").classList.toggle("toggled", tool === "fill");
+  $("tool-eraser").classList.toggle("toggled", tool === "eraser");
+  $("guide-toggle").classList.toggle("toggled", guideOn);
+  $("guide-toggle").textContent = guideOn ? "👁️" : "🙈";
+  document.querySelectorAll(".swatch").forEach(s=>{
+    s.classList.toggle("sel", (s.dataset.color || "").toLowerCase() === color.toLowerCase());
+  });
+}
+$("tool-pencil").onclick = ()=>{ tool = "pencil"; updateTools(); };
+$("tool-fill").onclick   = ()=>{ tool = "fill"; updateTools(); };
+$("tool-eraser").onclick = ()=>{ tool = "eraser"; updateTools(); };
+$("guide-toggle").onclick = ()=>{ guideOn = !guideOn; updateTools(); drawBg(); };
+$("guide-opacity").addEventListener("input", (e)=>{
+  guideOpacity = parseInt(e.target.value, 10) / 100;
+  drawBg();
+});
+
+/* ===== 7. 캔버스 ===== */
+function layout(){
+  if(!project) return;
+  const area = $("canvas-area");
+  const avail = Math.min(area.clientWidth, area.clientHeight) - 8;
+  cell = Math.max(8, Math.floor(avail / GRID));
+  pxSize = cell * GRID;
+  const stack = $("canvas-stack");
+  stack.style.width = pxSize + "px"; stack.style.height = pxSize + "px";
+  [bg, draw].forEach(c=>{
+    c.width = pxSize; c.height = pxSize;
+    c.style.width = pxSize + "px"; c.style.height = pxSize + "px";
+  });
+  drawBg(); drawAll();
+}
+window.addEventListener("resize", ()=>{ if(project) layout(); });
+
+function loadGuide(id){
+  const a = animalById(id);
+  if(guideImgs[id]){ drawBg(); return; }
+  if(guideError[id]){ drawBg(); return; }
+  const img = new Image();
+  img.onload = ()=>{ guideImgs[id] = img; if(sel === id) drawBg(); };
+  img.onerror = ()=>{ guideError[id] = true; if(sel === id) drawBg(); };
+  img.src = guideSrc(a.id);
+  drawBg();
+}
+function drawBg(){
+  if(!project) return;
+  const px = pxSize;
+  bctx.setTransform(1,0,0,1,0,0);
+  bctx.clearRect(0,0,px,px);
+  bctx.fillStyle = "#ffffff"; bctx.fillRect(0,0,px,px);
+  const img = guideImgs[sel];
+  if(guideOn && img){
+    bctx.imageSmoothingEnabled = false;
+    bctx.globalAlpha = guideOpacity;
+    bctx.drawImage(img, 0, 0, px, px);
+    bctx.globalAlpha = 1;
+  }
+  bctx.strokeStyle = "#d9d3c6"; bctx.lineWidth = 1; bctx.beginPath();
+  for(let i=0;i<=GRID;i++){
+    const p = Math.round(i * cell) + 0.5;
+    bctx.moveTo(p, 0); bctx.lineTo(p, px);
+    bctx.moveTo(0, p); bctx.lineTo(px, p);
+  }
+  bctx.stroke();
+}
+function drawAll(){
+  const px = pxSize; dctx.clearRect(0,0,px,px);
+  const p = pixels(sel);
+  for(let i=0;i<p.length;i++){
+    const c = p[i]; if(!c) continue;
+    dctx.fillStyle = c;
+    dctx.fillRect((i % GRID) * cell, ((i / GRID) | 0) * cell, cell, cell);
+  }
+}
+function drawCell(x, y){
+  const c = pixels(sel)[y * GRID + x];
+  dctx.clearRect(x * cell, y * cell, cell, cell);
+  if(c){ dctx.fillStyle = c; dctx.fillRect(x * cell, y * cell, cell, cell); }
+}
+
+/* ===== 8. 그리기 (포인터) ===== */
+let drawing = false, activePtr = null, lastCell = null, strokeChanged = false;
+function cellAt(e){
+  const r = draw.getBoundingClientRect();
+  const x = Math.floor((e.clientX - r.left) / r.width * GRID);
+  const y = Math.floor((e.clientY - r.top) / r.height * GRID);
+  if(x < 0 || y < 0 || x >= GRID || y >= GRID) return null;
+  return { x, y };
+}
+function pushHistory(){
+  history.push(pixels(sel).slice());
+  if(history.length > MAX_HISTORY) history.shift();
+}
+function paint(x, y){
+  const i = y * GRID + x, v = tool === "eraser" ? null : color, p = pixels(sel);
+  if(p[i] === v) return;
+  p[i] = v; strokeChanged = true; drawCell(x, y);
+}
+function line(a, b){
+  let x0 = a.x, y0 = a.y; const x1 = b.x, y1 = b.y;
+  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+  let err = dx + dy;
+  for(;;){
+    paint(x0, y0);
+    if(x0 === x1 && y0 === y1) break;
+    const e2 = 2 * err;
+    if(e2 >= dy){ err += dy; x0 += sx; }
+    if(e2 <= dx){ err += dx; y0 += sy; }
+  }
+}
+function floodFill(sx, sy){
+  const p = pixels(sel), v = color, t = p[sy * GRID + sx];
+  if(t === v) return;
+  const st = [[sx, sy]];
+  while(st.length){
+    const [x, y] = st.pop();
+    if(x < 0 || y < 0 || x >= GRID || y >= GRID) continue;
+    const i = y * GRID + x; if(p[i] !== t) continue;
+    p[i] = v; st.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+  }
+  strokeChanged = true; drawAll();
+}
+function endStroke(){
+  if(!strokeChanged){ history.pop(); return; }
+  updateStrip();
+  scheduleSave();
+}
+draw.addEventListener("pointerdown", (e)=>{
+  e.preventDefault();
+  if(!project) return;
+  try{ draw.setPointerCapture(e.pointerId); }catch(_){}
+  activePtr = e.pointerId; drawing = true;
+  const c = cellAt(e); if(!c){ drawing = false; return; }
+  pushHistory(); strokeChanged = false;
+  if(tool === "fill"){ floodFill(c.x, c.y); drawing = false; endStroke(); return; }
+  lastCell = c; paint(c.x, c.y);
+});
+draw.addEventListener("pointermove", (e)=>{
+  if(!drawing || e.pointerId !== activePtr) return;
+  const c = cellAt(e); if(!c) return;
+  if(!lastCell || c.x !== lastCell.x || c.y !== lastCell.y){ line(lastCell || c, c); lastCell = c; }
+});
+function endPtr(e){
+  if(e.pointerId !== activePtr) return;
+  drawing = false; activePtr = null; lastCell = null;
+  endStroke();
+}
+draw.addEventListener("pointerup", endPtr);
+draw.addEventListener("pointercancel", endPtr);
+
+/* ===== 9. 되돌리기 · 전체 지우기 ===== */
+$("undo-btn").addEventListener("click", ()=>{
+  if(!project) return;
+  if(!history.length){ showToast("되돌릴 것이 없어요"); return; }
+  boards()[sel] = history.pop();
+  drawAll(); updateStrip(); scheduleSave();
+});
+$("clear-btn").addEventListener("click", ()=>{
+  if(!project) return;
+  if(!hasFilled(pixels(sel))){ showToast("이미 비어 있어요"); return; }
+  showConfirm("지금 그린 그림을 전부 지울까요?", ()=>{
+    pushHistory();
+    boards()[sel] = new Array(GRID * GRID).fill(null);
+    drawAll(); updateStrip(); scheduleSave();
+    showToast("지웠어요. ↩️ 되돌리기로 살릴 수 있어요");
+  });
+});
+
+/* ===== 10. PNG 저장 (누를 때만 1회 실행) ===== */
+function safeName(s, fallback){
+  const v = String(s || "").trim().replace(/[\\/:*?"<>|]+/g, "").replace(/\s+/g, "_");
+  return v || fallback;
+}
+function downloadCanvas(canvas, filename){
+  function trigger(url, isObjectUrl){
+    const a = document.createElement("a");
+    a.href = url; a.download = filename; a.rel = "noopener"; a.style.display = "none";
+    document.body.appendChild(a);
+    try{ a.click(); }catch(e){}
+    // Android WebView/저사양 태블릿: 바로 지우거나 해제하면 저장이 끊김 → 1.5초 뒤에 정리
+    setTimeout(()=>{
+      try{ if(a.parentNode) a.parentNode.removeChild(a); }catch(e){}
+      if(isObjectUrl){ try{ URL.revokeObjectURL(url); }catch(e){} }
+    }, 1500);
+  }
+  function fallbackDataUrl(){
+    try{ trigger(canvas.toDataURL("image/png"), false); }
+    catch(e){ showToast("⚠ PNG 저장을 할 수 없어요"); }
+  }
+  try{
+    if(typeof canvas.toBlob === "function"){
+      canvas.toBlob((blob)=>{
+        if(blob && window.URL && typeof URL.createObjectURL === "function") trigger(URL.createObjectURL(blob), true);
+        else fallbackDataUrl();
+      }, "image/png");
+    } else fallbackDataUrl();
+  }catch(e){ fallbackDataUrl(); }
+}
+function buildExportCanvas(){
+  const p = pixels(sel);
+  const S = GRID * EXPORT_CELL;      // 16 * 32 = 512
+  const c = document.createElement("canvas");
+  c.width = S; c.height = S;
+  const x = c.getContext("2d");
+  x.clearRect(0, 0, S, S);           // 투명 배경
+  for(let i=0;i<p.length;i++){
+    const col = p[i]; if(!col) continue;
+    x.fillStyle = col;
+    x.fillRect((i % GRID) * EXPORT_CELL, ((i / GRID) | 0) * EXPORT_CELL, EXPORT_CELL, EXPORT_CELL);
+  }
+  return c;
+}
+$("png-btn").addEventListener("click", ()=>{
+  if(!project) return;
+  const a = animalById(sel);
+  if(!hasFilled(pixels(sel))){ showToast(`먼저 ${a.name}을(를) 그려주세요!`); return; }
+  const fname = `${safeName(project.school, "학교")}_${safeName(project.name, "이름")}_${a.name}_${SIZE}.png`;
+  downloadCanvas(buildExportCanvas(), fname);
+  showToast(`🖼 ${fname} 로 저장했어요!`, 2600);
+});
+
+/* ===== 11. 게임으로 이동 ===== */
+function gameUrl(extra){
+  const q = new URLSearchParams({ school: project.school, cls: project.cls || "", name: project.name });
+  if(extra) Object.keys(extra).forEach(k=> q.set(k, extra[k]));
+  return "game.html?" + q.toString();
+}
+$("game-btn").addEventListener("click", ()=>{
+  if(!project) return;
+  flushSave();
+  location.href = gameUrl();
+});
+
+/* ===== 12. 화면 갱신 ===== */
+function updateAll(){
+  updateStrip();
+  updateTools();
+  drawBg();
+  drawAll();
+  $("guide-opacity").value = Math.round(guideOpacity * 100);
+}
+
+/* ===== 13. 게임에서 돌아왔을 때(?resume=1) 바로 그리기 화면으로 ===== */
+(function resumeFromGame(){
+  const q = new URLSearchParams(location.search);
+  if(q.get("resume") !== "1") return;
+  const school = q.get("school") || "", cls = q.get("cls") || "", name = q.get("name") || "";
+  if(!school || !name) return;
+  const opts = Array.prototype.map.call($("in-school").options, o=> o.value);
+  if(opts.indexOf(school) === -1) return;
+  saveProfile(school, cls, name);
+  enterApp(school, cls, name);
+})();
+
+})();
+</script>
+</body>
+</html>

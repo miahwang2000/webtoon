@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>열두 동물 퍼즐</title>
+<!--
+  열두 동물 퍼즐 (초경량 수박게임 / 뿌요뿌요 미니게임)
+  -----------------------------------------------------------
+  - Pure Canvas 2D, 외부 물리 라이브러리 없음. 고정 타임스텝(1/60) + rAF, 화면 그리기는 ~30fps.
+  - index.html 에서 ?school=..&cls=..&name=.. 로 넘어오며, localStorage 의 16×16 픽셀 배열을
+    투명 오프스크린 캔버스로 그려 떨어지는 동물 스프라이트로 씁니다.
+    아직 안 그린 동물은 guides/16_{id}.png 기본 그림으로 대신합니다.
+  - 난이도 2가지
+      쉬움: 6×10 칸(뿌요뿌요식 낙하 퍼즐). 같은 동물 3마리 이상 상하좌우로 붙으면 톡! (연쇄 콤보)
+      보통: 합치기 수박게임. 같은 동물 2마리가 닿으면 다음 띠 동물로 커짐
+            쥐→소→호랑이→토끼→용→뱀→말→양→원숭이→닭→개→돼지 (돼지 2마리는 톡!)
+            간이 원형 물리 O(N²) 충돌, 개체 수 최대 36마리로 제한(저사양 프레임 방어)
+  - 조작: 터치(탭/드래그) + 키보드(← → , ↓, 스페이스)
+-----------------------------------------------------------
+-->
+<style>
+@font-face{ font-family:'Press Start 2P'; src:url('fonts/PressStart2P.woff2') format('woff2'); font-display:swap; }
+</style>
+<style>
+:root{
+  --paper:#fbf7ee; --ink:#2c2a26; --accent:#ff8a3d; --accent2:#2f9e6e; --accent3:#5b7fd1;
+  --panel:#fff; --line:#2c2a26; --danger:#e0524a; --sun:#f2b705;
+}
+*{ box-sizing:border-box; }
+html, body{
+  height:100%; margin:0;
+  -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;
+  -webkit-tap-highlight-color:transparent;
+}
+body{
+  font-family:'Segoe UI','Malgun Gothic','Noto Sans KR',sans-serif; color:var(--ink);
+  background:var(--paper); overflow:hidden;
+  display:flex; align-items:center; justify-content:center;
+  touch-action:none;
+}
+button{
+  font-family:inherit; cursor:pointer; border:2px solid var(--line); background:var(--panel);
+  color:var(--ink); border-radius:10px; padding:8px 12px; font-weight:700; font-size:15px;
+  box-shadow:2px 2px 0 var(--line); min-height:44px;
+}
+button:active{ transform:translate(2px,2px); box-shadow:none; }
+button:disabled{ opacity:.4; box-shadow:none; }
+button.accent{ background:var(--accent); color:#fff; }
+button.accent2{ background:var(--accent2); color:#fff; }
+.hidden{ display:none !important; }
+
+/* ---------- 시작 화면 ---------- */
+#start-screen{
+  position:fixed; inset:0; z-index:40; display:flex; align-items:center; justify-content:center;
+  padding:10px; overflow-y:auto; background:var(--paper);
+}
+.start-card{
+  background:var(--panel); border:3px solid var(--line); border-radius:16px; box-shadow:6px 6px 0 var(--line);
+  padding:16px 22px 18px; width:min(400px,94vw); text-align:center; margin:auto;
+}
+.start-card .logo{ font-size:36px; line-height:1; }
+.start-card h1{ font-size:23px; margin:4px 0 2px; }
+.start-card .sub{ font-size:12px; color:#8a8377; margin-bottom:4px; min-height:16px; }
+.diff-options{ display:flex; gap:10px; margin:12px 0 10px; }
+.diff-btn{ flex:1; padding:12px 6px; min-height:0; }
+.diff-btn b{ display:block; font-size:17px; }
+.diff-btn small{ display:block; font-weight:500; font-size:11.5px; color:#6b6357; margin-top:5px; line-height:1.45; }
+.diff-btn.selected{ outline:3px solid var(--accent); background:#fff3e0; }
+.diff-btn.selected small{ color:#5a4a36; }
+#start-btn{ width:100%; font-size:17px; padding:10px; margin-top:2px; }
+.back-link{ display:inline-block; margin-top:12px; color:#6b6357; font-size:13px; font-weight:700; text-decoration:none; border-bottom:1px solid #b9ae98; padding-bottom:2px; }
+.msg{ font-size:11.5px; color:#8a8377; margin-top:8px; min-height:14px; }
+
+/* ---------- 게임 화면 ---------- */
+#game-wrap{ display:flex; flex-direction:column; align-items:center; gap:4px; height:100vh; height:100dvh; padding:4px 6px 6px; max-width:100vw; }
+.hud{
+  width:100%; max-width:520px; flex:0 0 auto; display:flex; align-items:center; gap:8px;
+  font-weight:800; font-size:14px;
+}
+.hud .mode{ font-size:12px; background:var(--ink); color:#fff; border-radius:8px; padding:4px 8px; white-space:nowrap; }
+.hud .score{ flex:1; font-size:17px; color:#d9691f; white-space:nowrap; }
+.hud .next-wrap{ display:flex; align-items:center; gap:4px; font-size:11px; color:#6b6357; }
+#next-canvas{ width:34px; height:34px; border:2px solid var(--line); border-radius:8px; background:#fff; image-rendering:pixelated; display:block; }
+.hud-btns{ display:flex; gap:5px; }
+.hud-btns button{ min-height:38px; padding:3px 8px; font-size:16px; box-shadow:none; }
+
+#canvas-wrap{ position:relative; flex:1 1 auto; min-height:0; display:flex; align-items:center; justify-content:center; width:100%; }
+#game-canvas{
+  display:block; width:auto; height:100%; max-width:100%; aspect-ratio:320 / 480;
+  border:3px solid var(--line); border-radius:10px; background:#fffdf8; image-rendering:pixelated;
+  touch-action:none;
+}
+.overlay{
+  position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px;
+  background:rgba(251,247,238,.86); text-align:center; padding:12px; border-radius:10px;
+}
+#ov-title{ font-size:26px; font-weight:900; color:#d9691f; }
+#ov-sub{ font-size:15px; font-weight:700; color:var(--ink); }
+.ov-btns{ display:flex; flex-direction:column; gap:8px; width:min(220px,70vw); }
+.ov-btns button{ width:100%; }
+
+.controls{ width:100%; max-width:520px; flex:0 0 auto; display:flex; gap:8px; align-items:center; justify-content:center; }
+.controls button{ flex:0 1 92px; font-size:20px; padding:6px 8px; min-height:48px; }
+.controls button.drop{ flex:1 1 auto; font-size:16px; background:var(--accent); color:#fff; }
+.controls.normal{ font-size:12.5px; color:#6b6357; font-weight:700; padding:10px 4px; }
+
+@media (max-width:480px){
+  .hud .mode{ display:none; }
+}
+</style>
+</head>
+<body>
+
+<!-- ===================== 시작 화면 ===================== -->
+<div id="start-screen">
+  <div class="start-card">
+    <div class="logo" aria-hidden="true">🐮</div>
+    <h1>열두 동물 퍼즐</h1>
+    <div class="sub" id="student-line"></div>
+    <div class="diff-options">
+      <button class="diff-btn selected" data-mode="easy" type="button">
+        <b>쉬움</b>
+        <small>같은 동물 3마리 톡!<br>6×10 칸 낙하 퍼즐</small>
+      </button>
+      <button class="diff-btn" data-mode="normal" type="button">
+        <b>보통</b>
+        <small>같은 동물 2마리 합치기<br>수박게임</small>
+      </button>
+    </div>
+    <button class="accent" id="start-btn" type="button" disabled>🎮 시작하기</button>
+    <div><a class="back-link" id="back-to-draw" href="index.html">← 그리기로 돌아가기</a></div>
+    <div class="msg" id="sprite-msg">동물을 불러오는 중...</div>
+  </div>
+</div>
+
+<!-- ===================== 게임 화면 ===================== -->
+<div id="game-wrap" class="hidden">
+  <div class="hud">
+    <span class="mode" id="mode-label">쉬움</span>
+    <span class="score" id="score-label">0점</span>
+    <span class="next-wrap"><canvas id="next-canvas" width="64" height="64"></canvas>다음</span>
+    <span class="hud-btns">
+      <button id="retry-btn" title="다시하기" aria-label="다시하기" type="button">🔄</button>
+      <button id="draw-btn" title="그리기로" aria-label="그리기로" type="button">🎨</button>
+      <button id="home-btn" title="난이도 다시 고르기" aria-label="난이도 다시 고르기" type="button">🏠</button>
+    </span>
+  </div>
+  <div id="canvas-wrap">
+    <canvas id="game-canvas" width="320" height="480"></canvas>
+    <div id="overlay" class="overlay hidden">
+      <div id="ov-title">게임 끝!</div>
+      <div id="ov-sub">점수 0점</div>
+      <div class="ov-btns">
+        <button class="accent" id="ov-retry" type="button">🔄 다시하기</button>
+        <button id="ov-home" type="button">🏠 난이도 고르기</button>
+        <button id="ov-draw" type="button">🎨 그리기로</button>
+      </div>
+    </div>
+  </div>
+  <div id="easy-controls" class="controls hidden">
+    <button id="btn-left" type="button" aria-label="왼쪽">◀</button>
+    <button id="btn-down" class="drop" type="button">⬇ 떨어뜨리기</button>
+    <button id="btn-right" type="button" aria-label="오른쪽">▶</button>
+  </div>
+  <div id="normal-controls" class="controls normal hidden">탭해서 떨어뜨리기 · 끌어서 위치 옮기기 · 키보드 ← → 와 스페이스</div>
+</div>
+
+<script>
+(function(){
+"use strict";
+const $ = (id)=> document.getElementById(id);
+
+/* =================================================================
+   0. 동물 · 저장 설정 (index.html 과 같은 키를 씁니다)
+   ================================================================= */
+const SIZE = 16, GRID = 16;
+const ANIMALS = [
+  { id:"rat",    name:"쥐" },
+  { id:"cow",    name:"소" },
+  { id:"tiger",  name:"호랑이" },
+  { id:"rabbit", name:"토끼" },
+  { id:"dragon", name:"용" },
+  { id:"snake",  name:"뱀" },
+  { id:"horse",  name:"말" },
+  { id:"lamb",   name:"양" },
+  { id:"monkey", name:"원숭이" },
+  { id:"hen",    name:"닭" },
+  { id:"dog",    name:"개" },
+  { id:"pig",    name:"돼지" }
+];
+const PROFILE_KEY = "pzodiac_v1_profile";
+function projectKey(school, cls, name){ return `pzodiac_v1::${school}::${cls}::${name}`; }
+
+const qs = new URLSearchParams(location.search);
+let student = { school: qs.get("school") || "", cls: qs.get("cls") || "", name: qs.get("name") || "" };
+if(!student.school || !student.name){
+  try{
+    const prof = JSON.parse(localStorage.getItem(PROFILE_KEY) || "null");
+    if(prof){ student = { school: prof.school || "", cls: prof.cls || "", name: prof.name || "" }; }
+  }catch(e){}
+}
+let project = null;
+try{
+  const raw = localStorage.getItem(projectKey(student.school, student.cls, student.name));
+  if(raw){ const p = JSON.parse(raw); if(p && p.v === 1 && p.boards) project = p; }
+}catch(e){}
+
+function drawUrl(){
+  const q = new URLSearchParams({ resume:"1", school: student.school, cls: student.cls, name: student.name });
+  return "index.html?" + q.toString();
+}
+document.querySelectorAll("#back-to-draw, #draw-btn, #ov-draw").forEach(el=>{
+  el.addEventListener("click", (e)=>{ e.preventDefault(); location.href = drawUrl(); });
+});
+(function studentLine(){
+  const who = [student.school, student.cls, student.name].filter(Boolean).join(" ");
+  $("student-line").textContent = who || "내가 그린 동물로 노는 미니게임";
+})();
+
+/* =================================================================
+   1. 스프라이트 (내가 그린 픽셀 → 오프스크린 캔버스, 없으면 기본 가이드)
+   ================================================================= */
+const sprites = new Array(12).fill(null);
+const drawnFlags = new Array(12).fill(false);
+let spritesReady = false;
+let drawnKinds = 0;
+
+function hasFilled(p){
+  if(!Array.isArray(p)) return false;
+  for(let i=0;i<p.length;i++) if(p[i]) return true;
+  return false;
+}
+function pixelsToCanvas(p, outDt, size){
+  const cp = size / GRID;
+  outDt.clearRect(0, 0, size, size);
+  for(let i=0;i<p.length;i++){
+    const c = p[i]; if(!c) continue;
+    outDt.fillStyle = c;
+    outDt.fillRect((i % GRID) * cp, ((i / GRID) | 0) * cp, cp, cp);
+  }
+  return outDt.canvas;
+}
+function makeFallbackSprite(i){
+  const c = document.createElement("canvas"); c.width = 64; c.height = 64;
+  const x = c.getContext("2d");
+  const col = ["#9e9e9e","#ad6b2c","#f39c12","#ffffff","#2ecc71","#2ecc71","#f39c12","#ffffff","#8b5a2b","#ffffff","#f39c12","#ffcc99"][i];
+  x.fillStyle = col; x.beginPath(); x.arc(32, 32, 28, 0, Math.PI * 2); x.fill();
+  x.strokeStyle = "#2c2a26"; x.lineWidth = 4; x.stroke();
+  x.fillStyle = i === 3 || i === 7 || i === 9 ? "#2c2a26" : "#2c2a26";
+  x.font = "bold 22px sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
+  x.fillText(ANIMALS[i].name.slice(0, 1), 32, 34);
+  return c;
+}
+function loadAllSprites(cb){
+  let left = ANIMALS.length;
+  function done(){ if(--left === 0){ spritesReady = true; cb(); } }
+  ANIMALS.forEach((a, i)=>{
+    const p = project && project.boards && project.boards[SIZE] ? project.boards[SIZE][a.id] : null;
+    if(hasFilled(p)){
+      const c = document.createElement("canvas"); c.width = 64; c.height = 64;
+      pixelsToCanvas(p, c.getContext("2d"), 64);
+      sprites[i] = c; drawnFlags[i] = true; drawnKinds++; done();
+      return;
+    }
+    const img = new Image();
+    img.onload = ()=>{
+      const c = document.createElement("canvas"); c.width = 64; c.height = 64;
+      const x = c.getContext("2d"); x.imageSmoothingEnabled = false;
+      x.drawImage(img, 0, 0, 64, 64);
+      sprites[i] = c; done();
+    };
+    img.onerror = ()=>{ sprites[i] = makeFallbackSprite(i); done(); };
+    img.src = `guides/16_${a.id}.png`;
+  });
+}
+function drawSprite(g, idx, x, y, size){
+  const s = sprites[idx];
+  if(s){ g.drawImage(s, x, y, size, size); return; }
+  g.fillStyle = "#ddd"; g.fillRect(x + 2, y + 2, size - 4, size - 4);
+}
+
+/* =================================================================
+   2. 공통
+   ================================================================= */
+const W = 320, H = 480;
+const TAU = Math.PI * 2;
+const cvs = $("game-canvas"), ctx = cvs.getContext("2d");
+let mode = "easy", selectedMode = "easy";
+let running = false, gameOver = false, score = 0;
+let rafId = 0, prevT = 0, accT = 0, lastRt = 0;
+
+function clamp(v, a, b){ return v < a ? a : (v > b ? b : v); }
+function updateScore(){ $("score-label").textContent = score + "점"; }
+function updateNextPreview(){
+  const c = $("next-canvas"), g = c.getContext("2d");
+  g.clearRect(0, 0, 64, 64); g.imageSmoothingEnabled = false;
+  const idx = mode === "easy" ? easy.next : normal.next;
+  if(idx != null && sprites[idx]) g.drawImage(sprites[idx], 0, 0, 64, 64);
+}
+function canvasPos(e){
+  const r = cvs.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height };
+}
+function showOverlay(title, sub){
+  $("ov-title").textContent = title; $("ov-sub").textContent = sub;
+  $("overlay").classList.remove("hidden");
+}
+function hideOverlay(){ $("overlay").classList.add("hidden"); }
+
+/* =================================================================
+   3. 쉬움 — 6×10 칸, 같은 동물 3마리 톡! (뿌요뿌요식 낙하 퍼즐)
+   ================================================================= */
+const E_COLS = 6, E_ROWS = 10, E_CELL = 48, E_X0 = 16, E_Y0 = 0;
+const easy = {
+  grid: new Array(E_COLS * E_ROWS).fill(-1),
+  kinds: [],
+  piece: null,          // { col, y, idx }
+  next: 0,
+  phase: "fall",        // fall | pop | over
+  popCells: [], popT: 0, popMax: 0.24,
+  chain: 0, gain: null, gainT: 0,
+  lastCol: 2,
+  softDrop: false,
+  t: 0
+};
+
+function shuffle(arr){
+  for(let i = arr.length - 1; i > 0; i--){
+    const j = (Math.random() * (i + 1)) | 0;
+    const t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+  }
+  return arr;
+}
+function pickEasyKinds(){
+  // 내가 그린 동물을 먼저 넣고, 모자라면 기본 동물에서 무작위로 채워 6종
+  const drawn = []; for(let i = 0; i < 12; i++) if(drawnFlags[i]) drawn.push(i);
+  shuffle(drawn);
+  const pool = drawn.length >= 2 ? drawn.slice(0, 6) : [];
+  const rest = []; for(let i = 0; i < 12; i++) if(pool.indexOf(i) === -1) rest.push(i);
+  shuffle(rest);
+  while(pool.length < 6 && rest.length) pool.push(rest.pop());
+  return shuffle(pool).slice(0, 6);
+}
+function randEasyKind(){ return easy.kinds[(Math.random() * easy.kinds.length) | 0]; }
+function landingRow(col){
+  let r = E_ROWS - 1;
+  while(r >= 0 && easy.grid[r * E_COLS + col] !== -1) r--;
+  return r;
+}
+function canDropIn(col){ return landingRow(col) >= 0; }
+
+function initEasy(){
+  easy.grid.fill(-1);
+  easy.kinds = pickEasyKinds();
+  easy.piece = null; easy.phase = "fall"; easy.chain = 0;
+  easy.popCells = []; easy.popT = 0; easy.gain = null; easy.gainT = 0;
+  easy.lastCol = 2; easy.softDrop = false; easy.t = 0;
+  easy.next = randEasyKind();
+  updateNextPreview();
+  easySpawn();
+}
+function easySpawn(){
+  let col = easy.lastCol;
+  if(!canDropIn(col)){ if(canDropIn(2)) col = 2; else if(canDropIn(3)) col = 3; else { easyGameOver(); return; } }
+  easy.piece = { col, y: -E_CELL, idx: easy.next };
+  easy.next = randEasyKind();
+  updateNextPreview();
+}
+function easyMove(d){
+  if(easy.phase !== "fall" || !easy.piece || gameOver) return;
+  const nc = easy.piece.col + d;
+  if(nc >= 0 && nc < E_COLS && canDropIn(nc)) easy.piece.col = nc;
+}
+function easyHardDrop(){
+  if(easy.phase !== "fall" || !easy.piece || gameOver) return;
+  const lr = landingRow(easy.piece.col);
+  if(lr < 0){ easyGameOver(); return; }
+  easy.piece.y = lr * E_CELL;
+  lockPiece();
+}
+function lockPiece(){
+  const p = easy.piece; if(!p) return;
+  const lr = landingRow(p.col);
+  if(lr < 0){ easyGameOver(); return; }
+  easy.grid[lr * E_COLS + p.col] = p.idx;
+  easy.lastCol = p.col;
+  easy.piece = null;
+  easy.chain = 0;
+  easyResolve();
+}
+function easyFindGroups(){
+  const g = easy.grid, seen = new Uint8Array(g.length), groups = [];
+  for(let i = 0; i < g.length; i++){
+    if(g[i] < 0 || seen[i]) continue;
+    const val = g[i], stack = [i], cells = [];
+    seen[i] = 1;
+    while(stack.length){
+      const k = stack.pop(); cells.push(k);
+      const c = k % E_COLS, r = (k / E_COLS) | 0;
+      if(c > 0){ const n = k - 1; if(!seen[n] && g[n] === val){ seen[n] = 1; stack.push(n); } }
+      if(c < E_COLS - 1){ const n = k + 1; if(!seen[n] && g[n] === val){ seen[n] = 1; stack.push(n); } }
+      if(r > 0){ const n = k - E_COLS; if(!seen[n] && g[n] === val){ seen[n] = 1; stack.push(n); } }
+      if(r < E_ROWS - 1){ const n = k + E_COLS; if(!seen[n] && g[n] === val){ seen[n] = 1; stack.push(n); } }
+    }
+    if(cells.length >= 3) groups.push(cells);
+  }
+  return groups;
+}
+function easyCollapse(){
+  const g = easy.grid;
+  for(let c = 0; c < E_COLS; c++){
+    let write = E_ROWS - 1;
+    for(let r = E_ROWS - 1; r >= 0; r--){
+      const v = g[r * E_COLS + c];
+      if(v >= 0){
+        if(write !== r){ g[write * E_COLS + c] = v; g[r * E_COLS + c] = -1; }
+        write--;
+      }
+    }
+    for(let r = write; r >= 0; r--) g[r * E_COLS + c] = -1;
+  }
+}
+function easyResolve(){
+  const groups = easyFindGroups();
+  if(!groups.length){ easy.phase = "fall"; easySpawn(); return; }
+  easy.chain++;
+  const cells = [];
+  for(let i = 0; i < groups.length; i++) for(let j = 0; j < groups[i].length; j++) cells.push(groups[i][j]);
+  const gained = cells.length * 20 * easy.chain;
+  score += gained;
+  easy.gain = { pts: gained, chain: easy.chain }; easy.gainT = 1.3;
+  easy.popCells = cells; easy.popT = easy.popMax; easy.phase = "pop";
+  updateScore();
+}
+function updateEasy(dt){
+  easy.t += dt;
+  if(easy.gainT > 0) easy.gainT -= dt;
+  if(easy.phase === "pop"){
+    easy.popT -= dt;
+    if(easy.popT <= 0){
+      for(let i = 0; i < easy.popCells.length; i++) easy.grid[easy.popCells[i]] = -1;
+      easy.popCells = []; easy.popT = 0;
+      easyCollapse();
+      easyResolve();
+    }
+    return;
+  }
+  if(easy.phase !== "fall" || !easy.piece) return;
+  const p = easy.piece;
+  const lr = landingRow(p.col);
+  if(lr < 0){ easyGameOver(); return; }
+  const targetY = lr * E_CELL;
+  p.y += E_CELL * (easy.softDrop ? 15 : 3.2) * dt;
+  if(p.y >= targetY){ p.y = targetY; lockPiece(); }
+}
+function easyGameOver(){
+  if(gameOver) return;
+  easy.phase = "over"; gameOver = true;
+  showOverlay("게임 끝!", `점수 ${score}점`);
+}
+
+// 쉬움 — 캔버스 조작
+let ePtr = null;
+function easyPointerDown(e){
+  if(easy.phase !== "fall" || !easy.piece || gameOver) return;
+  const p = canvasPos(e);
+  ePtr = { id: e.pointerId, x0: e.clientX, y0: e.clientY, moved: false, t: performance.now() };
+  const col = clamp(Math.floor((p.x - E_X0) / E_CELL), 0, E_COLS - 1);
+  if(canDropIn(col)) easy.piece.col = col;
+  try{ cvs.setPointerCapture(e.pointerId); }catch(_){}
+}
+function easyPointerMove(e){
+  if(!ePtr || e.pointerId !== ePtr.id || !easy.piece) return;
+  const dx = e.clientX - ePtr.x0, dy = e.clientY - ePtr.y0;
+  if(Math.abs(dx) > 10 || Math.abs(dy) > 10) ePtr.moved = true;
+  const p = canvasPos(e);
+  const col = clamp(Math.floor((p.x - E_X0) / E_CELL), 0, E_COLS - 1);
+  if(canDropIn(col)) easy.piece.col = col;
+  if(ePtr.moved && dy > 34 && Math.abs(dy) > Math.abs(dx)){ easyHardDrop(); ePtr = null; }
+}
+function easyPointerUp(e){
+  if(!ePtr || e.pointerId !== ePtr.id) return;
+  const wasTap = !ePtr.moved && (performance.now() - ePtr.t) < 400;
+  ePtr = null;
+  if(wasTap) easyHardDrop();
+}
+$("btn-left").addEventListener("click", ()=> easyMove(-1));
+$("btn-right").addEventListener("click", ()=> easyMove(1));
+$("btn-down").addEventListener("click", ()=> easyHardDrop());
+
+function renderEasy(){
+  const g = ctx, bx = E_X0, bw = E_COLS * E_CELL, bh = E_ROWS * E_CELL;
+  g.imageSmoothingEnabled = false;
+  g.fillStyle = "#f6edda"; g.fillRect(0, 0, W, H);
+  g.fillStyle = "#fffdf8"; g.fillRect(bx, 0, bw, bh);
+
+  if(easy.piece && easy.phase === "fall"){
+    g.fillStyle = "rgba(255,138,61,0.13)";
+    g.fillRect(bx + easy.piece.col * E_CELL, 0, E_CELL, bh);
+  }
+  // 격자
+  g.strokeStyle = "#e7dcc4"; g.lineWidth = 1; g.beginPath();
+  for(let i = 0; i <= E_COLS; i++){ const x = bx + i * E_CELL + 0.5; g.moveTo(x, 0); g.lineTo(x, bh); }
+  for(let i = 0; i <= E_ROWS; i++){ const y = i * E_CELL + 0.5; g.moveTo(bx, y); g.lineTo(bx + bw, y); }
+  g.stroke();
+  g.strokeStyle = "#2c2a26"; g.lineWidth = 3; g.strokeRect(bx + 1.5, 1.5, bw - 3, bh - 3);
+
+  // 놓인 동물
+  const popSet = easy.phase === "pop" ? new Set(easy.popCells) : null;
+  const k = easy.popMax > 0 ? Math.max(0, easy.popT / easy.popMax) : 0;
+  for(let r = 0; r < E_ROWS; r++){
+    for(let c = 0; c < E_COLS; c++){
+      const i = r * E_COLS + c, idx = easy.grid[i];
+      if(idx < 0) continue;
+      const x = bx + c * E_CELL, y = r * E_CELL;
+      if(popSet && popSet.has(i)){
+        const size = E_CELL * (0.55 + 0.6 * k);
+        g.globalAlpha = Math.min(1, k + 0.15);
+        drawSprite(g, idx, x + (E_CELL - size) / 2, y + (E_CELL - size) / 2, size);
+        g.globalAlpha = 1;
+      } else {
+        drawSprite(g, idx, x, y, E_CELL);
+      }
+    }
+  }
+  // 떨어지는 동물 + 착지 미리보기
+  if(easy.piece && easy.phase === "fall"){
+    const p = easy.piece, lr = landingRow(p.col), x = bx + p.col * E_CELL;
+    if(lr >= 0){ g.globalAlpha = 0.22; drawSprite(g, p.idx, x, lr * E_CELL, E_CELL); g.globalAlpha = 1; }
+    drawSprite(g, p.idx, x, p.y, E_CELL);
+  }
+  // 점수 말풍선
+  if(easy.gainT > 0 && easy.gain){
+    const txt = (easy.gain.chain > 1 ? `콤보 ×${easy.gain.chain}! ` : "") + `+${easy.gain.pts}점`;
+    g.font = "bold 19px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillStyle = "rgba(44,42,38,0.78)";
+    const tw = g.measureText(txt).width + 24;
+    g.fillRect(W / 2 - tw / 2, 8, tw, 30);
+    g.fillStyle = "#ffe66d"; g.fillText(txt, W / 2, 24);
+  }
+  g.textAlign = "left"; g.textBaseline = "alphabetic";
+}
+
+/* =================================================================
+   4. 보통 — 합치기 수박게임 (원형 간이 물리)
+   ================================================================= */
+const N_TOP = 78;            // 위험선 (이 위로 1.4초 넘게 머물면 게임 끝)
+const N_SPAWN_Y = 44;        // 떨어뜨리기 시작 높이
+const N_G = 1300;            // 중력(px/s²)
+const N_MAX = 36;            // 최대 개체 수 (저사양 프레임 방어)
+const N_RADII = [12, 15, 19, 23, 28, 34, 40, 47, 54, 62, 71, 82]; // 쥐 → 돼지
+const N_DROP_KINDS = [0, 1, 2, 3, 4];      // 새로 떨어지는 동물: 쥐~용
+const N_DROP_W = [30, 26, 20, 15, 9];
+
+const normal = {
+  bodies: [], effects: [],
+  next: 0, dropX: W / 2, cooldown: 0, clock: 0
+};
+
+function randDropKind(){
+  let total = 0; for(let i = 0; i < N_DROP_W.length; i++) total += N_DROP_W[i];
+  let r = Math.random() * total;
+  for(let i = 0; i < N_DROP_KINDS.length; i++){ r -= N_DROP_W[i]; if(r < 0) return N_DROP_KINDS[i]; }
+  return 0;
+}
+function initNormal(){
+  normal.bodies = []; normal.effects = [];
+  normal.dropX = W / 2; normal.cooldown = 0; normal.clock = 0;
+  normal.next = randDropKind();
+  updateNextPreview();
+}
+function addEffect(x, y, r, color){
+  if(normal.effects.length > 10) normal.effects.shift();
+  normal.effects.push({ x, y, r, t: 0, life: 0.35, color });
+}
+function normalDrop(){
+  if(!running || gameOver || mode !== "normal") return;
+  if(normal.cooldown > 0) return;
+  if(normal.bodies.length >= N_MAX){ normalGameOver("그릇이 가득 찼어요!"); return; }
+  const idx = normal.next, r = N_RADII[idx];
+  const x = clamp(normal.dropX, r + 2, W - r - 2);
+  normal.bodies.push({ x, y: N_SPAWN_Y, vx: 0, vy: 40, r, idx, angle: 0, dead: false, age: 0, over: 0 });
+  normal.next = randDropKind();
+  normal.cooldown = 0.42;
+  updateNextPreview();
+}
+function normalGameOver(msg){
+  if(gameOver) return;
+  gameOver = true;
+  showOverlay("게임 끝!", `점수 ${score}점` + (msg ? " · " + msg : ""));
+}
+function stepNormal(dt){
+  let B = normal.bodies;
+  // 1) 적분 + 벽/바닥
+  for(let i = 0; i < B.length; i++){
+    const b = B[i];
+    b.age += dt;
+    b.vy += N_G * dt;
+    b.x += b.vx * dt; b.y += b.vy * dt;
+    b.vx *= 0.999;
+    b.angle += (b.vx * dt) / Math.max(8, b.r);
+    if(b.x - b.r < 0){ b.x = b.r; if(b.vx < 0) b.vx = -b.vx * 0.25; }
+    else if(b.x + b.r > W){ b.x = W - b.r; if(b.vx > 0) b.vx = -b.vx * 0.25; }
+    if(b.y + b.r > H){
+      b.y = H - b.r;
+      if(b.vy > 0) b.vy = -b.vy * 0.18;
+      if(Math.abs(b.vy) < 45) b.vy = 0;
+      b.vx *= 0.9;
+    }
+  }
+  // 2) 원형 충돌 O(N²) — 최대 36개라 가볍습니다
+  const merges = [];
+  for(let i = 0; i < B.length; i++){
+    const a = B[i]; if(a.dead) continue;
+    for(let j = i + 1; j < B.length; j++){
+      const b = B[j]; if(b.dead) continue;
+      const dx = b.x - a.x, dy = b.y - a.y, rs = a.r + b.r;
+      const d2 = dx * dx + dy * dy;
+      if(d2 >= rs * rs) continue;
+      const d = Math.sqrt(d2) || 0.001, nx = dx / d, ny = dy / d;
+      const ma = a.r * a.r, mb = b.r * b.r, mt = ma + mb;
+      const overlap = rs - d;
+      // 겹침 분리
+      a.x -= nx * overlap * (mb / mt) * 0.85; a.y -= ny * overlap * (mb / mt) * 0.85;
+      b.x += nx * overlap * (ma / mt) * 0.85; b.y += ny * overlap * (ma / mt) * 0.85;
+      // 충돌 속도
+      const rvx = b.vx - a.vx, rvy = b.vy - a.vy, vn = rvx * nx + rvy * ny;
+      if(vn < 0){
+        const e = 0.16, jimp = -(1 + e) * vn / (1 / ma + 1 / mb);
+        a.vx -= jimp * nx / ma; a.vy -= jimp * ny / ma;
+        b.vx += jimp * nx / mb; b.vy += jimp * ny / mb;
+        // 접선 마찰
+        const tx = -ny, ty = nx, vt = rvx * tx + rvy * ty;
+        const jt = -vt * 0.25 / (1 / ma + 1 / mb);
+        a.vx -= jt * tx / ma; a.vy -= jt * ty / ma;
+        b.vx += jt * tx / mb; b.vy += jt * ty / mb;
+      }
+      // 같은 동물이면 합치기
+      if(a.idx === b.idx){
+        a.dead = true; b.dead = true;
+        merges.push([a, b]);
+        break;
+      }
+    }
+  }
+  // 3) 합치기 처리
+  if(merges.length){
+    for(let m = 0; m < merges.length; m++){
+      const a = merges[m][0], b = merges[m][1];
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      if(a.idx >= 11){
+        // 돼지 + 돼지 → 톡! 사라짐
+        score += 500; addEffect(mx, my, a.r * 1.2, "#f2b705");
+      } else {
+        const idx = a.idx + 1, r = N_RADII[idx];
+        B.push({ x: mx, y: my, vx: (a.vx + b.vx) / 2, vy: (a.vy + b.vy) / 2 - 100, r, idx,
+                 angle: 0, dead: false, age: 0.2, over: 0 });
+        score += (a.idx + 1) * 10;
+        addEffect(mx, my, r, "#ffffff");
+      }
+    }
+    normal.bodies = B.filter((b)=> !b.dead);
+    updateScore();
+  }
+  // 4) 게임 끝 판정
+  const arr = normal.bodies;
+  let over = false;
+  for(let i = 0; i < arr.length; i++){
+    const b = arr[i];
+    const danger = b.age > 0.8 && (b.y - b.r < N_TOP) && Math.abs(b.vy) < 90;
+    if(danger) b.over += dt;
+    else if(b.y - b.r >= N_TOP) b.over = 0;
+    if(b.over > 1.4){ over = true; break; }
+  }
+  if(over){ normalGameOver(); return; }
+  if(arr.length >= N_MAX){ normalGameOver("그릇이 가득 찼어요!"); return; }
+}
+function updateNormal(dt){
+  normal.clock += dt;
+  if(normal.cooldown > 0) normal.cooldown -= dt;
+  if(!gameOver) stepNormal(dt);
+  for(let i = 0; i < normal.effects.length; i++) normal.effects[i].t += dt;
+  if(normal.effects.length) normal.effects = normal.effects.filter((e)=> e.t < e.life);
+}
+function renderNormal(){
+  const g = ctx;
+  g.imageSmoothingEnabled = false;
+  g.fillStyle = "#fffdf8"; g.fillRect(0, 0, W, H);
+
+  // 위험선
+  g.save();
+  g.strokeStyle = "rgba(224,82,74,0.6)"; g.lineWidth = 2; g.setLineDash([8, 8]);
+  g.beginPath(); g.moveTo(0, N_TOP + 0.5); g.lineTo(W, N_TOP + 0.5); g.stroke();
+  g.restore();
+  g.strokeStyle = "#2c2a26"; g.lineWidth = 4; g.strokeRect(2, 2, W - 4, H - 4);
+
+  // 떨어뜨릴 동물 (손가락 위치) + 조준선
+  if(running && !gameOver && normal.cooldown <= 0){
+    const idx = normal.next, r = N_RADII[idx];
+    const x = clamp(normal.dropX, r + 2, W - r - 2);
+    g.strokeStyle = "rgba(44,42,38,0.22)"; g.lineWidth = 2; g.setLineDash([6, 8]);
+    g.beginPath(); g.moveTo(x, N_SPAWN_Y + r); g.lineTo(x, H - 4); g.stroke();
+    g.setLineDash([]);
+    const bob = Math.sin(normal.clock * 5) * 2;
+    drawSprite(g, idx, x - r * 1.06, N_SPAWN_Y - r * 1.06 + bob, r * 2.12);
+  }
+  // 동물들
+  const B = normal.bodies;
+  for(let i = 0; i < B.length; i++){
+    const b = B[i]; if(b.dead) continue;
+    g.beginPath(); g.arc(b.x, b.y, b.r, 0, TAU);
+    g.fillStyle = "rgba(255,255,255,0.9)"; g.fill();
+    g.strokeStyle = "rgba(44,42,38,0.10)"; g.lineWidth = 1; g.stroke();
+    g.save();
+    g.translate(b.x, b.y); g.rotate(b.angle);
+    const s = b.r * 2.12;
+    drawSprite(g, b.idx, -s / 2, -s / 2, s);
+    g.restore();
+  }
+  // 합칠 때 반짝 링
+  for(let i = 0; i < normal.effects.length; i++){
+    const e = normal.effects[i], k = e.t / e.life;
+    g.globalAlpha = Math.max(0, 1 - k);
+    g.strokeStyle = e.color; g.lineWidth = 4 * (1 - k) + 1;
+    g.beginPath(); g.arc(e.x, e.y, e.r * (0.6 + k * 0.9), 0, TAU); g.stroke();
+  }
+  g.globalAlpha = 1;
+}
+
+/* =================================================================
+   5. 입력 (터치 + 키보드)
+   ================================================================= */
+let nPtr = null;
+cvs.addEventListener("pointerdown", (e)=>{
+  if(!running || gameOver) return;
+  e.preventDefault();
+  if(mode === "easy"){ easyPointerDown(e); return; }
+  const p = canvasPos(e);
+  normal.dropX = clamp(p.x, 0, W);
+  nPtr = { id: e.pointerId };
+  try{ cvs.setPointerCapture(e.pointerId); }catch(_){}
+});
+cvs.addEventListener("pointermove", (e)=>{
+  if(!running || gameOver) return;
+  if(mode === "easy"){ easyPointerMove(e); return; }
+  if(nPtr && e.pointerId === nPtr.id){
+    const p = canvasPos(e);
+    normal.dropX = clamp(p.x, 0, W);
+  }
+});
+cvs.addEventListener("pointerup", (e)=>{
+  if(mode === "easy"){ easyPointerUp(e); return; }
+  if(!nPtr || e.pointerId !== nPtr.id) return;
+  nPtr = null;
+  const p = canvasPos(e);
+  normal.dropX = clamp(p.x, 0, W);
+  normalDrop();
+});
+cvs.addEventListener("pointercancel", (e)=>{
+  if(mode === "easy"){ ePtr = null; return; }
+  if(nPtr && e.pointerId === nPtr.id) nPtr = null;
+});
+cvs.addEventListener("contextmenu", (e)=> e.preventDefault());
+
+window.addEventListener("keydown", (e)=>{
+  if(!running || gameOver) return;
+  if(mode === "easy"){
+    if(e.key === "ArrowLeft"){ e.preventDefault(); easyMove(-1); }
+    else if(e.key === "ArrowRight"){ e.preventDefault(); easyMove(1); }
+    else if(e.key === "ArrowDown"){ e.preventDefault(); easy.softDrop = true; }
+    else if(e.key === " " || e.key === "Spacebar"){ e.preventDefault(); if(!e.repeat) easyHardDrop(); }
+  } else {
+    if(e.key === "ArrowLeft"){ e.preventDefault(); normal.dropX = clamp(normal.dropX - 12, 0, W); }
+    else if(e.key === "ArrowRight"){ e.preventDefault(); normal.dropX = clamp(normal.dropX + 12, 0, W); }
+    else if(e.key === " " || e.key === "Spacebar" || e.key === "ArrowDown"){ e.preventDefault(); if(!e.repeat) normalDrop(); }
+  }
+});
+window.addEventListener("keyup", (e)=>{
+  if(e.key === "ArrowDown" && mode === "easy") easy.softDrop = false;
+});
+
+/* =================================================================
+   6. 게임 시작 · 루프
+   ================================================================= */
+function startGame(m){
+  if(!spritesReady) return;
+  mode = m; score = 0; gameOver = false;
+  ePtr = null; nPtr = null;
+  $("start-screen").classList.add("hidden");
+  $("game-wrap").classList.remove("hidden");
+  $("mode-label").textContent = m === "easy" ? "쉬움 · 3개 톡!" : "보통 · 합치기";
+  $("easy-controls").classList.toggle("hidden", m !== "easy");
+  $("normal-controls").classList.toggle("hidden", m !== "normal");
+  hideOverlay();
+  if(m === "easy") initEasy(); else initNormal();
+  updateScore(); updateNextPreview();
+  cancelAnimationFrame(rafId);
+  running = true; prevT = 0; accT = 0; lastRt = 0;
+  rafId = requestAnimationFrame(loop);
+}
+function toStartScreen(){
+  running = false; gameOver = false;
+  cancelAnimationFrame(rafId);
+  hideOverlay();
+  $("game-wrap").classList.add("hidden");
+  $("start-screen").classList.remove("hidden");
+}
+function loop(t){
+  if(!running) return;
+  rafId = requestAnimationFrame(loop);
+  if(!prevT) prevT = t;
+  let dt = (t - prevT) / 1000; prevT = t;
+  if(dt > 0.1) dt = 0.1;                 // 탭 전환 등으로 시간이 튀어도 안전하게
+  accT += dt;
+  const STEP = 1 / 60; let n = 0;
+  while(accT >= STEP && n < 4){
+    if(mode === "easy") updateEasy(STEP); else updateNormal(STEP);
+    accT -= STEP; n++;
+  }
+  if(accT > STEP) accT = 0;
+  if(t - lastRt >= 32){                  // 저사양 태블릿: 화면은 ~30fps 로만
+    lastRt = t;
+    if(mode === "easy") renderEasy(); else renderNormal();
+  }
+}
+
+document.querySelectorAll(".diff-btn").forEach((b)=>{
+  b.addEventListener("click", ()=>{
+    selectedMode = b.dataset.mode;
+    document.querySelectorAll(".diff-btn").forEach((x)=> x.classList.toggle("selected", x === b));
+  });
+});
+$("start-btn").addEventListener("click", ()=> startGame(selectedMode));
+$("retry-btn").addEventListener("click", ()=> startGame(mode));
+$("home-btn").addEventListener("click", toStartScreen);
+$("ov-retry").addEventListener("click", ()=> startGame(mode));
+$("ov-home").addEventListener("click", toStartScreen);
+
+/* =================================================================
+   7. 스프라이트 불러오기 → 시작 가능
+   ================================================================= */
+loadAllSprites(()=>{
+  $("start-btn").disabled = false;
+  const txt = drawnKinds > 0
+    ? `내가 그린 동물 ${drawnKinds}종 + 기본 동물로 놀아요!`
+    : "기본 동물로 놀아요. 그리면 내 그림이 게임에 나와요!";
+  $("sprite-msg").textContent = txt;
+  if(mode === "easy") updateNextPreview();
+});
+
+})();
+</script>
+</body>
+</html>

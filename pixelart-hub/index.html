@@ -9,8 +9,8 @@
   -----------------------------------------------------------
   - 외부 이미지·JS 라이브러리 없음. 폰트만 메인 메뉴와 같은 Google Fonts(Gaegu / Noto Sans KR) 사용.
   - 주제를 추가하거나 URL을 바꿀 때는 아래 스크립트 맨 위의 topics 배열만 고치면 됩니다.
-      예) 새 열두 동물 페이지가 완성되면 url: "../pixelart-v3-1/" → "../pixelart-zodiac-lite/" 로 교체
-      할로윈 페이지가 생기면 ready: false → true 로 바꾸고 url 을 채웁니다.
+      예) 새 열두 동물 페이지(pixelart-zodiac-lite/)가 완성되면 열두 동물 카드의 url 을 교체
+      새 주제를 '준비 중'으로 두려면 url: "" 또는 ready: false 로 둡니다.
 ----------------------------------------------------------- -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -349,6 +349,15 @@
       ready: true
     },
     {
+      title: "할로윈",
+      desc: "유령·로봇·음식 등 여러 가지 주제를 골라 픽셀로 그려요.",
+      url: "../pixelart-v3-1/",
+      icon: "🎃",
+      c1: "#E8863A",
+      c2: "#8B6FC9",
+      ready: true
+    },
+    {
       title: "열두 동물 그리기",
       desc: "돼지·양·호랑이 등 동물을 픽셀로 그려요.",
       url: "../pixelart-v3-1/",   // 새 pixelart-zodiac-lite/ 완성 시 이 주소만 교체
@@ -356,15 +365,6 @@
       c1: "#F2B705",
       c2: "#D98E04",
       ready: true
-    },
-    {
-      title: "할로윈",
-      desc: "호박·유령·거미줄을 픽셀로 그려요.",
-      url: "",                    // 할로윈 페이지가 생기면 주소를 넣고 ready:true
-      icon: "🎃",
-      c1: "#E8863A",
-      c2: "#8B6FC9",
-      ready: false
     }
   ];
 

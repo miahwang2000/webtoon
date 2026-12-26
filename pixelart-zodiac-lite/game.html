@@ -74,9 +74,9 @@ button.accent2{ background:var(--accent2); color:#fff; }
 .msg{ font-size:11.5px; color:#8a8377; margin-top:8px; min-height:14px; }
 
 /* ---------- 게임 화면 ---------- */
-#game-wrap{ display:flex; flex-direction:column; align-items:center; gap:4px; height:100vh; height:100dvh; padding:4px 6px 6px; max-width:100vw; }
+#game-wrap{ display:flex; flex-direction:column; align-items:center; gap:4px; height:100vh; height:100dvh; width:100%; max-width:560px; padding:4px 6px 6px; }
 .hud{
-  width:100%; max-width:520px; flex:0 0 auto; display:flex; align-items:center; gap:8px;
+  width:100%; flex:0 0 auto; display:flex; align-items:center; gap:8px;
   font-weight:800; font-size:14px;
 }
 .hud .mode{ font-size:12px; background:var(--ink); color:#fff; border-radius:8px; padding:4px 8px; white-space:nowrap; }
@@ -86,10 +86,10 @@ button.accent2{ background:var(--accent2); color:#fff; }
 .hud-btns{ display:flex; gap:5px; }
 .hud-btns button{ min-height:38px; padding:3px 8px; font-size:16px; box-shadow:none; }
 
-#canvas-wrap{ position:relative; flex:1 1 auto; min-height:0; display:flex; align-items:center; justify-content:center; width:100%; }
+#canvas-wrap{ position:relative; flex:1 1 auto; min-height:0; width:100%; display:flex; align-items:center; justify-content:center; }
+#canvas-box{ position:relative; flex:0 0 auto; }
 #game-canvas{
-  display:block; width:auto; height:100%; max-width:100%; aspect-ratio:320 / 480;
-  border:3px solid var(--line); border-radius:10px; background:#fffdf8; image-rendering:pixelated;
+  display:block; border:3px solid var(--line); border-radius:10px; background:#fffdf8; image-rendering:pixelated;
   touch-action:none;
 }
 .overlay{
@@ -148,14 +148,16 @@ button.accent2{ background:var(--accent2); color:#fff; }
     </span>
   </div>
   <div id="canvas-wrap">
-    <canvas id="game-canvas" width="320" height="480"></canvas>
-    <div id="overlay" class="overlay hidden">
-      <div id="ov-title">게임 끝!</div>
-      <div id="ov-sub">점수 0점</div>
-      <div class="ov-btns">
-        <button class="accent" id="ov-retry" type="button">🔄 다시하기</button>
-        <button id="ov-home" type="button">🏠 난이도 고르기</button>
-        <button id="ov-draw" type="button">🎨 그리기로</button>
+    <div id="canvas-box">
+      <canvas id="game-canvas" width="320" height="480"></canvas>
+      <div id="overlay" class="overlay hidden">
+        <div id="ov-title">게임 끝!</div>
+        <div id="ov-sub">점수 0점</div>
+        <div class="ov-btns">
+          <button class="accent" id="ov-retry" type="button">🔄 다시하기</button>
+          <button id="ov-home" type="button">🏠 난이도 고르기</button>
+          <button id="ov-draw" type="button">🎨 그리기로</button>
+        </div>
       </div>
     </div>
   </div>
@@ -308,6 +310,19 @@ function showOverlay(title, sub){
   $("overlay").classList.remove("hidden");
 }
 function hideOverlay(){ $("overlay").classList.add("hidden"); }
+// 캔버스(320×480)를 화면 비율 그대로 가장 크게 맞춤 (찌그러짐 방지)
+function fitCanvas(){
+  const wrap = $("canvas-wrap"), box = $("canvas-box");
+  if(!wrap || !wrap.clientWidth || !wrap.clientHeight) return;
+  const aw = Math.max(100, wrap.clientWidth - 6), ah = Math.max(100, wrap.clientHeight - 6);
+  const s = Math.min(aw / W, ah / H);
+  const cw = Math.max(120, Math.floor(W * s)), ch = Math.max(180, Math.floor(H * s));
+  box.style.width = cw + "px"; box.style.height = ch + "px";
+  cvs.style.width = cw + "px"; cvs.style.height = ch + "px";
+}
+fitCanvas();
+window.addEventListener("resize", ()=>{ fitCanvas(); });
+window.addEventListener("orientationchange", ()=> setTimeout(fitCanvas, 150));
 
 /* =================================================================
    3. 쉬움 — 6×10 칸, 같은 동물 3마리 톡! (뿌요뿌요식 낙하 퍼즐)
@@ -790,6 +805,7 @@ function startGame(m){
   ePtr = null; nPtr = null;
   $("start-screen").classList.add("hidden");
   $("game-wrap").classList.remove("hidden");
+  fitCanvas();
   $("mode-label").textContent = m === "easy" ? "쉬움 · 3개 톡!" : "보통 · 합치기";
   $("easy-controls").classList.toggle("hidden", m !== "easy");
   $("normal-controls").classList.toggle("hidden", m !== "normal");

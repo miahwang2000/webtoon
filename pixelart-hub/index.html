@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>픽셀아트 클래스</title>
+<!--
+  픽셀아트 주제 선택 허브 (가벼운 단일 HTML)
+  -----------------------------------------------------------
+  - 외부 이미지·JS 라이브러리 없음. 폰트만 메인 메뉴와 같은 Google Fonts(Gaegu / Noto Sans KR) 사용.
+  - 주제를 추가하거나 URL을 바꿀 때는 아래 스크립트 맨 위의 topics 배열만 고치면 됩니다.
+      예) 새 열두 동물 페이지가 완성되면 url: "../pixelart-v3-1/" → "../pixelart-zodiac-lite/" 로 교체
+      할로윈 페이지가 생기면 ready: false → true 로 바꾸고 url 을 채웁니다.
+----------------------------------------------------------- -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper: #FAF3E4;
+    --paper-line: #E7DCC4;
+    --ink: #33302A;
+    --ink-soft: #6B6357;
+    --coral: #FF6F5E;
+    --sky: #3E8FDE;
+    --sun: #F2B705;
+    --leaf: #4C9A6B;
+    --violet: #8B6FC9;
+    --rose: #D9678C;
+    --teal: #2FA6A0;
+    --apricot: #E8863A;
+    --wine: #C84B31;
+    --tape: rgba(255, 255, 255, 0.55);
+    --dash: #C9BE9F;
+  }
+
+  *{ box-sizing: border-box; }
+
+  html, body{ overflow-x: hidden; }
+
+  body{
+    margin:0;
+    min-height:100vh;
+    background:
+      linear-gradient(var(--paper-line) 1px, transparent 1px);
+    background-size: 100% 2.1rem;
+    background-color: var(--paper);
+    font-family: 'Noto Sans KR', sans-serif;
+    color: var(--ink);
+    padding: 2.6rem 1.5rem 6rem;
+  }
+
+  .wrap{
+    max-width: 1000px;
+    margin: 0 auto;
+  }
+
+  .topbar{
+    margin-bottom: 1.6rem;
+  }
+
+  .back-link{
+    display:inline-flex; align-items:center; gap:6px;
+    text-decoration:none;
+    font-family: 'Noto Sans KR', sans-serif;
+    font-size: 0.92rem; font-weight: 700;
+    color: #7A4A34;
+    background: #FFF8EE;
+    border: 1.5px solid #EAD3B8;
+    border-radius: 999px;
+    padding: 8px 16px;
+    min-height: 44px;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  .back-link:hover, .back-link:focus-visible{
+    transform: translateY(-2px);
+    box-shadow: 0 6px 12px -6px rgba(51,48,42,0.3);
+    outline: none;
+  }
+  .back-link:focus-visible{ outline: 3px solid var(--sky); outline-offset: 2px; }
+
+  header{
+    text-align:center;
+    margin-bottom: 3.2rem;
+    position:relative;
+  }
+
+  .pin{
+    width: 14px;
+    height: 14px;
+    border-radius:50%;
+    background: var(--sun);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.25);
+    margin: 0 auto 0.8rem;
+  }
+  .pin::after{
+    content:"";
+    display:block;
+    width: 100%; height: 100%;
+    border-radius: 50%;
+    border: 3px solid #fff;
+  }
+
+  h1{
+    font-family: 'Gaegu', cursive;
+    font-size: clamp(2.4rem, 6vw, 3.6rem);
+    font-weight: 700;
+    margin: 0 0 0.4rem;
+    color: var(--ink);
+    transform: rotate(-1deg);
+  }
+
+  header p{
+    color: var(--ink-soft);
+    font-size: 1.05rem;
+    margin: 0;
+  }
+
+  .board{
+    display:grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2.4rem 2rem;
+  }
+
+  .card{
+    position: relative;
+    background: #fff;
+    border-radius: 6px;
+    padding: 1.9rem 1.7rem 1.6rem;
+    box-shadow: 0 10px 20px -8px rgba(51,48,42,0.25), 0 2px 4px rgba(51,48,42,0.08);
+    text-decoration:none;
+    color: var(--ink);
+    display:flex;
+    flex-direction:column;
+    gap: 0.75rem;
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  a.card:hover, a.card:focus-visible{
+    transform: translateY(-6px) rotate(0deg) !important;
+    box-shadow: 0 18px 28px -10px rgba(51,48,42,0.3), 0 4px 8px rgba(51,48,42,0.1);
+    outline: none;
+  }
+
+  a.card:focus-visible{
+    outline: 3px solid var(--sky);
+    outline-offset: 3px;
+  }
+
+  .card::before{
+    content:"";
+    position:absolute;
+    top:-10px;
+    left:50%;
+    transform: translateX(-50%) rotate(-3deg);
+    width: 56px;
+    height: 22px;
+    background: var(--tape);
+    border: 1px solid rgba(0,0,0,0.05);
+  }
+
+  .card .icon{
+    width: 52px;
+    height: 52px;
+    border-radius: 10px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size: 1.7rem;
+    color:#fff;
+    background: linear-gradient(135deg, var(--c1, var(--sun)), var(--c2, var(--sun)));
+    box-shadow: inset 0 0 0 3px rgba(255,255,255,0.35);
+  }
+
+  .card h2{
+    font-family:'Gaegu', cursive;
+    font-size: 1.7rem;
+    line-height: 1.15;
+    margin: 0;
+  }
+
+  .card p{
+    margin:0;
+    font-size: 0.95rem;
+    color: var(--ink-soft);
+    line-height:1.55;
+    flex-grow:1;
+  }
+
+  .card .foot{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap: 0.6rem;
+    margin-top: 0.2rem;
+  }
+
+  .card .go{
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--ink);
+    display:flex;
+    align-items:center;
+    gap: 0.3rem;
+  }
+
+  .card .go::after{
+    content:"→";
+    transition: transform 0.18s ease;
+  }
+  a.card:hover .go::after{
+    transform: translateX(4px);
+  }
+
+  /* 픽셀 블록 포인트 장식 */
+  .bits{
+    display:flex;
+    gap: 4px;
+  }
+  .bits i{
+    display:block;
+    width: 9px;
+    height: 9px;
+    border-radius: 1px;
+    background: var(--c1, #ccc);
+  }
+  .bits i:nth-child(2){ background: var(--c2, #ccc); }
+  .bits i:nth-child(3){ background: var(--c1, #ccc); opacity: 0.55; }
+  .bits i:nth-child(4){ background: var(--c2, #ccc); opacity: 0.55; }
+
+  /* 준비 중 (비활성) 주제 카드 */
+  .card.soon{
+    background: #FBF8F1;
+    border: 2px dashed var(--dash);
+    box-shadow: none;
+    cursor: default;
+  }
+  .card.soon::before{ display: none; }
+  .card.soon .icon{
+    background: linear-gradient(135deg, var(--c1), var(--c2));
+    opacity: 0.55;
+    filter: saturate(0.6);
+  }
+  .card.soon h2{ color: var(--ink-soft); }
+  .card.soon p{ color: #8B8273; }
+  .card.soon .bits i{ opacity: 0.4; }
+  .card.soon .go{
+    color: #8B8273;
+    font-weight: 500;
+  }
+  .card.soon .go::after{ content:none; }
+
+  .badge{
+    position:absolute;
+    top: 0.9rem;
+    right: 0.9rem;
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: #fff;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: linear-gradient(120deg, var(--c1), var(--c2));
+    box-shadow: 0 3px 6px -2px rgba(51,48,42,0.3);
+    white-space: nowrap;
+  }
+
+  /* 다음 주제 안내 카드 */
+  .card.add{
+    background: transparent;
+    border: 2px dashed var(--dash);
+    box-shadow:none;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    color: var(--ink-soft);
+    padding: 1.7rem 1.4rem;
+  }
+  .card.add::before{ display:none; }
+  .card.add .icon{
+    background:transparent;
+    color: var(--ink-soft);
+    border: 2px dashed var(--dash);
+    box-shadow:none;
+    font-size:1.4rem;
+  }
+  .card.add h2{ font-size: 1.3rem; color: var(--ink-soft); }
+
+  footer{
+    text-align:center;
+    margin-top: 3.5rem;
+    color: var(--ink-soft);
+    font-size: 0.85rem;
+  }
+
+  .noscript a{ color: var(--ink); }
+
+  @media (prefers-reduced-motion: reduce){
+    .card, .card .go::after, .back-link{ transition:none; }
+  }
+
+  @media (max-width: 640px){
+    body{ padding: 2.4rem 1rem 3.5rem; }
+    header{ margin-bottom: 2.6rem; }
+    h1{ transform:none; }
+    .board{ grid-template-columns: 1fr; gap: 1.8rem; }
+    .card{ padding: 1.5rem 1.3rem 1.3rem; transform: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <a class="back-link" href="../">← 디지털 드로잉 클래스</a>
+    </div>
+
+    <header>
+      <div class="pin" aria-hidden="true"></div>
+      <h1>픽셀아트 클래스</h1>
+      <p>그리고 싶은 주제를 골라 들어가세요.</p>
+    </header>
+
+    <div class="board" id="board">
+      <noscript>
+        <p class="noscript">
+          <a href="../pixelart-xmas-lite/">🎄 크리스마스 →</a><br>
+          <a href="../pixelart-v3-1/">🐑 열두 동물 그리기 →</a>
+        </p>
+      </noscript>
+    </div>
+
+    <footer>주제는 계속 추가될 예정입니다. by 모카라떼 선생님</footer>
+  </div>
+
+<script>
+  // 주제 목록 — 새 주제 추가·URL 교체는 여기만 고치면 됩니다.
+  //   url: '' 이거나 ready:false 이면 '준비 중' 카드로 표시됩니다.
+  //   c1/c2: 카드 포인트 색 두 가지 (아이콘·배지·픽셀 블록에 사용)
+  const topics = [
+    {
+      title: "크리스마스",
+      desc: "산타·트리·선물을 픽셀로 그리고 게임까지 해 봐요.",
+      url: "../pixelart-xmas-lite/",
+      icon: "🎄",
+      c1: "#3E9B62",
+      c2: "#D64545",
+      ready: true
+    },
+    {
+      title: "열두 동물 그리기",
+      desc: "돼지·양·호랑이 등 동물을 픽셀로 그려요.",
+      url: "../pixelart-v3-1/",   // 새 pixelart-zodiac-lite/ 완성 시 이 주소만 교체
+      icon: "🐑",
+      c1: "#F2B705",
+      c2: "#D98E04",
+      ready: true
+    },
+    {
+      title: "할로윈",
+      desc: "호박·유령·거미줄을 픽셀로 그려요.",
+      url: "",                    // 할로윈 페이지가 생기면 주소를 넣고 ready:true
+      icon: "🎃",
+      c1: "#E8863A",
+      c2: "#8B6FC9",
+      ready: false
+    }
+  ];
+
+  const board = document.getElementById("board");
+  const tilts = [-2, 1.5, -1, 2];
+
+  topics.forEach((t, i) => {
+    const ready = t.ready && t.url;
+    const el = document.createElement(ready ? "a" : "div");
+    el.className = "card" + (ready ? "" : " soon");
+    el.style.setProperty("--c1", t.c1);
+    el.style.setProperty("--c2", t.c2);
+    el.style.transform = `rotate(${tilts[i % tilts.length]}deg)`;
+
+    if (ready) {
+      el.href = t.url;
+    } else {
+      el.setAttribute("aria-disabled", "true");
+    }
+
+    el.innerHTML = `
+      ${ready ? "" : `<span class="badge">준비 중</span>`}
+      <div class="icon" aria-hidden="true">${t.icon}</div>
+      <h2>${t.title}</h2>
+      <p>${t.desc}</p>
+      <div class="foot">
+        <span class="go">${ready ? "이동하기" : "곧 열려요"}</span>
+        <span class="bits" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      </div>
+    `;
+    board.appendChild(el);
+  });
+
+  // 앞으로 늘어날 자리를 보여주는 안내 카드
+  const addCard = document.createElement("div");
+  addCard.className = "card add";
+  addCard.innerHTML = `
+    <div class="icon" aria-hidden="true">＋</div>
+    <h2>다음 주제 준비 중</h2>
+  `;
+  board.appendChild(addCard);
+</script>
+</body>
+</html>

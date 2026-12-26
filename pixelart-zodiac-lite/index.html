@@ -13,7 +13,10 @@
     pixelart-xmas-lite 와 똑같이 맞췄습니다.
   - 16×16 칸(초급) 12동물: 쥐·소·호랑이·토끼·용·뱀·말·양·원숭이·닭·개·돼지
   - 저장: localStorage (학교·반·이름별 / 동물별 16×16 픽셀 배열) 키 pzodiac_v1::{학교}::{반}::{이름}
-  - PNG 저장: 버튼을 누를 때만 1회, 투명 배경 512×512(한 칸 32px) PNG로 내보내기
+  - 제출: Cloudinary unsigned upload (cloud_name: qmbonapf, upload_preset: stickman, folder: pixelart/{학교}{반})
+    — pixelart-xmas-lite 와 같은 방식. 지금 고른 동물 1종을 투명 배경 512×512(한 칸 32px) PNG로 올림
+  - PNG 저장: ⋯ 메뉴 안에 있음. 누를 때만 1회, 투명 배경 512×512(한 칸 32px) PNG로 내보내기
+  - 가이드 밑그림: 캔버스에 그리는 가이드만 흑백(휘도 변환)으로 보여 줌 (스트립·가이드 고르기 썸네일은 컬러)
   - 게임: game.html (쉬움=3개 톡 퍼즐 / 보통=합치기 수박게임)
 
   [중급 26×26 추가 방법 — 아래 SIZES·ANIMALS 설정만 고치면 됩니다]
@@ -220,11 +223,12 @@ input[type=text], select{
     <span id="who-label"></span>
     <span class="spacer"></span>
     <span id="save-indicator"></span>
-    <button id="png-btn" class="accent2">🖼 PNG 저장</button>
-    <button id="game-btn" class="accent">🎮 게임하기</button>
+    <button id="submit-btn" class="accent">📤 제출</button>
+    <button id="game-btn" class="accent2">🎮 게임하기</button>
     <button id="menu-btn" title="메뉴">⋯</button>
   </div>
   <div id="menu-pop" class="hidden">
+    <button id="png-btn">🖼 PNG 저장</button>
     <button id="new-btn">🆕 새 작품</button>
     <button id="clear-btn">🗑 이 그림 지우기</button>
     <button id="fullscreen-btn">⛶ 전체화면</button>
@@ -309,6 +313,10 @@ const GUIDE_ALPHA = 0.3;
 const PROFILE_KEY = "pzodiac_v1_profile";
 function projectKey(school, cls, name){ return `pzodiac_v1::${school}::${cls}::${name}`; }
 
+// 제출: pixelart-xmas-lite / pixelart-v3-1 과 같은 Cloudinary unsigned 설정
+const CLOUDINARY_URL = "https://api.cloudinary.com/v1_1/qmbonapf/image/upload";
+const CLOUDINARY_UPLOAD_PRESET = "stickman";
+
 /* ===== 1. 상태 ===== */
 let project = null;        // { v:1, school, cls, name, boards:{"16":{rat:[...256]}}, sel:{"16":"rat"}, updatedAt }
 let sel = "rat";           // 지금 그리는 동물 id
@@ -322,7 +330,8 @@ let strokeChanged = false;
 const $ = (id)=> document.getElementById(id);
 const bg = $("bg-canvas"), draw = $("draw-canvas");
 const bctx = bg.getContext("2d"), dctx = draw.getContext("2d");
-const guideImgs = {};      // id → Image
+const guideImgs = {};      // id → Image (원본 컬러 — 썸네일·가이드 고르기용)
+const guideGray = {};      // id → 흑백으로 바꾼 canvas (그림 캔버스 밑그림용)
 const guideError = {};
 
 /* ===== 2. 작은 도우미 ===== */
@@ -573,11 +582,38 @@ function layout(){
 }
 window.addEventListener("resize", ()=>{ if(project) layout(); });
 
+// 가이드를 흑백으로: 휘도(0.299R+0.587G+0.114B)로 RGB를 회색 한 값으로 바꿈
+// (ctx.filter 를 지원하지 않는 오래된 Android WebView 에서도 똑같이 동작, xmas-lite 와 같은 방식)
+function toGrayCanvas(img){
+  const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const x = c.getContext("2d"); x.drawImage(img, 0, 0, w, h);
+  try{
+    const d = x.getImageData(0, 0, w, h), a = d.data;
+    for(let i=0;i<a.length;i+=4){
+      const l = (a[i]*0.299 + a[i+1]*0.587 + a[i+2]*0.114) | 0;
+      a[i] = a[i+1] = a[i+2] = l;
+    }
+    x.putImageData(d, 0, 0);
+  }catch(e){
+    // getImageData 가 막힌 환경(로컬 file:// 등)에서는 filter 를 쓸 수 있으면 그걸로
+    try{
+      const c2 = document.createElement("canvas"); c2.width = w; c2.height = h;
+      const x2 = c2.getContext("2d"); x2.filter = "grayscale(100%)"; x2.drawImage(img, 0, 0, w, h);
+      return c2;
+    }catch(e2){}
+  }
+  return c;
+}
 function loadGuide(id){
   if(guideImgs[id] || guideError[id]){ drawBg(); return; }
   const a = animalById(id);
   const img = new Image();
-  img.onload = ()=>{ guideImgs[id] = img; if(sel === id) drawBg(); };
+  img.onload = ()=>{
+    guideImgs[id] = img;
+    guideGray[id] = toGrayCanvas(img);
+    if(sel === id) drawBg();
+  };
   img.onerror = ()=>{ guideError[id] = true; if(sel === id) drawBg(); };
   img.src = guideSrc(a.id);
   drawBg();
@@ -587,7 +623,7 @@ function drawBg(){
   const px = pxSize;
   bctx.setTransform(1,0,0,1,0,0);
   bctx.clearRect(0,0,px,px);
-  const img = guideImgs[sel];
+  const img = guideGray[sel];
   if(guideOn && img){
     bctx.imageSmoothingEnabled = false;
     bctx.globalAlpha = GUIDE_ALPHA;
@@ -805,12 +841,67 @@ function buildExportCanvas(){
   return c;
 }
 $("png-btn").addEventListener("click", ()=>{
+  $("menu-pop").classList.add("hidden"); // 메뉴에서 눌렀으면 메뉴 닫기
   if(!project) return;
   const a = animalById(sel);
   if(!hasFilled(pixels(sel))){ showToast(`먼저 ${a.name}을(를) 그려주세요!`); return; }
   const fname = `${safeName(project.school, "학교")}_${safeName(project.name, "이름")}_${a.name}_${SIZE}.png`;
   downloadCanvas(buildExportCanvas(), fname);
   showToast(`🖼 ${fname} 로 저장했어요!`, 2600);
+});
+
+/* ===== 11-B. 제출 (Cloudinary unsigned upload — pixelart-xmas-lite 와 같은 방식) ===== */
+function clsLetter(cls){ return String(cls || "").replace(/^선택\s*안\s*함$/, "").replace(/반$/, "").trim(); }
+function classKey(){ return project.school + clsLetter(project.cls); } // 예: 신도림초 + A반 → 신도림초A (기존 pixelart/ 폴더 이름과 같음)
+function canvasToPngBlob(c, cb){
+  function fromDataUrl(){
+    try{
+      const parts = c.toDataURL("image/png").split(",");
+      const bin = atob(parts[1]), len = bin.length, arr = new Uint8Array(len);
+      for(let i=0;i<len;i++) arr[i] = bin.charCodeAt(i);
+      cb(new Blob([arr], { type:"image/png" }));
+    }catch(e){ cb(null); }
+  }
+  try{
+    if(typeof c.toBlob === "function"){
+      c.toBlob((b)=>{ if(b) cb(b); else fromDataUrl(); }, "image/png");
+      return;
+    }
+  }catch(e){}
+  fromDataUrl();
+}
+async function uploadSubmit(blob, baseName){
+  const a = animalById(sel);
+  const f = new FormData();
+  f.append("file", blob, baseName);
+  f.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
+  f.append("folder", `pixelart/${classKey()}`);
+  f.append("context", `student=${project.name}|school=${project.school}|className=${project.cls || ""}|animal=${a.name}`);
+  const r = await fetch(CLOUDINARY_URL, { method:"POST", body:f });
+  if(!r.ok) throw new Error("upload");
+  return r.json();
+}
+$("submit-btn").addEventListener("click", ()=>{
+  if(!project) return;
+  const a = animalById(sel);
+  if(!hasFilled(pixels(sel))){ showToast(`먼저 ${a.name}을(를) 그려주세요!`); return; }
+  showConfirm(`지금 그린 ${a.name} 그림을 선생님께 제출할까요?`, ()=>{
+    const btn = $("submit-btn");
+    if(btn.disabled) return;
+    btn.disabled = true; btn.textContent = "제출 중…";
+    const baseName = `${safeName(classKey(), "학교")}_${safeName(project.name, "이름")}_${a.name}_pixelart.png`;
+    canvasToPngBlob(buildExportCanvas(), async (blob)=>{
+      try{
+        if(!blob) throw new Error("blob");
+        await uploadSubmit(blob, baseName);
+        showToast("🎉 제출 완료! 잘했어요", 3500);
+      }catch(err){
+        showToast("⚠️ 제출에 실패했어요. 다시 시도해주세요");
+      }finally{
+        btn.disabled = false; btn.textContent = "📤 제출";
+      }
+    });
+  });
 });
 
 /* ===== 12. 게임으로 이동 ===== */

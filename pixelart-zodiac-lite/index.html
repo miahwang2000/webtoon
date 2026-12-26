@@ -11,19 +11,15 @@
   - 이 파일 + game.html + guides/ + icons/ 폴더만 있으면 실행됩니다(외부 CDN 없음).
   - 왼쪽 도구 막대 · 오른쪽 팔레트 패널(접기/펼치기) · 팔레트 13색 + 무지개 색 고르기 · 메뉴 구성은
     pixelart-xmas-lite 와 똑같이 맞췄습니다.
-  - 16×16 칸(초급) 12동물: 쥐·소·호랑이·토끼·용·뱀·말·양·원숭이·닭·개·돼지
-  - 저장: localStorage (학교·반·이름별 / 동물별 16×16 픽셀 배열) 키 pzodiac_v1::{학교}::{반}::{이름}
+  - 초급 16×16 칸 / 중급 26×26 칸 12동물: 쥐·소·호랑이·토끼·용·뱀·말·양·원숭이·닭·개·돼지
+    (입장 화면 · 상단바 · 가이드 고르기 모달의 `초급 16칸` / `중급 26칸` 토글로 전환)
+  - 저장: localStorage (학교·반·이름별) 키 pzodiac_v1::{학교}::{반}::{이름}
+    boards["16"][동물] = 16×16 픽셀 배열(256) · boards["26"][동물] = 26×26 픽셀 배열(676) — 서로 덮어쓰지 않음
   - 제출: Cloudinary unsigned upload (cloud_name: qmbonapf, upload_preset: stickman, folder: pixelart/class_{sn|sd|dh|sm}[_{A|B}] — CLOUDINARY_FOLDER_MAP)
-    — pixelart-xmas-lite 와 같은 방식. 지금 고른 동물 1종을 투명 배경 512×512(한 칸 32px) PNG로 올림
-  - PNG 저장: ⋯ 메뉴 안에 있음. 누를 때만 1회, 투명 배경 512×512(한 칸 32px) PNG로 내보내기
+    — pixelart-xmas-lite 와 같은 방식. 지금 고른 동물 1종을 투명 배경 PNG(16칸 512×512 · 26칸 832×832, 한 칸 32px)로 올림
+  - PNG 저장: ⋯ 메뉴 안에 있음. 누를 때만 1회, 투명 배경 PNG(16칸 512×512 · 26칸 832×832)로 내보내기
   - 가이드 밑그림: 캔버스에 그리는 가이드만 흑백(휘도 변환)으로 보여 줌 (스트립·가이드 고르기 썸네일은 컬러)
   - 게임: game.html (쉬움=3개 톡 퍼즐 / 보통=합치기 수박게임)
-
-  [중급 26×26 추가 방법 — 아래 SIZES·ANIMALS 설정만 고치면 됩니다]
-    1) guides/ 폴더에 26_rat.png … 26_pig.png 를 넣습니다.
-    2) SIZES 에  26: { grid: 26, exportCell: 20, filePrefix: "26_", label: "중급" }
-       한 줄을 추가하고, 화면에 크기 선택 버튼을 붙이면 됩니다.
-    (ANIMALS 의 src 는 guideSrc(size, id) 로 자동으로 만들어집니다)
 -->
 <style>
 :root{
@@ -66,6 +62,16 @@ input[type=text], select{
 .entry-card .sub{ font-size:13px; color:#8a8377; margin-bottom:6px; }
 .entry-card label{ display:block; text-align:left; font-size:13px; font-weight:700; margin:10px 0 4px; }
 .entry-card .start-btn{ width:100%; margin-top:16px; font-size:17px; padding:10px; }
+
+/* 난이도 선택 토글 — 초급 16칸 / 중급 26칸 */
+.level-toggle{ display:flex; gap:6px; }
+.level-toggle button{ flex:1; font-size:13px; padding:4px 8px; min-height:40px; white-space:nowrap; }
+.level-toggle button.toggled{ background:var(--ink); color:#fff; }
+#entry-level-toggle{ margin-top:2px; }
+.topbar .level-toggle{ flex:0 0 auto; gap:4px; }
+.topbar .level-toggle button{ flex:0 0 auto; min-height:36px; font-size:12px; padding:2px 7px; border-radius:7px; }
+.guide-sub{ font-size:12px; color:#8a8377; margin:-6px 0 8px; }
+#guide-level-toggle{ max-width:300px; margin:0 auto 10px; }
 
 /* 모달 공통 */
 .modal-backdrop{ position:fixed; inset:0; background:rgba(44,42,38,.55); display:flex; align-items:center; justify-content:center; z-index:60; }
@@ -163,7 +169,7 @@ input[type=text], select{
 <div id="entry-screen">
   <div class="entry-card">
     <h1>🐮 열두 동물 픽셀아트</h1>
-    <div class="sub">12띠 동물을 16×16 칸에 그려요</div>
+    <div class="sub" id="entry-sub">12띠 동물을 16×16 칸에 그려요</div>
     <label for="in-school">학교</label>
     <select id="in-school">
       <option value="">학교를 선택하세요</option>
@@ -180,6 +186,11 @@ input[type=text], select{
     </select>
     <label for="in-name">이름</label>
     <input type="text" id="in-name" placeholder="예: 김민준" maxlength="10" autocomplete="off">
+    <label>난이도</label>
+    <div class="level-toggle" id="entry-level-toggle" role="group" aria-label="난이도 선택">
+      <button type="button" data-level="16" class="toggled">초급 16칸</button>
+      <button type="button" data-level="26">중급 26칸</button>
+    </div>
     <button class="accent start-btn" id="start-btn">🎨 그리기 시작</button>
   </div>
 </div>
@@ -188,6 +199,11 @@ input[type=text], select{
 <div class="modal-backdrop hidden" id="guide-modal">
   <div class="modal-card">
     <h2 id="guide-title">어떤 동물을 그릴까요?</h2>
+    <div class="guide-sub" id="guide-sub"></div>
+    <div class="level-toggle" id="guide-level-toggle" role="group" aria-label="난이도 선택">
+      <button type="button" data-level="16">초급 16칸</button>
+      <button type="button" data-level="26">중급 26칸</button>
+    </div>
     <div id="guide-grid"></div>
     <button id="guide-close" class="accent" style="width:100%;margin-top:12px;">✓ 이걸로 그릴래요</button>
   </div>
@@ -221,6 +237,10 @@ input[type=text], select{
 <div id="app-screen">
   <div class="topbar">
     <span id="who-label"></span>
+    <div class="level-toggle" id="top-level-toggle" role="group" aria-label="난이도 선택">
+      <button type="button" data-level="16">초급 16칸</button>
+      <button type="button" data-level="26">중급 26칸</button>
+    </div>
     <span class="spacer"></span>
     <span id="save-indicator"></span>
     <button id="submit-btn" class="accent">📤 제출</button>
@@ -272,14 +292,19 @@ input[type=text], select{
 "use strict";
 
 /* ===== 0. 설정 ===== */
-// 크기별 설정 — 중급 26×26을 추가할 때는 여기에 한 줄만 추가하면 됩니다.
+// 난이도(칸 수) 설정 — 초급 16×16(내보내기 512×512) / 중급 26×26(내보내기 832×832)
 const SIZES = {
-  16: { grid:16, exportCell:32, filePrefix:"16_", label:"초급" }
-  // 26: { grid:26, exportCell:20, filePrefix:"26_", label:"중급" }  ← guides/26_*.png 를 넣고 이 줄을 켜세요
+  16: { grid:16, exportCell:32, filePrefix:"16_", label:"초급" },
+  26: { grid:26, exportCell:32, filePrefix:"26_", label:"중급" }
 };
-const SIZE = 16;                       // 지금 그리는 크기 (16×16)
-const GRID = SIZES[SIZE].grid;         // 16
-const EXPORT_CELL = SIZES[SIZE].exportCell; // 32 → 512×512
+const LEVELS = [16, 26];
+let level = 16;                              // 지금 그리는 칸 수 (16 = 초급, 26 = 중급)
+let GRID = SIZES[level].grid;                // 16 또는 26
+let EXPORT_CELL = SIZES[level].exportCell;   // 32 → 16칸 512×512 / 26칸 832×832
+function applyLevel(lv){
+  level = (Number(lv) === 26) ? 26 : 16;
+  GRID = SIZES[level].grid; EXPORT_CELL = SIZES[level].exportCell;
+}
 const MAX_HISTORY = 30;
 
 // 12지신 전통 순서
@@ -297,7 +322,8 @@ const ANIMALS = [
   { id:"dog",    name:"개" },
   { id:"pig",    name:"돼지" }
 ];
-function guideSrc(id){ return `guides/${SIZES[SIZE].filePrefix}${id}.png`; }
+function guideSrc(id){ return `guides/${SIZES[level].filePrefix}${id}.png`; }
+function guideKey(lv, id){ return lv + ":" + id; }
 
 // pixelart-xmas-lite 와 똑같은 13색 고정(흰색 포함) 팔레트 + 무지개 버튼으로 원하는 색을 직접 고를 수 있음
 const PALETTE = [
@@ -318,8 +344,9 @@ const CLOUDINARY_URL = "https://api.cloudinary.com/v1_1/qmbonapf/image/upload";
 const CLOUDINARY_UPLOAD_PRESET = "stickman";
 
 /* ===== 1. 상태 ===== */
-let project = null;        // { v:1, school, cls, name, boards:{"16":{rat:[...256]}}, sel:{"16":"rat"}, updatedAt }
+let project = null;        // { v:1, school, cls, name, boards:{"16":{rat:[...256]},"26":{rat:[...676]}}, sel:{"16":"rat","26":"rat"}, updatedAt }
 let sel = "rat";           // 지금 그리는 동물 id
+let entryLevel = 16;       // 입장 화면에서 고른 난이도 (16 | 26)
 let tool = "pencil";       // pencil | fill | eraser | pan
 let color = PALETTE[0];
 let guideOn = true;
@@ -330,8 +357,8 @@ let strokeChanged = false;
 const $ = (id)=> document.getElementById(id);
 const bg = $("bg-canvas"), draw = $("draw-canvas");
 const bctx = bg.getContext("2d"), dctx = draw.getContext("2d");
-const guideImgs = {};      // id → Image (원본 컬러 — 썸네일·가이드 고르기용)
-const guideGray = {};      // id → 흑백으로 바꾼 canvas (그림 캔버스 밑그림용)
+const guideImgs = {};      // "16:rat" → Image (원본 컬러 — 썸네일·가이드 고르기용)
+const guideGray = {};      // "16:rat" → 흑백으로 바꾼 canvas (그림 캔버스 밑그림용)
 const guideError = {};
 
 /* ===== 2. 작은 도우미 ===== */
@@ -348,7 +375,7 @@ function showConfirm(message, onOk){
 function animalById(id){ return ANIMALS.find(a=> a.id === id) || ANIMALS[0]; }
 
 /* ===== 3. 저장 (localStorage) ===== */
-function boards(){ return project.boards[SIZE]; }
+function boards(){ return project.boards[level]; }
 function pixels(id){
   const b = boards();
   if(!Array.isArray(b[id]) || b[id].length !== GRID*GRID) b[id] = new Array(GRID*GRID).fill(null);
@@ -365,14 +392,23 @@ function filledCount(arr){
   return n;
 }
 function loadProject(school, cls, name){
+  let p = null;
   try{
     const raw = localStorage.getItem(projectKey(school, cls, name));
     if(raw){
-      const p = JSON.parse(raw);
-      if(p && p.v === 1 && p.boards && p.boards[SIZE]) return p;
+      const q = JSON.parse(raw);
+      if(q && q.v === 1) p = q;
     }
   }catch(e){}
-  return { v:1, school, cls, name, boards:{ [SIZE]: {} }, sel:{ [SIZE]:"rat" }, updatedAt: Date.now() };
+  if(!p) p = { v:1, school, cls, name, boards:{}, sel:{}, updatedAt: Date.now() };
+  // 기존 16칸 저장(boards["16"])은 그대로 두고, 26칸은 boards["26"] 에 따로 쌓는다 (서로 덮어쓰지 않음)
+  if(!p.boards || typeof p.boards !== "object") p.boards = {};
+  if(!p.sel || typeof p.sel !== "object") p.sel = {};
+  LEVELS.forEach(lv=>{
+    if(!p.boards[lv] || typeof p.boards[lv] !== "object") p.boards[lv] = {};
+    if(!p.sel[lv] || !ANIMALS.some(a=> a.id === p.sel[lv])) p.sel[lv] = "rat";
+  });
+  return p;
 }
 let saveTimer = null, pendingSave = false;
 function saveNow(){
@@ -381,7 +417,7 @@ function saveNow(){
   try{
     const b = boards();
     for(const a of ANIMALS){ if(b[a.id] && !hasFilled(b[a.id])) delete b[a.id]; } // 빈 동물은 저장하지 않음
-    project.sel[SIZE] = sel; project.updatedAt = Date.now();
+    project.sel[level] = sel; project.updatedAt = Date.now();
     localStorage.setItem(projectKey(project.school, project.cls, project.name), JSON.stringify(project));
     $("save-indicator").textContent = "✓ 저장";
   }catch(e){ $("save-indicator").textContent = "⚠ 저장실패"; }
@@ -403,28 +439,49 @@ function enterKiosk(){
     else if(document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{});
   }catch(e){}
 }
-function saveProfile(school, cls, name){
-  try{ localStorage.setItem(PROFILE_KEY, JSON.stringify({ school, cls, name })); }catch(e){}
+function saveProfile(school, cls, name, lv){
+  try{ localStorage.setItem(PROFILE_KEY, JSON.stringify({ school, cls, name, level: Number(lv) === 26 ? 26 : 16 })); }catch(e){}
 }
 function readProfile(){
   try{ return JSON.parse(localStorage.getItem(PROFILE_KEY) || "null"); }catch(e){ return null; }
 }
+// 난이도 토글 표시 갱신 (입장 화면 · 상단바 · 가이드 고르기 모달의 버튼 3곳)
+function updateLevelUI(){
+  document.querySelectorAll("#entry-level-toggle button").forEach(b=> b.classList.toggle("toggled", Number(b.dataset.level) === entryLevel));
+  document.querySelectorAll("#top-level-toggle button, #guide-level-toggle button").forEach(b=> b.classList.toggle("toggled", Number(b.dataset.level) === level));
+  const sub = $("entry-sub"); if(sub) sub.textContent = `12띠 동물을 ${entryLevel}×${entryLevel} 칸에 그려요`;
+  const gs = $("guide-sub"); if(gs) gs.textContent = `${SIZES[level].label} ${level}×${level}칸 · 12동물`;
+}
+$("entry-level-toggle").addEventListener("click", (e)=>{
+  const b = e.target.closest("button[data-level]"); if(!b) return;
+  entryLevel = Number(b.dataset.level) === 26 ? 26 : 16;
+  updateLevelUI();
+});
+["top-level-toggle", "guide-level-toggle"].forEach(id=>{
+  $(id).addEventListener("click", (e)=>{
+    const b = e.target.closest("button[data-level]"); if(!b) return;
+    switchLevel(Number(b.dataset.level));
+  });
+});
 (function prefill(){
   const p = readProfile(); if(!p) return;
   if(p.school) $("in-school").value = p.school;
   $("in-class").value = p.cls || "";
   if(p.name) $("in-name").value = p.name;
+  if(Number(p.level) === 26) entryLevel = 26;
+  updateLevelUI();
 })();
 $("start-btn").addEventListener("click", ()=>{
   const school = $("in-school").value, cls = $("in-class").value, name = $("in-name").value.trim();
   if(!school){ showToast("학교를 선택해주세요"); return; }
   if(!name){ showToast("이름을 입력해주세요"); return; }
-  saveProfile(school, cls, name);
-  enterApp(school, cls, name);
+  saveProfile(school, cls, name, entryLevel);
+  enterApp(school, cls, name, entryLevel);
 });
-function enterApp(school, cls, name){
+function enterApp(school, cls, name, startLevel){
   project = loadProject(school, cls, name);
-  sel = project.sel && project.sel[SIZE] && animalById(project.sel[SIZE]) ? project.sel[SIZE] : "rat";
+  applyLevel(startLevel);
+  sel = (project.sel[level] && ANIMALS.some(a=> a.id === project.sel[level])) ? project.sel[level] : "rat";
   $("who-label").textContent = `${school}${cls ? " · " + cls : ""} · ${name}`;
   $("entry-screen").classList.add("hidden");
   $("app-screen").classList.add("active");
@@ -433,6 +490,7 @@ function enterApp(school, cls, name){
   buildStrip();
   buildPalette();
   loadGuide(sel);
+  updateLevelUI();
   layout();
   updateAll();
   scheduleSave();
@@ -465,6 +523,26 @@ function selectAnimal(id){
   loadGuide(sel);
   updateAll();
   scheduleSave();
+}
+// 초급(16×16) ↔ 중급(26×26) 전환 — 지금 고른 동물은 그대로 두고 칸 수만 바꾼다.
+// 16칸 그림은 boards["16"], 26칸 그림은 boards["26"] 에 따로 저장되므로 서로 지워지지 않는다.
+function switchLevel(lv){
+  lv = Number(lv) === 26 ? 26 : 16;
+  if(!project || lv === level){ updateLevelUI(); return; }
+  flushSave();
+  applyLevel(lv);
+  history = []; redoStack = [];
+  zoomIdx = ZOOM_HOME;
+  project.sel[level] = sel;
+  saveProfile(project.school, project.cls, project.name, level);
+  buildStrip();
+  loadGuide(sel);
+  layout();
+  updateAll();
+  updateLevelUI();
+  if(!$("guide-modal").classList.contains("hidden")) renderGuideGrid();
+  scheduleSave();
+  showToast(lv === 26 ? "중급 26칸으로 바꿨어요" : "초급 16칸으로 바꿨어요");
 }
 
 /* ===== 6. 팔레트 · 도구 ===== */
@@ -606,15 +684,16 @@ function toGrayCanvas(img){
   return c;
 }
 function loadGuide(id){
-  if(guideImgs[id] || guideError[id]){ drawBg(); return; }
+  const key = guideKey(level, id), lv = level;
+  if(guideImgs[key] || guideError[key]){ drawBg(); return; }
   const a = animalById(id);
   const img = new Image();
   img.onload = ()=>{
-    guideImgs[id] = img;
-    guideGray[id] = toGrayCanvas(img);
-    if(sel === id) drawBg();
+    guideImgs[key] = img;
+    guideGray[key] = toGrayCanvas(img);
+    if(level === lv && sel === id) drawBg();
   };
-  img.onerror = ()=>{ guideError[id] = true; if(sel === id) drawBg(); };
+  img.onerror = ()=>{ guideError[key] = true; if(level === lv && sel === id) drawBg(); };
   img.src = guideSrc(a.id);
   drawBg();
 }
@@ -623,7 +702,7 @@ function drawBg(){
   const px = pxSize;
   bctx.setTransform(1,0,0,1,0,0);
   bctx.clearRect(0,0,px,px);
-  const img = guideGray[sel];
+  const img = guideGray[guideKey(level, sel)];
   if(guideOn && img){
     bctx.imageSmoothingEnabled = false;
     bctx.globalAlpha = GUIDE_ALPHA;
@@ -749,9 +828,8 @@ function refreshGuideUsed(){
     if(!show && u) u.remove();
   });
 }
-function openGuidePicker(){
+function renderGuideGrid(){
   const grid = $("guide-grid"); grid.innerHTML = "";
-  $("guide-title").textContent = "어떤 동물을 그릴까요?";
   ANIMALS.forEach(a=>{
     const t = document.createElement("button"); t.type = "button"; t.dataset.id = a.id;
     t.className = "gtile" + (a.id === sel ? " sel" : "");
@@ -764,6 +842,11 @@ function openGuidePicker(){
     grid.appendChild(t);
   });
   refreshGuideUsed();
+}
+function openGuidePicker(){
+  $("guide-title").textContent = "어떤 동물을 그릴까요?";
+  updateLevelUI();
+  renderGuideGrid();
   $("guide-modal").classList.remove("hidden");
 }
 $("guide-close").onclick = ()=> $("guide-modal").classList.add("hidden");
@@ -791,7 +874,8 @@ $("clear-btn").onclick = ()=>{
 $("new-btn").onclick = ()=>{
   $("menu-pop").classList.add("hidden");
   showConfirm("새 작품을 시작하면 지금 그림은 저장된 채로 남고, 입장 화면으로 돌아가요. 계속할까요?", ()=>{
-    flushSave(); project = null;
+    flushSave(); entryLevel = level; project = null;
+    updateLevelUI();
     $("app-screen").classList.remove("active"); $("entry-screen").classList.remove("hidden");
   });
 };
@@ -828,7 +912,7 @@ function downloadCanvas(canvas, filename){
 }
 function buildExportCanvas(){
   const p = pixels(sel);
-  const S = GRID * EXPORT_CELL;      // 16 * 32 = 512
+  const S = GRID * EXPORT_CELL;      // 16칸 16×32=512 / 26칸 26×32=832
   const c = document.createElement("canvas");
   c.width = S; c.height = S;
   const x = c.getContext("2d");
@@ -845,7 +929,7 @@ $("png-btn").addEventListener("click", ()=>{
   if(!project) return;
   const a = animalById(sel);
   if(!hasFilled(pixels(sel))){ showToast(`먼저 ${a.name}을(를) 그려주세요!`); return; }
-  const fname = `${safeName(project.school, "학교")}_${safeName(project.name, "이름")}_${a.name}_${SIZE}.png`;
+  const fname = `${safeName(classKey(), "학교")}_${safeName(project.name, "이름")}_${a.name}_${level}.png`;
   downloadCanvas(buildExportCanvas(), fname);
   showToast(`🖼 ${fname} 로 저장했어요!`, 2600);
 });
@@ -888,7 +972,7 @@ async function uploadSubmit(blob, baseName){
   f.append("file", blob, baseName);
   f.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
   f.append("folder", cloudFolder(classKey()));
-  f.append("context", `student=${project.name}|school=${project.school}|className=${project.cls || ""}|animal=${a.name}`);
+  f.append("context", `student=${project.name}|school=${project.school}|className=${project.cls || ""}|animal=${a.name}|level=${level}`);
   const r = await fetch(CLOUDINARY_URL, { method:"POST", body:f });
   if(!r.ok) throw new Error("upload");
   return r.json();
@@ -897,11 +981,11 @@ $("submit-btn").addEventListener("click", ()=>{
   if(!project) return;
   const a = animalById(sel);
   if(!hasFilled(pixels(sel))){ showToast(`먼저 ${a.name}을(를) 그려주세요!`); return; }
-  showConfirm(`지금 그린 ${a.name} 그림을 선생님께 제출할까요?`, ()=>{
+  showConfirm(`지금 그린 ${a.name} 그림(${SIZES[level].label} ${level}칸)을 선생님께 제출할까요?`, ()=>{
     const btn = $("submit-btn");
     if(btn.disabled) return;
     btn.disabled = true; btn.textContent = "제출 중…";
-    const baseName = `${safeName(classKey(), "학교")}_${safeName(project.name, "이름")}_${a.name}_pixelart.png`;
+    const baseName = `${safeName(classKey(), "학교")}_${safeName(project.name, "이름")}_${a.name}${level === 26 ? "_26" : ""}_pixelart.png`;
     canvasToPngBlob(buildExportCanvas(), async (blob)=>{
       try{
         if(!blob) throw new Error("blob");
@@ -954,8 +1038,10 @@ $("palette-toggle-btn").addEventListener("click", ()=>{
   if(!school || !name) return;
   const opts = Array.prototype.map.call($("in-school").options, o=> o.value);
   if(opts.indexOf(school) === -1) return;
-  saveProfile(school, cls, name);
-  enterApp(school, cls, name);
+  const prof = readProfile();
+  const lv = Number(q.get("level")) === 26 ? 26 : (prof && Number(prof.level) === 26 ? 26 : 16);
+  saveProfile(school, cls, name, lv);
+  enterApp(school, cls, name, lv);
 })();
 
 })();

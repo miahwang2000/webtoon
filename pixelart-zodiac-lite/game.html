@@ -17,6 +17,8 @@
       보통: 합치기 수박게임. 같은 동물 2마리가 닿으면 다음 띠 동물로 커짐
             쥐→소→호랑이→토끼→용→뱀→말→양→원숭이→닭→개→돼지 (돼지 2마리는 톡!)
             간이 원형 물리 O(N²) 충돌, 개체 수 최대 36마리로 제한(저사양 프레임 방어)
+            보통 모드의 동물은 반짝이는 반투명 유리 구슬 속에 들어 있어요(동물별 파스텔 구슬 — 시작 시 1회 미리 그림)
+            구슬 속 동물은 16×16 → 256×256 정수배 픽셀아트를 똑바로(회전 없이) 부드럽게 그려 깨지지 않아요
   - 조작: 터치(탭/드래그) + 키보드(← → , ↓, 스페이스)
 -----------------------------------------------------------
 -->
@@ -225,6 +227,8 @@ document.querySelectorAll("#back-to-draw, #draw-btn, #ov-draw").forEach(el=>{
    1. 스프라이트 (내가 그린 픽셀 → 오프스크린 캔버스, 없으면 기본 가이드)
    ================================================================= */
 const sprites = new Array(12).fill(null);
+const hiSprites = new Array(12).fill(null);   // 보통 모드 구슬용 256×256 정수배 픽셀아트 (64×64 로 줄이지 않음)
+const marbles = new Array(12).fill(null);    // 보통 모드: 동물별 반짝이는 유리 구슬 스프라이트 (256×256, 시작 시 1회 렌더)
 const drawnFlags = new Array(12).fill(false);
 let spritesReady = false;
 let drawnKinds = 0;
@@ -255,15 +259,25 @@ function makeFallbackSprite(i){
   x.fillText(ANIMALS[i].name.slice(0, 1), 32, 34);
   return c;
 }
+function makeHiFallback(i){
+  const c = document.createElement("canvas"); c.width = 256; c.height = 256;
+  const x = c.getContext("2d"); x.imageSmoothingEnabled = false;
+  x.drawImage(makeFallbackSprite(i), 0, 0, 256, 256);
+  return c;
+}
 function loadAllSprites(cb){
   let left = ANIMALS.length;
-  function done(){ if(--left === 0){ spritesReady = true; cb(); } }
+  function done(){ if(--left === 0){ spritesReady = true; buildMarbles(); cb(); } }
   ANIMALS.forEach((a, i)=>{
     const p = project && project.boards && project.boards[SIZE] ? project.boards[SIZE][a.id] : null;
     if(hasFilled(p)){
       const c = document.createElement("canvas"); c.width = 64; c.height = 64;
       pixelsToCanvas(p, c.getContext("2d"), 64);
-      sprites[i] = c; drawnFlags[i] = true; drawnKinds++; done();
+      sprites[i] = c; drawnFlags[i] = true; drawnKinds++;
+      const hc = document.createElement("canvas"); hc.width = 256; hc.height = 256;
+      pixelsToCanvas(p, hc.getContext("2d"), 256);   // 16×16 → 256×256 (한 칸 16px 정수배)
+      hiSprites[i] = hc;
+      done();
       return;
     }
     const img = new Image();
@@ -271,16 +285,109 @@ function loadAllSprites(cb){
       const c = document.createElement("canvas"); c.width = 64; c.height = 64;
       const x = c.getContext("2d"); x.imageSmoothingEnabled = false;
       x.drawImage(img, 0, 0, 64, 64);
-      sprites[i] = c; done();
+      sprites[i] = c;
+      const hc = document.createElement("canvas"); hc.width = 256; hc.height = 256;
+      const hx = hc.getContext("2d"); hx.imageSmoothingEnabled = false;
+      hx.drawImage(img, 0, 0, 256, 256);   // 512 가이드(한 칸 32px) → 256×256(한 칸 16px) 정수배, crisp 유지
+      hiSprites[i] = hc;
+      done();
     };
-    img.onerror = ()=>{ sprites[i] = makeFallbackSprite(i); done(); };
+    img.onerror = ()=>{ sprites[i] = makeFallbackSprite(i); hiSprites[i] = makeHiFallback(i); done(); };
     img.src = `guides/16_${a.id}.png`;
   });
 }
 function drawSprite(g, idx, x, y, size){
   const s = sprites[idx];
-  if(s){ g.drawImage(s, x, y, size, size); return; }
+  if(s){ g.imageSmoothingEnabled = false; g.drawImage(s, x, y, size, size); return; }
   g.fillStyle = "#ddd"; g.fillRect(x + 2, y + 2, size - 4, size - 4);
+}
+
+/* ---- 보통 모드: 동물이 들어 있는 반짝이는 반투명 유리 구슬 ----
+   시작할 때 동물 12종 구슬을 256×256 오프스크린 캔버스에 1회만 그려 두고,
+   게임 중에는 drawImage 한 번으로 그립니다 (저사양 태블릿에서도 가벼움).
+   - 구슬 몸통: 동물별 파스텔색 반투명 구체(위가 밝고 가장자리로 갈수록 진함)
+   - 속 동물: 256×256 정수배 픽셀아트를 회전 없이 똑바로, 부드럽게 축소(imageSmoothing high) → 깨진 계단 픽셀 없음
+   - 왼쪽 위 흰색 광택 + 작은 반짝 점, 아래쪽 은은한 그림자, 동물 색 계열 테두리 링 + 유리 반사 호 */
+const MARBLE_TINTS = [
+  "#e3e6f2", // 쥐  – 부드러운 라일락 그레이
+  "#ffe2c2", // 소  – 피치
+  "#ffe08a", // 호랑이 – 버터 옐로
+  "#ffd6e0", // 토끼 – 핑크
+  "#bff0d0", // 용  – 민트
+  "#cdf0b4", // 뱀  – 라임
+  "#ecd0ae", // 말  – 탠
+  "#fff0c2", // 양  – 크림
+  "#e6c8a4", // 원숭이 – 캐러멜
+  "#fff3da", // 닭  – 아이보리
+  "#ffe0ab", // 개  – 살구
+  "#ffcbd9"  // 돼지 – 로즈
+];
+function hexToRgb3(hex){ const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function scaleHex(hex, f){
+  const [r, g, b] = hexToRgb3(hex), c = (v)=> Math.max(0, Math.min(255, Math.round(v * f)));
+  return "#" + [c(r), c(g), c(b)].map(v=> v.toString(16).padStart(2, "0")).join("");
+}
+function rgbaHex(hex, a){ const [r, g, b] = hexToRgb3(hex); return `rgba(${r},${g},${b},${a})`; }
+function renderMarble(idx){
+  const S = 256, c = 128, R = 120;
+  const cv = document.createElement("canvas"); cv.width = S; cv.height = S;
+  const x = cv.getContext("2d");
+  const tint = MARBLE_TINTS[idx] || "#eeeeee";
+  const tintDark = scaleHex(tint, 0.72);
+
+  // 1) 반투명 파스텔 구체
+  const body = x.createRadialGradient(c - R * 0.32, c - R * 0.38, R * 0.08, c, c, R);
+  body.addColorStop(0, "rgba(255,255,255,0.95)");
+  body.addColorStop(0.40, rgbaHex(tint, 0.86));
+  body.addColorStop(0.84, rgbaHex(tint, 0.90));
+  body.addColorStop(1, rgbaHex(scaleHex(tint, 0.84), 0.95));
+  x.beginPath(); x.arc(c, c, R, 0, TAU); x.fillStyle = body; x.fill();
+
+  // 2) 구슬 속 동물 — 똑바로, 부드럽게 (회전 없음)
+  x.save();
+  x.beginPath(); x.arc(c, c, R - 3, 0, TAU); x.clip();
+  x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high";
+  const hs = hiSprites[idx] || sprites[idx];
+  const s = R * 2 * 0.68;
+  if(hs){ x.globalAlpha = 0.97; x.drawImage(hs, c - s / 2, c - s / 2 + R * 0.02, s, s); x.globalAlpha = 1; }
+  // 3) 아래 가장자리 은은한 그림자
+  const rim = x.createRadialGradient(c - R * 0.18, c - R * 0.24, R * 0.52, c, c, R * 1.02);
+  rim.addColorStop(0, "rgba(90,60,30,0)");
+  rim.addColorStop(0.74, "rgba(90,60,30,0)");
+  rim.addColorStop(1, "rgba(90,60,30,0.24)");
+  x.fillStyle = rim; x.fillRect(0, 0, S, S);
+  x.restore();
+
+  // 4) 왼쪽 위 유리 광택 (기울어진 흰 타원 + 작은 반짝 점)
+  x.save();
+  x.translate(c - R * 0.40, c - R * 0.44); x.rotate(-0.55);
+  const hl = x.createRadialGradient(0, 0, 1, 0, 0, R * 0.40);
+  hl.addColorStop(0, "rgba(255,255,255,0.95)");
+  hl.addColorStop(0.55, "rgba(255,255,255,0.50)");
+  hl.addColorStop(1, "rgba(255,255,255,0)");
+  x.scale(1, 0.60);
+  x.beginPath(); x.arc(0, 0, R * 0.40, 0, TAU); x.fillStyle = hl; x.fill();
+  x.restore();
+  x.beginPath(); x.arc(c - R * 0.46, c - R * 0.54, R * 0.08, 0, TAU); x.fillStyle = "rgba(255,255,255,0.95)"; x.fill();
+
+  // 5) 동물 색 계열 테두리 링 + 안쪽 유리 테두리 + 아래 오른쪽 유리 반사 호
+  x.beginPath(); x.arc(c, c, R - 3, 0, TAU);
+  x.lineWidth = 7; x.strokeStyle = rgbaHex(tintDark, 0.92); x.stroke();
+  x.beginPath(); x.arc(c, c, R - 8.5, 0, TAU);
+  x.lineWidth = 2.5; x.strokeStyle = "rgba(255,255,255,0.55)"; x.stroke();
+  x.beginPath(); x.arc(c, c, R - 14, 0.30, 1.20);
+  x.lineWidth = 4; x.lineCap = "round"; x.strokeStyle = "rgba(255,255,255,0.42)"; x.stroke();
+  return cv;
+}
+function buildMarbles(){
+  for(let i = 0; i < ANIMALS.length; i++){
+    try{ marbles[i] = renderMarble(i); }catch(e){ marbles[i] = null; }
+  }
+}
+function drawMarble(g, idx, x, y, size){
+  const m = marbles[idx];
+  if(m){ g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; g.drawImage(m, x, y, size, size); return; }
+  drawSprite(g, idx, x, y, size);
 }
 
 /* =================================================================
@@ -299,7 +406,13 @@ function updateNextPreview(){
   const c = $("next-canvas"), g = c.getContext("2d");
   g.clearRect(0, 0, 64, 64); g.imageSmoothingEnabled = false;
   const idx = mode === "easy" ? easy.next : normal.next;
-  if(idx != null && sprites[idx]) g.drawImage(sprites[idx], 0, 0, 64, 64);
+  if(mode === "normal" && idx != null && marbles[idx]){
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+    g.drawImage(marbles[idx], 4, 4, 56, 56);
+  } else if(idx != null && sprites[idx]){
+    g.imageSmoothingEnabled = false;
+    g.drawImage(sprites[idx], 0, 0, 64, 64);
+  }
 }
 function canvasPos(e){
   const r = cvs.getBoundingClientRect();
@@ -719,20 +832,13 @@ function renderNormal(){
     g.beginPath(); g.moveTo(x, N_SPAWN_Y + r); g.lineTo(x, H - 4); g.stroke();
     g.setLineDash([]);
     const bob = Math.sin(normal.clock * 5) * 2;
-    drawSprite(g, idx, x - r * 1.06, N_SPAWN_Y - r * 1.06 + bob, r * 2.12);
+    drawMarble(g, idx, x - r, N_SPAWN_Y - r + bob, r * 2);
   }
-  // 동물들
+  // 동물 구슬들 — 구슬(테두리·광택)은 고정, 속 동물은 똑바로 (회전 없음 → 픽셀아트가 깨지지 않음)
   const B = normal.bodies;
   for(let i = 0; i < B.length; i++){
     const b = B[i]; if(b.dead) continue;
-    g.beginPath(); g.arc(b.x, b.y, b.r, 0, TAU);
-    g.fillStyle = "rgba(255,255,255,0.9)"; g.fill();
-    g.strokeStyle = "rgba(44,42,38,0.10)"; g.lineWidth = 1; g.stroke();
-    g.save();
-    g.translate(b.x, b.y); g.rotate(b.angle);
-    const s = b.r * 2.12;
-    drawSprite(g, b.idx, -s / 2, -s / 2, s);
-    g.restore();
+    drawMarble(g, b.idx, b.x - b.r, b.y - b.r, b.r * 2);
   }
   // 합칠 때 반짝 링
   for(let i = 0; i < normal.effects.length; i++){

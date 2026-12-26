@@ -1178,7 +1178,8 @@ $("palette-toggle-btn").addEventListener("click", ()=>{
   const opts = Array.prototype.map.call($("in-school").options, o=> o.value);
   if(opts.indexOf(school) === -1) return;
   const prof = readProfile();
-  const lv = Number(q.get("level")) === 26 ? 26 : (prof && Number(prof.level) === 26 ? 26 : 16);
+  const qlv = Number(q.get("level"));
+  const lv = qlv === 26 ? 26 : (qlv === 16 ? 16 : (prof && Number(prof.level) === 26 ? 26 : 16));
   saveProfile(school, cls, name, lv);
   enterApp(school, cls, name, lv);
 })();

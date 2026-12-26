@@ -6,20 +6,26 @@
 <title>열두 동물 픽셀아트</title>
 <script>window.__err=[];window.addEventListener('error',function(e){window.__err.push('error: '+(e.message||e.type)+' @'+(e.lineno||0));});window.addEventListener('unhandledrejection',function(e){window.__err.push('rejection: '+e.reason);});</script>
 <!--
-  열두 동물(12지신) 픽셀아트 — 저사양 7인치 태블릿용 경량판
+  열두 동물(12지신) 픽셀아트 — 저사양 7인치 태블릿용 경량판 (v5)
   -----------------------------------------------------------
   - 이 파일 + game.html + guides/ + icons/ 폴더만 있으면 실행됩니다(외부 CDN 없음).
   - 왼쪽 도구 막대 · 오른쪽 팔레트 패널(접기/펼치기) · 팔레트 13색 + 무지개 색 고르기 · 메뉴 구성은
     pixelart-xmas-lite 와 똑같이 맞췄습니다.
   - 초급 16×16 칸 / 중급 26×26 칸 12동물: 쥐·소·호랑이·토끼·용·뱀·말·양·원숭이·닭·개·돼지
-    (입장 화면 · 상단바 · 가이드 고르기 모달의 `초급 16칸` / `중급 26칸` 토글로 전환)
+    난이도(`초급 16칸` / `중급 26칸`)는 입장 화면에서만 고르고, 에디터에서는 읽기 전용 배지로만 보여 줍니다.
+    (난이도를 바꾸려면 ⋯ → 새 작품으로 입장 화면에 돌아가요)
+  - 아래 그림 막대(bottombar): pixelart-xmas-lite 와 같은 프레임 썸네일 + `➕ 그림 추가`(최대 12장).
+    지금 그림 `그림 N/20칸 ✓` · 완성한 그림 수 `완성 M/6개` 를 보여 줍니다.
   - 저장: localStorage (학교·반·이름별) 키 pzodiac_v1::{학교}::{반}::{이름}
-    boards["16"][동물] = 16×16 픽셀 배열(256) · boards["26"][동물] = 26×26 픽셀 배열(676) — 서로 덮어쓰지 않음
-  - 제출: Cloudinary unsigned upload (cloud_name: qmbonapf, upload_preset: stickman, folder: pixelart/class_{sn|sd|dh|sm}[_{A|B}] — CLOUDINARY_FOLDER_MAP)
-    — pixelart-xmas-lite 와 같은 방식. 지금 고른 동물 1종을 투명 배경 PNG(16칸 512×512 · 26칸 832×832, 한 칸 32px)로 올림
-  - PNG 저장: ⋯ 메뉴 안에 있음. 누를 때만 1회, 투명 배경 PNG(16칸 512×512 · 26칸 832×832)로 내보내기
-  - 가이드 밑그림: 캔버스에 그리는 가이드만 흑백(휘도 변환)으로 보여 줌 (스트립·가이드 고르기 썸네일은 컬러)
-  - 게임: game.html (쉬움=3개 톡 퍼즐 / 보통=합치기 수박게임)
+    frames["16"] / frames["26"] = [{ animal:"rat", px:[...] }, ...] · currentFrame · submitted
+    (예전 boards["16"] / boards["26"] 저장은 처음 열 때 frames 로 자동으로 이사합니다)
+  - 제출: 20칸 이상 그린 그림이 6개 이상일 때만. 완성한 그림들을 한 장의 합성 PNG 그리드로 만들어
+    Cloudinary unsigned upload (cloud_name: qmbonapf, upload_preset: stickman, folder: pixelart/class_{sn|sd|dh|sm}[_{A|B}] — CLOUDINARY_FOLDER_MAP)
+    파일명 {학교}{반}_{이름}_12동물_{16|26}_pixelart.png · context student|school|className|level|count
+    제출을 마쳐야 `🎮 게임하기` 가 열립니다.
+  - PNG 저장: ⋯ 메뉴 안에 있음. 누를 때만 1회, 지금 그림 1장을 투명 배경 PNG(16칸 512×512 · 26칸 832×832, 한 칸 32px)로 내보내기
+  - 가이드 밑그림: 캔버스에 그리는 가이드만 흑백(휘도 변환)으로 보여 줌 (가이드 고르기 썸네일은 컬러)
+  - 게임: game.html (쉬움=3개 톡 퍼즐 / 보통=합치기 수박게임) — 내가 그린 완성 그림을 먼저 사용
 -->
 <style>
 :root{
@@ -63,15 +69,17 @@ input[type=text], select{
 .entry-card label{ display:block; text-align:left; font-size:13px; font-weight:700; margin:10px 0 4px; }
 .entry-card .start-btn{ width:100%; margin-top:16px; font-size:17px; padding:10px; }
 
-/* 난이도 선택 토글 — 초급 16칸 / 중급 26칸 */
+/* 난이도 선택 토글 — 입장 화면에서만 (초급 16칸 / 중급 26칸) */
 .level-toggle{ display:flex; gap:6px; }
 .level-toggle button{ flex:1; font-size:13px; padding:4px 8px; min-height:40px; white-space:nowrap; }
 .level-toggle button.toggled{ background:var(--ink); color:#fff; }
 #entry-level-toggle{ margin-top:2px; }
-.topbar .level-toggle{ flex:0 0 auto; gap:4px; }
-.topbar .level-toggle button{ flex:0 0 auto; min-height:36px; font-size:12px; padding:2px 7px; border-radius:7px; }
 .guide-sub{ font-size:12px; color:#8a8377; margin:-6px 0 8px; }
-#guide-level-toggle{ max-width:300px; margin:0 auto 10px; }
+
+/* 에디터 상단바의 읽기 전용 난이도 배지 · 게임 버튼 준비 완료 펄스 */
+.level-pill{ flex:0 0 auto; display:inline-block; font-size:12px; font-weight:800; padding:3px 9px; border-radius:999px; background:#f3efe6; border:2px solid var(--line); white-space:nowrap; }
+#game-btn.ready{ background:var(--accent2); color:#fff; animation:pulse 1s infinite alternate; }
+@keyframes pulse{ from{ transform:scale(1); } to{ transform:scale(1.07); } }
 
 /* 모달 공통 */
 .modal-backdrop{ position:fixed; inset:0; background:rgba(44,42,38,.55); display:flex; align-items:center; justify-content:center; z-index:60; }
@@ -103,24 +111,20 @@ input[type=text], select{
 #save-indicator{ font-size:11px; color:#2c9b6b; width:48px; flex:0 0 auto; text-align:right; }
 #menu-pop{ position:fixed; top:50px; right:6px; z-index:70; background:#fff; border:3px solid var(--line); border-radius:10px; padding:8px; display:flex; flex-direction:column; gap:8px; box-shadow:4px 4px 0 var(--line); }
 
-/* 12동물 스트립 */
-.strip{
-  flex:0 0 auto; display:flex; gap:6px; padding:6px 8px; overflow-x:auto;
-  background:var(--panel); border-bottom:3px solid var(--line);
-}
-.abtn{
-  position:relative; flex:0 0 auto; width:54px; padding:3px 3px 2px; min-height:0;
-  box-shadow:2px 2px 0 var(--line); border:2px solid var(--line); border-radius:10px; background:#fff;
-}
-.abtn img{ width:100%; aspect-ratio:1/1; object-fit:contain; display:block; image-rendering:pixelated; background:#f3efe6; border-radius:4px; pointer-events:none; }
-.abtn .nm{ display:block; font-size:11px; line-height:1.3; font-weight:700; text-align:center; white-space:nowrap; }
-.abtn.sel{ outline:4px solid var(--accent); outline-offset:0; }
-.abtn .badge{
-  display:none; position:absolute; top:-6px; right:-6px; width:20px; height:20px; border-radius:50%;
-  background:var(--accent2); color:#fff; font-size:12px; line-height:16px; text-align:center;
-  border:2px solid #fff; font-weight:900;
-}
-.abtn.done .badge{ display:block; }
+/* 아래 그림 프레임 막대 (pixelart-xmas-lite 와 같은 방식) */
+.bottombar{ height:64px; flex:0 0 auto; display:flex; align-items:center; gap:8px; padding:4px 8px; background:var(--panel); border-top:3px solid var(--line); }
+#frame-add-btn{ flex:0 0 auto; font-size:13px; }
+#frame-list{ flex:1; min-width:0; display:flex; gap:10px; overflow-x:auto; padding:6px 4px 2px; }
+.fthumb{ position:relative; flex:0 0 auto; width:48px; height:48px; border:2px solid var(--line); border-radius:6px; background:#fff; padding:0; min-height:0; box-shadow:none; overflow:visible; }
+.fthumb canvas{ width:100%; height:100%; image-rendering:pixelated; display:block; border-radius:4px; }
+.fthumb.active{ outline:3px solid var(--accent); outline-offset:1px; }
+.fthumb .tag{ position:absolute; left:50%; bottom:-3px; transform:translateX(-50%); font-size:9px; line-height:12px; padding:0 4px; border-radius:5px; background:rgba(255,255,255,.92); border:1px solid #cfc7b6; color:var(--ink); white-space:nowrap; pointer-events:none; font-weight:700; }
+.fthumb .del{ position:absolute; top:-9px; right:-9px; width:22px; height:22px; border-radius:50%; background:var(--danger); color:#fff; border:2px solid var(--line); font-size:11px; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+#prog{ flex:0 0 158px; font-size:12px; font-weight:700; line-height:1.35; }
+#prog-sub{ font-size:11px; color:#6b6357; }
+#prog-sub.done{ color:#1d7a45; }
+#prog-bar{ height:10px; border:2px solid var(--line); border-radius:6px; margin-top:3px; background:#fff; overflow:hidden; }
+#prog-bar i{ display:block; height:100%; width:0; background:var(--accent2); }
 
 .main-area{ flex:1; min-height:0; display:flex; }
 .side-tools{ flex:0 0 58px; display:flex; flex-direction:column; gap:6px; padding:6px; overflow-y:auto; background:var(--panel); border-right:3px solid var(--line); }
@@ -158,7 +162,7 @@ input[type=text], select{
 #color-preview-swatch{ width:34px; height:34px; border-radius:50%; border:2px solid var(--line); flex-shrink:0; }
 #rgb-readout{ font-size:12px; flex:1; text-align:left; color:#5b5648; }
 
-.toast{ position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 18px; border-radius:10px; font-weight:700; z-index:100; display:none; max-width:90vw; font-size:14px; text-align:center; }
+.toast{ position:fixed; bottom:76px; left:50%; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 18px; border-radius:10px; font-weight:700; z-index:100; display:none; max-width:90vw; font-size:14px; text-align:center; }
 .toast.show{ display:block; }
 @media (max-width:760px){ #who-label{ display:none; } }
 </style>
@@ -200,10 +204,6 @@ input[type=text], select{
   <div class="modal-card">
     <h2 id="guide-title">어떤 동물을 그릴까요?</h2>
     <div class="guide-sub" id="guide-sub"></div>
-    <div class="level-toggle" id="guide-level-toggle" role="group" aria-label="난이도 선택">
-      <button type="button" data-level="16">초급 16칸</button>
-      <button type="button" data-level="26">중급 26칸</button>
-    </div>
     <div id="guide-grid"></div>
     <button id="guide-close" class="accent" style="width:100%;margin-top:12px;">✓ 이걸로 그릴래요</button>
   </div>
@@ -237,14 +237,11 @@ input[type=text], select{
 <div id="app-screen">
   <div class="topbar">
     <span id="who-label"></span>
-    <div class="level-toggle" id="top-level-toggle" role="group" aria-label="난이도 선택">
-      <button type="button" data-level="16">초급 16칸</button>
-      <button type="button" data-level="26">중급 26칸</button>
-    </div>
+    <span class="level-pill" id="level-pill" aria-label="지금 난이도">초급 16칸</span>
     <span class="spacer"></span>
     <span id="save-indicator"></span>
     <button id="submit-btn" class="accent">📤 제출</button>
-    <button id="game-btn" class="accent2">🎮 게임하기</button>
+    <button id="game-btn" disabled title="그림 6개 이상을 그리고 제출하면 열려요!">🎮 게임하기</button>
     <button id="menu-btn" title="메뉴">⋯</button>
   </div>
   <div id="menu-pop" class="hidden">
@@ -253,8 +250,6 @@ input[type=text], select{
     <button id="clear-btn">🗑 이 그림 지우기</button>
     <button id="fullscreen-btn">⛶ 전체화면</button>
   </div>
-
-  <div class="strip" id="animal-strip" aria-label="그릴 동물 고르기"></div>
 
   <div class="main-area">
     <div class="side-tools">
@@ -283,6 +278,16 @@ input[type=text], select{
       </div>
     </div>
   </div>
+
+  <div class="bottombar">
+    <button id="frame-add-btn" class="accent2">➕ 그림 추가</button>
+    <div id="frame-list"></div>
+    <div id="prog">
+      <div id="prog-text">그림 0/20칸</div>
+      <div id="prog-sub">완성 0/6개</div>
+      <div id="prog-bar"><i></i></div>
+    </div>
+  </div>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -306,6 +311,9 @@ function applyLevel(lv){
   GRID = SIZES[level].grid; EXPORT_CELL = SIZES[level].exportCell;
 }
 const MAX_HISTORY = 30;
+const MIN_PIXELS = 20;           // 한 장에 이 칸 수 이상 그려야 "완성한 그림"
+const MIN_FRAMES_TO_SUBMIT = 6;  // 제출·게임에 필요한 완성 그림 수
+const MAX_FRAMES = 12;           // 최대 그림 프레임 수 (12지신)
 
 // 12지신 전통 순서
 const ANIMALS = [
@@ -344,8 +352,8 @@ const CLOUDINARY_URL = "https://api.cloudinary.com/v1_1/qmbonapf/image/upload";
 const CLOUDINARY_UPLOAD_PRESET = "stickman";
 
 /* ===== 1. 상태 ===== */
-let project = null;        // { v:1, school, cls, name, boards:{"16":{rat:[...256]},"26":{rat:[...676]}}, sel:{"16":"rat","26":"rat"}, updatedAt }
-let sel = "rat";           // 지금 그리는 동물 id
+let project = null;        // { v:1, school, cls, name, frames:{"16":[{animal,px:[...256]}],"26":[{animal,px:[...676]}]}, currentFrame:{"16":0,"26":0}, submitted:{"16":false,"26":false}, updatedAt }
+let curFrame = 0;          // 지금 그리는 그림 번호
 let entryLevel = 16;       // 입장 화면에서 고른 난이도 (16 | 26)
 let tool = "pencil";       // pencil | fill | eraser | pan
 let color = PALETTE[0];
@@ -375,12 +383,10 @@ function showConfirm(message, onOk){
 function animalById(id){ return ANIMALS.find(a=> a.id === id) || ANIMALS[0]; }
 
 /* ===== 3. 저장 (localStorage) ===== */
-function boards(){ return project.boards[level]; }
-function pixels(id){
-  const b = boards();
-  if(!Array.isArray(b[id]) || b[id].length !== GRID*GRID) b[id] = new Array(GRID*GRID).fill(null);
-  return b[id];
-}
+// project.frames["16"] / ["26"] = 그림 프레임 배열 [{ animal:"rat", px:[...] }, ...]
+function userFrames(){ return project.frames[level]; }
+function frame(){ return userFrames()[curFrame]; }
+function pixels(){ return frame().px; }
 function hasFilled(arr){
   if(!Array.isArray(arr)) return false;
   for(let i=0;i<arr.length;i++) if(arr[i]) return true;
@@ -391,6 +397,18 @@ function filledCount(arr){
   for(let i=0;i<arr.length;i++) if(arr[i]) n++;
   return n;
 }
+function completedCount(){
+  let n = 0;
+  userFrames().forEach(f=>{ if(filledCount(f.px) >= MIN_PIXELS) n++; });
+  return n;
+}
+function emptyPx(grid){ return new Array(grid * grid).fill(null); }
+function normalizePx(arr, grid){
+  const out = new Array(grid * grid).fill(null);
+  if(Array.isArray(arr)){ for(let i=0; i<out.length && i<arr.length; i++){ if(typeof arr[i] === "string" && arr[i]) out[i] = arr[i]; } }
+  return out;
+}
+function validAnimal(id){ return ANIMALS.some(a=> a.id === id) ? id : "rat"; }
 function loadProject(school, cls, name){
   let p = null;
   try{
@@ -400,14 +418,40 @@ function loadProject(school, cls, name){
       if(q && q.v === 1) p = q;
     }
   }catch(e){}
-  if(!p) p = { v:1, school, cls, name, boards:{}, sel:{}, updatedAt: Date.now() };
-  // 기존 16칸 저장(boards["16"])은 그대로 두고, 26칸은 boards["26"] 에 따로 쌓는다 (서로 덮어쓰지 않음)
-  if(!p.boards || typeof p.boards !== "object") p.boards = {};
-  if(!p.sel || typeof p.sel !== "object") p.sel = {};
+  if(!p) p = { v:1, school, cls, name, updatedAt: Date.now() };
+  // 예전 저장(boards["16"] / boards["26"][동물]) → frames 로 자동 이사 (그림 손실 없음)
+  const legacyBoards = (p.boards && typeof p.boards === "object") ? p.boards : null;
+  const legacySel = (p.sel && typeof p.sel === "object") ? p.sel : {};
+  if(!p.frames || typeof p.frames !== "object") p.frames = {};
   LEVELS.forEach(lv=>{
-    if(!p.boards[lv] || typeof p.boards[lv] !== "object") p.boards[lv] = {};
-    if(!p.sel[lv] || !ANIMALS.some(a=> a.id === p.sel[lv])) p.sel[lv] = "rat";
+    const grid = SIZES[lv].grid;
+    let arr = Array.isArray(p.frames[lv]) ? p.frames[lv] : null;
+    if(!arr || !arr.length){
+      arr = [];
+      const lb = legacyBoards ? legacyBoards[lv] : null;
+      if(lb && typeof lb === "object"){
+        ANIMALS.forEach(a=>{ if(hasFilled(lb[a.id])) arr.push({ animal:a.id, px: normalizePx(lb[a.id], grid) }); });
+      }
+      if(!arr.length) arr.push({ animal: validAnimal(legacySel[lv] || "rat"), px: emptyPx(grid) });
+    }
+    arr = arr.slice(0, MAX_FRAMES).map(f=>{
+      f = f || {};
+      return { animal: validAnimal(f.animal), px: normalizePx(f.px, grid) };
+    });
+    if(!arr.length) arr.push({ animal:"rat", px: emptyPx(grid) });
+    p.frames[lv] = arr;
   });
+  if(!p.currentFrame || typeof p.currentFrame !== "object") p.currentFrame = {};
+  LEVELS.forEach(lv=>{
+    const arr = p.frames[lv], c = Number(p.currentFrame[lv]);
+    if(Number.isInteger(c) && c >= 0 && c < arr.length){ p.currentFrame[lv] = c; return; }
+    const want = legacySel[lv];
+    const idx = want ? arr.findIndex(f=> f.animal === want) : -1;
+    p.currentFrame[lv] = idx >= 0 ? idx : 0;
+  });
+  if(!p.submitted || typeof p.submitted !== "object") p.submitted = {};
+  LEVELS.forEach(lv=>{ p.submitted[lv] = !!p.submitted[lv]; });
+  delete p.boards; delete p.sel; // 이사 끝난 옛 필드는 정리
   return p;
 }
 let saveTimer = null, pendingSave = false;
@@ -415,9 +459,8 @@ function saveNow(){
   if(!project) return;
   pendingSave = false; clearTimeout(saveTimer);
   try{
-    const b = boards();
-    for(const a of ANIMALS){ if(b[a.id] && !hasFilled(b[a.id])) delete b[a.id]; } // 빈 동물은 저장하지 않음
-    project.sel[level] = sel; project.updatedAt = Date.now();
+    project.currentFrame[level] = curFrame;
+    project.updatedAt = Date.now();
     localStorage.setItem(projectKey(project.school, project.cls, project.name), JSON.stringify(project));
     $("save-indicator").textContent = "✓ 저장";
   }catch(e){ $("save-indicator").textContent = "⚠ 저장실패"; }
@@ -445,23 +488,17 @@ function saveProfile(school, cls, name, lv){
 function readProfile(){
   try{ return JSON.parse(localStorage.getItem(PROFILE_KEY) || "null"); }catch(e){ return null; }
 }
-// 난이도 토글 표시 갱신 (입장 화면 · 상단바 · 가이드 고르기 모달의 버튼 3곳)
+// 난이도 표시 갱신 — 난이도는 입장 화면에서만 고르고, 에디터에서는 읽기 전용 배지로만 보여 줌
 function updateLevelUI(){
   document.querySelectorAll("#entry-level-toggle button").forEach(b=> b.classList.toggle("toggled", Number(b.dataset.level) === entryLevel));
-  document.querySelectorAll("#top-level-toggle button, #guide-level-toggle button").forEach(b=> b.classList.toggle("toggled", Number(b.dataset.level) === level));
   const sub = $("entry-sub"); if(sub) sub.textContent = `12띠 동물을 ${entryLevel}×${entryLevel} 칸에 그려요`;
   const gs = $("guide-sub"); if(gs) gs.textContent = `${SIZES[level].label} ${level}×${level}칸 · 12동물`;
+  const pill = $("level-pill"); if(pill) pill.textContent = `${SIZES[level].label} ${level}칸`;
 }
 $("entry-level-toggle").addEventListener("click", (e)=>{
   const b = e.target.closest("button[data-level]"); if(!b) return;
   entryLevel = Number(b.dataset.level) === 26 ? 26 : 16;
   updateLevelUI();
-});
-["top-level-toggle", "guide-level-toggle"].forEach(id=>{
-  $(id).addEventListener("click", (e)=>{
-    const b = e.target.closest("button[data-level]"); if(!b) return;
-    switchLevel(Number(b.dataset.level));
-  });
 });
 (function prefill(){
   const p = readProfile(); if(!p) return;
@@ -481,69 +518,96 @@ $("start-btn").addEventListener("click", ()=>{
 function enterApp(school, cls, name, startLevel){
   project = loadProject(school, cls, name);
   applyLevel(startLevel);
-  sel = (project.sel[level] && ANIMALS.some(a=> a.id === project.sel[level])) ? project.sel[level] : "rat";
+  curFrame = project.currentFrame[level] || 0;
   $("who-label").textContent = `${school}${cls ? " · " + cls : ""} · ${name}`;
   $("entry-screen").classList.add("hidden");
   $("app-screen").classList.add("active");
   history = []; redoStack = [];
   zoomIdx = ZOOM_HOME;
-  buildStrip();
   buildPalette();
-  loadGuide(sel);
-  updateLevelUI();
+  loadGuide();
   layout();
-  updateAll();
+  renderFrames();
+  updateLevelUI();
+  updateUI();
   scheduleSave();
 }
 
-/* ===== 5. 동물 스트립 ===== */
-function buildStrip(){
-  const strip = $("animal-strip"); strip.innerHTML = "";
-  ANIMALS.forEach(a=>{
-    const b = document.createElement("button");
-    b.className = "abtn"; b.dataset.id = a.id; b.type = "button"; b.title = a.name;
-    b.innerHTML = `<img src="${guideSrc(a.id)}" alt="${a.name}" draggable="false"><span class="nm">${a.name}</span><span class="badge">✓</span>`;
-    b.addEventListener("click", ()=> selectAnimal(a.id));
-    strip.appendChild(b);
-  });
+/* ===== 5. 그림 프레임 (아래 막대) · 동물 고르기 ===== */
+const thumbs = {};
+function paintThumb(c, p){
+  const n = GRID, x = c.getContext("2d"); x.clearRect(0, 0, n, n);
+  for(let i=0;i<p.length;i++) if(p[i]){ x.fillStyle = p[i]; x.fillRect(i % n, (i / n) | 0, 1, 1); }
 }
-function updateStrip(){
-  const b = boards();
-  document.querySelectorAll(".abtn").forEach(btn=>{
-    const id = btn.dataset.id;
-    btn.classList.toggle("sel", id === sel);
-    btn.classList.toggle("done", hasFilled(b[id]));
+function refreshThumb(i){ if(thumbs[i]) paintThumb(thumbs[i], userFrames()[i].px); }
+function renderFrames(){
+  const list = $("frame-list"); list.innerHTML = "";
+  for(const k in thumbs) delete thumbs[k];
+  const arr = userFrames();
+  arr.forEach((f, i)=>{
+    const a = animalById(f.animal);
+    const b = document.createElement("button"); b.type = "button"; b.className = "fthumb" + (i === curFrame ? " active" : "");
+    b.title = `${a.name} 그림`; b.setAttribute("aria-label", `${i + 1}번 그림 · ${a.name}`);
+    const c = document.createElement("canvas"); c.width = GRID; c.height = GRID; paintThumb(c, f.px); b.appendChild(c); thumbs[i] = c;
+    const tg = document.createElement("span"); tg.className = "tag"; tg.textContent = a.name; b.appendChild(tg);
+    if(arr.length > 1){
+      const d = document.createElement("span"); d.className = "del"; d.textContent = "✕"; d.title = "이 그림 삭제";
+      d.addEventListener("click", (e)=>{ e.stopPropagation(); askDeleteFrame(i); });
+      b.appendChild(d);
+    }
+    b.addEventListener("click", ()=>{ if(i !== curFrame) switchFrame(i); });
+    list.appendChild(b);
+  });
+  const addBtn = $("frame-add-btn");
+  const full = arr.length >= MAX_FRAMES;
+  addBtn.disabled = full;
+  addBtn.title = full ? `그림은 최대 ${MAX_FRAMES}개까지 그릴 수 있어요` : "그림을 하나 더 추가해요";
+}
+function switchFrame(i){
+  if(!project) return;
+  const arr = userFrames();
+  if(!(i >= 0 && i < arr.length) || i === curFrame) return;
+  flushSave();
+  curFrame = i; history = []; redoStack = [];
+  project.currentFrame[level] = curFrame;
+  loadGuide(); layout(); renderFrames(); updateUI(); scheduleSave();
+}
+function askDeleteFrame(i){
+  const arr = userFrames();
+  if(arr.length <= 1) return;
+  const a = animalById(arr[i].animal);
+  showConfirm(`"${a.name}" 그림을 삭제할까요?`, ()=>{
+    if(!project || userFrames() !== arr || arr.length <= 1 || i >= arr.length) return;
+    flushSave();
+    arr.splice(i, 1);
+    if(curFrame > i) curFrame--;
+    if(curFrame >= arr.length) curFrame = arr.length - 1;
+    history = []; redoStack = [];
+    project.currentFrame[level] = curFrame;
+    loadGuide(); layout(); renderFrames(); updateUI(); scheduleSave();
   });
 }
 function selectAnimal(id){
-  if(id === sel) return;
+  const f = frame(); id = validAnimal(id);
+  if(!f || f.animal === id) return;
   flushSave();
-  sel = id;
-  history = []; redoStack = [];
-  loadGuide(sel);
-  updateAll();
-  scheduleSave();
+  f.animal = id;
+  loadGuide(); renderFrames(); updateUI(); scheduleSave();
 }
-// 초급(16×16) ↔ 중급(26×26) 전환 — 지금 고른 동물은 그대로 두고 칸 수만 바꾼다.
-// 16칸 그림은 boards["16"], 26칸 그림은 boards["26"] 에 따로 저장되므로 서로 지워지지 않는다.
-function switchLevel(lv){
-  lv = Number(lv) === 26 ? 26 : 16;
-  if(!project || lv === level){ updateLevelUI(); return; }
+$("frame-add-btn").addEventListener("click", ()=>{
+  if(!project) return;
+  const arr = userFrames();
+  if(arr.length >= MAX_FRAMES){ showToast(`그림은 최대 ${MAX_FRAMES}개까지 그릴 수 있어요!`); return; }
   flushSave();
-  applyLevel(lv);
-  history = []; redoStack = [];
-  zoomIdx = ZOOM_HOME;
-  project.sel[level] = sel;
-  saveProfile(project.school, project.cls, project.name, level);
-  buildStrip();
-  loadGuide(sel);
-  layout();
-  updateAll();
-  updateLevelUI();
-  if(!$("guide-modal").classList.contains("hidden")) renderGuideGrid();
-  scheduleSave();
-  showToast(lv === 26 ? "중급 26칸으로 바꿨어요" : "초급 16칸으로 바꿨어요");
-}
+  const used = arr.map(f=> f.animal);
+  const next = ANIMALS.find(a=> !used.includes(a.id));
+  const id = next ? next.id : frame().animal;   // 아직 안 쓴 동물 → 다 썼으면 지금 동물 복제
+  arr.push({ animal:id, px: emptyPx(GRID) });
+  curFrame = arr.length - 1; history = []; redoStack = [];
+  project.currentFrame[level] = curFrame;
+  loadGuide(); layout(); renderFrames(); updateUI(); scheduleSave();
+  openGuidePicker(); // 기본 동물이 골라져 있음 — 다른 동물로 바꿀 수 있어요
+});
 
 /* ===== 6. 팔레트 · 도구 ===== */
 function buildPalette(){
@@ -683,26 +747,26 @@ function toGrayCanvas(img){
   }
   return c;
 }
-function loadGuide(id){
-  const key = guideKey(level, id), lv = level;
+function loadGuide(){
+  if(!project) return;
+  const id = frame().animal, key = guideKey(level, id), lv = level;
   if(guideImgs[key] || guideError[key]){ drawBg(); return; }
-  const a = animalById(id);
   const img = new Image();
   img.onload = ()=>{
     guideImgs[key] = img;
     guideGray[key] = toGrayCanvas(img);
-    if(level === lv && sel === id) drawBg();
+    if(project && level === lv && frame().animal === id) drawBg();
   };
-  img.onerror = ()=>{ guideError[key] = true; if(level === lv && sel === id) drawBg(); };
-  img.src = guideSrc(a.id);
+  img.onerror = ()=>{ guideError[key] = true; if(project && level === lv && frame().animal === id) drawBg(); };
+  img.src = guideSrc(id);
   drawBg();
 }
 function drawBg(){
-  if(!project) return;
+  if(!project || !frame()) return;
   const px = pxSize;
   bctx.setTransform(1,0,0,1,0,0);
   bctx.clearRect(0,0,px,px);
-  const img = guideGray[guideKey(level, sel)];
+  const img = guideGray[guideKey(level, frame().animal)];
   if(guideOn && img){
     bctx.imageSmoothingEnabled = false;
     bctx.globalAlpha = GUIDE_ALPHA;
@@ -715,7 +779,7 @@ function drawBg(){
 }
 function drawAll(){
   const px = pxSize; dctx.clearRect(0,0,px,px);
-  const p = pixels(sel);
+  const p = pixels();
   for(let i=0;i<p.length;i++){
     const c = p[i]; if(!c) continue;
     dctx.fillStyle = c;
@@ -723,7 +787,7 @@ function drawAll(){
   }
 }
 function drawCell(x, y){ // 점 하나만 다시 그림
-  const c = pixels(sel)[y * GRID + x];
+  const c = pixels()[y * GRID + x];
   dctx.clearRect(x * cell, y * cell, cell, cell);
   if(c){ dctx.fillStyle = c; dctx.fillRect(x * cell, y * cell, cell, cell); }
 }
@@ -734,10 +798,11 @@ function cellAt(e){
   const x = Math.floor((e.clientX - rect.left) / cell), y = Math.floor((e.clientY - rect.top) / cell);
   return (x < 0 || y < 0 || x >= GRID || y >= GRID) ? null : { x, y };
 }
-function pushHistory(){ history.push(pixels(sel).slice()); if(history.length > MAX_HISTORY) history.shift(); redoStack = []; }
+function pushHistory(){ history.push(pixels().slice()); if(history.length > MAX_HISTORY) history.shift(); redoStack = []; }
 function paint(x, y){
-  const i = y * GRID + x, v = tool === "eraser" ? null : color, p = pixels(sel);
+  const i = y * GRID + x, v = tool === "eraser" ? null : color, p = pixels();
   if(p[i] === v) return; p[i] = v; strokeChanged = true; drawCell(x, y);
+  refreshThumb(curFrame); updateProgress(); // 그리는 동안 썸네일·진행 표시도 바로바로
 }
 function line(a, b){ // 손가락을 빨리 움직여도 빈 칸이 생기지 않게 두 점 사이를 이어줌
   let x0 = a.x, y0 = a.y; const x1 = b.x, y1 = b.y;
@@ -752,7 +817,7 @@ function line(a, b){ // 손가락을 빨리 움직여도 빈 칸이 생기지 �
   }
 }
 function fillArea(sx, sy){
-  const p = pixels(sel), v = color, t = p[sy * GRID + sx]; if(t === v) return;
+  const p = pixels(), v = color, t = p[sy * GRID + sx]; if(t === v) return;
   const st = [[sx, sy]];
   while(st.length){
     const [x, y] = st.pop();
@@ -802,28 +867,29 @@ function endStroke(){
   if(!strokeChanged){ history.pop(); return; } // 아무것도 안 바뀌었으면 되돌리기 기록도 취소
   afterEdit();
 }
-// 그림이 바뀐 뒤: 동물 스트립(✓ 배지) 갱신 + 자동 저장
-function afterEdit(){ updateStrip(); scheduleSave(); }
+// 그림이 바뀐 뒤: 썸네일 1개 + 진행 표시 + 버튼 상태 + 자동 저장
+function afterEdit(){ refreshThumb(curFrame); updateUI(); scheduleSave(); }
 
 $("undo-btn").onclick = ()=>{
   if(!project || !history.length) return;
-  redoStack.push(pixels(sel).slice());
-  boards()[sel] = history.pop();
+  redoStack.push(pixels().slice());
+  frame().px = history.pop();
   drawAll(); afterEdit();
 };
 $("redo-btn").onclick = ()=>{
   if(!project || !redoStack.length) return;
-  history.push(pixels(sel).slice());
-  boards()[sel] = redoStack.pop();
+  history.push(pixels().slice());
+  frame().px = redoStack.pop();
   drawAll(); afterEdit();
 };
 
 /* ===== 9. 가이드(동물) 고르기 / 켜고 끄기 ===== */
 function refreshGuideUsed(){
-  const b = boards();
+  const cur = frame().animal;
+  const usedByOthers = userFrames().filter((_, i)=> i !== curFrame).map(f=> f.animal);
   document.querySelectorAll("#guide-grid .gtile").forEach(t=>{
     const id = t.dataset.id, u = t.querySelector(".used");
-    const show = id !== sel && hasFilled(b[id]);
+    const show = id !== cur && usedByOthers.includes(id);
     if(show && !u) t.insertAdjacentHTML("beforeend", '<span class="used">✓</span>');
     if(!show && u) u.remove();
   });
@@ -832,7 +898,7 @@ function renderGuideGrid(){
   const grid = $("guide-grid"); grid.innerHTML = "";
   ANIMALS.forEach(a=>{
     const t = document.createElement("button"); t.type = "button"; t.dataset.id = a.id;
-    t.className = "gtile" + (a.id === sel ? " sel" : "");
+    t.className = "gtile" + (a.id === frame().animal ? " sel" : "");
     t.innerHTML = `<img src="${guideSrc(a.id)}" alt="${a.name}" draggable="false"><div class="nm">${a.name}</div>`;
     t.addEventListener("click", ()=>{
       selectAnimal(a.id);
@@ -844,6 +910,7 @@ function renderGuideGrid(){
   refreshGuideUsed();
 }
 function openGuidePicker(){
+  if(!project) return;
   $("guide-title").textContent = "어떤 동물을 그릴까요?";
   updateLevelUI();
   renderGuideGrid();
@@ -865,9 +932,9 @@ $("fullscreen-btn").onclick = ()=>{
 $("clear-btn").onclick = ()=>{
   $("menu-pop").classList.add("hidden");
   if(!project) return;
-  if(!hasFilled(pixels(sel))){ showToast("이미 비어 있어요"); return; }
+  if(!hasFilled(pixels())){ showToast("이미 비어 있어요"); return; }
   showConfirm("지금 그림을 전부 지울까요?", ()=>{
-    pushHistory(); boards()[sel] = new Array(GRID * GRID).fill(null);
+    pushHistory(); frame().px = new Array(GRID * GRID).fill(null);
     drawAll(); afterEdit(); showToast("지웠어요. ↩️ 되돌리기로 살릴 수 있어요");
   }); // 되돌리기로 복구 가능
 };
@@ -911,7 +978,7 @@ function downloadCanvas(canvas, filename){
   }catch(e){ fallbackDataUrl(); }
 }
 function buildExportCanvas(){
-  const p = pixels(sel);
+  const p = pixels();
   const S = GRID * EXPORT_CELL;      // 16칸 16×32=512 / 26칸 26×32=832
   const c = document.createElement("canvas");
   c.width = S; c.height = S;
@@ -927,8 +994,8 @@ function buildExportCanvas(){
 $("png-btn").addEventListener("click", ()=>{
   $("menu-pop").classList.add("hidden"); // 메뉴에서 눌렀으면 메뉴 닫기
   if(!project) return;
-  const a = animalById(sel);
-  if(!hasFilled(pixels(sel))){ showToast(`먼저 ${a.name}을(를) 그려주세요!`); return; }
+  const a = animalById(frame().animal);
+  if(!hasFilled(pixels())){ showToast(`먼저 ${a.name}을(를) 그려주세요!`); return; }
   const fname = `${safeName(classKey(), "학교")}_${safeName(project.name, "이름")}_${a.name}_${level}.png`;
   downloadCanvas(buildExportCanvas(), fname);
   showToast(`🖼 ${fname} 로 저장했어요!`, 2600);
@@ -966,31 +1033,80 @@ const CLOUDINARY_FOLDER_MAP = {
 function cloudFolder(classKey){
   return `pixelart/${CLOUDINARY_FOLDER_MAP[classKey] || classKey}`;
 }
-async function uploadSubmit(blob, baseName){
-  const a = animalById(sel);
+async function uploadSubmit(blob, baseName, count){
   const f = new FormData();
   f.append("file", blob, baseName);
   f.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
   f.append("folder", cloudFolder(classKey()));
-  f.append("context", `student=${project.name}|school=${project.school}|className=${project.cls || ""}|animal=${a.name}|level=${level}`);
+  f.append("context", `student=${project.name}|school=${project.school}|className=${project.cls || ""}|level=${level}|count=${count}`);
   const r = await fetch(CLOUDINARY_URL, { method:"POST", body:f });
   if(!r.ok) throw new Error("upload");
   return r.json();
 }
+// 20칸 이상 그린 완성 그림 목록 (그린 순서)
+function readyFrames(){
+  const out = [];
+  userFrames().forEach((f, i)=>{ if(filledCount(f.px) >= MIN_PIXELS) out.push({ idx:i, animal:f.animal, px:f.px }); });
+  return out;
+}
+// 완성한 그림들을 한 장의 그리드 PNG 로 합침 (pixelart-xmas-lite 제출 이미지와 같은 스타일)
+function buildCompositeCanvas(){
+  const ready = readyFrames();
+  const n = ready.length;
+  const cols = n <= 9 ? 3 : 4;                 // 6~9장 → 3열 · 10~12장 → 4열
+  const rows = Math.max(1, Math.ceil(n / cols));
+  const panelCell = GRID === 26 ? 20 : 32;     // 26칸 520px(520 가이드와 같은 한 칸 20px) · 16칸 512px(한 칸 32px) — 모두 정수배 crisp
+  const panel = GRID * panelCell;
+  const gap = 24, nameH = 40, labelH = 40;
+  const W = cols * panel + (cols + 1) * gap;
+  const H = nameH + rows * panel + (rows - 1) * (labelH + gap) + labelH + gap;
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const x = c.getContext("2d");
+  x.fillStyle = "#fff"; x.fillRect(0, 0, W, H);
+  x.fillStyle = "#2c2a26"; x.textAlign = "left"; x.textBaseline = "alphabetic";
+  x.font = "bold 21px sans-serif";
+  const clsTxt = project.cls ? " " + project.cls : "";
+  x.fillText(`${project.school}${clsTxt} ${project.name} · 열두 동물 픽셀아트 · ${SIZES[level].label} ${level}칸 (그림 ${n}개)`, gap, 28);
+  ready.forEach((rf, k)=>{
+    const r = Math.floor(k / cols), col = k % cols;
+    const ox = gap + col * (panel + gap), oy = nameH + r * (panel + labelH + gap);
+    x.fillStyle = "#f3efe6"; x.fillRect(ox, oy, panel, panel);
+    for(let i = 0; i < rf.px.length; i++){
+      const px = rf.px[i]; if(!px) continue;
+      x.fillStyle = px;
+      x.fillRect(ox + (i % GRID) * panelCell, oy + ((i / GRID) | 0) * panelCell, panelCell, panelCell);
+    }
+    x.strokeStyle = "#d9d3c6"; x.lineWidth = 2; x.strokeRect(ox + 1, oy + 1, panel - 2, panel - 2);
+    x.fillStyle = "#2c2a26"; x.font = "bold 22px sans-serif"; x.textAlign = "center";
+    x.fillText(animalById(rf.animal).name, ox + panel / 2, oy + panel + 28);
+  });
+  return c;
+}
 $("submit-btn").addEventListener("click", ()=>{
   if(!project) return;
-  const a = animalById(sel);
-  if(!hasFilled(pixels(sel))){ showToast(`먼저 ${a.name}을(를) 그려주세요!`); return; }
-  showConfirm(`지금 그린 ${a.name} 그림(${SIZES[level].label} ${level}칸)을 선생님께 제출할까요?`, ()=>{
+  const done = completedCount();
+  if(done < MIN_FRAMES_TO_SUBMIT){
+    showToast(`${MIN_PIXELS}칸 이상 그린 그림이 ${MIN_FRAMES_TO_SUBMIT}개 이상 필요해요! (지금 ${done}/${MIN_FRAMES_TO_SUBMIT}개)`);
+    return;
+  }
+  showConfirm(`${MIN_PIXELS}칸 이상 그린 그림 ${done}개를 한 장으로 합쳐서 선생님께 제출할까요?`, ()=>{
     const btn = $("submit-btn");
     if(btn.disabled) return;
+    const ready = readyFrames();
+    if(ready.length < MIN_FRAMES_TO_SUBMIT){
+      showToast(`${MIN_PIXELS}칸 이상 그린 그림이 ${MIN_FRAMES_TO_SUBMIT}개 이상 필요해요! (지금 ${ready.length}/${MIN_FRAMES_TO_SUBMIT}개)`);
+      return;
+    }
     btn.disabled = true; btn.textContent = "제출 중…";
-    const baseName = `${safeName(classKey(), "학교")}_${safeName(project.name, "이름")}_${a.name}${level === 26 ? "_26" : ""}_pixelart.png`;
-    canvasToPngBlob(buildExportCanvas(), async (blob)=>{
+    const baseName = `${safeName(classKey(), "학교")}_${safeName(project.name, "이름")}_12동물_${level}_pixelart.png`;
+    canvasToPngBlob(buildCompositeCanvas(), async (blob)=>{
       try{
         if(!blob) throw new Error("blob");
-        await uploadSubmit(blob, baseName);
-        showToast("🎉 제출 완료! 잘했어요", 3500);
+        await uploadSubmit(blob, baseName, ready.length);
+        project.submitted[level] = true;
+        saveNow();
+        updateUI();
+        showToast("🎉 제출 완료! 이제 게임을 할 수 있어요", 3500);
       }catch(err){
         showToast("⚠️ 제출에 실패했어요. 다시 시도해주세요");
       }finally{
@@ -1002,22 +1118,45 @@ $("submit-btn").addEventListener("click", ()=>{
 
 /* ===== 12. 게임으로 이동 ===== */
 function gameUrl(extra){
-  const q = new URLSearchParams({ school: project.school, cls: project.cls || "", name: project.name });
+  const q = new URLSearchParams({ school: project.school, cls: project.cls || "", name: project.name, level: String(level) });
   if(extra) Object.keys(extra).forEach(k=> q.set(k, extra[k]));
   return "game.html?" + q.toString();
 }
 $("game-btn").addEventListener("click", ()=>{
   if(!project) return;
+  if(!(completedCount() >= MIN_FRAMES_TO_SUBMIT && project.submitted[level])){
+    showToast("그림 6개 이상을 그리고 제출하면 열려요!"); return;
+  }
   flushSave();
   location.href = gameUrl();
 });
 
 /* ===== 13. 화면 갱신 ===== */
+function updateProgress(){
+  const nf = filledCount(pixels());
+  $("prog-text").textContent = `그림 ${Math.min(nf, MIN_PIXELS)}/${MIN_PIXELS}칸 ${nf >= MIN_PIXELS ? "✓" : ""}`;
+  const done = completedCount();
+  const sub = $("prog-sub");
+  sub.textContent = `완성 ${done}/${MIN_FRAMES_TO_SUBMIT}개`;
+  sub.classList.toggle("done", done >= MIN_FRAMES_TO_SUBMIT);
+  $("prog-bar").firstElementChild.style.width = Math.min(100, nf / MIN_PIXELS * 100) + "%";
+}
+function updateUI(){
+  updateProgress();
+  const pill = $("level-pill"); if(pill) pill.textContent = `${SIZES[level].label} ${level}칸`;
+  const done = completedCount();
+  const ready = done >= MIN_FRAMES_TO_SUBMIT && !!project.submitted[level];
+  const gb = $("game-btn");
+  gb.disabled = !ready;
+  gb.classList.toggle("ready", ready);
+  gb.title = ready ? "게임하러 가기" : "그림 6개 이상을 그리고 제출하면 열려요!";
+}
 function updateAll(){
-  updateStrip();
   updateTools();
   drawBg();
   drawAll();
+  renderFrames();
+  updateUI();
 }
 
 /* ===== 14. 오른쪽 팔레트 패널 접기/펼치기 ===== */

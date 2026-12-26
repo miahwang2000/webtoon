@@ -6,19 +6,21 @@
 <title>열두 동물 퍼즐</title>
 <script>window.__err=[];window.addEventListener('error',function(e){window.__err.push('error: '+(e.message||e.type)+' @'+(e.lineno||0));});window.addEventListener('unhandledrejection',function(e){window.__err.push('rejection: '+e.reason);});</script>
 <!--
-  열두 동물 퍼즐 (초경량 수박게임 / 뿌요뿌요 미니게임)
+  열두 동물 퍼즐 (초경량 수박게임 / 뿌요뿌요 미니게임) — v5
   -----------------------------------------------------------
   - Pure Canvas 2D, 외부 물리 라이브러리 없음. 고정 타임스텝(1/60) + rAF, 화면 그리기는 ~30fps.
-  - index.html 에서 ?school=..&cls=..&name=.. 로 넘어오며, localStorage 의 16×16 픽셀 배열을
-    투명 오프스크린 캔버스로 그려 떨어지는 동물 스프라이트로 씁니다.
-    아직 안 그린 동물은 guides/16_{id}.png 기본 그림으로 대신합니다.
+  - index.html 에서 ?school=..&cls=..&name=..&level=16|26 로 넘어옵니다.
+    localStorage 의 frames[level] (예전 저장이면 boards[level]) 에서 내가 그린 완성 그림(>=20칸)을 읽어
+    동물 칸(쥐→소→…→돼지)별 스프라이트로 씁니다. 내가 안 그린 동물(또는 20칸 미만)은
+    guides/{16|26}_{id}.png 기본 그림으로 대신합니다. (그림이 하나도 없어도 게임은 그대로 동작)
   - 난이도 2가지
       쉬움: 6×10 칸(뿌요뿌요식 낙하 퍼즐). 같은 동물 3마리 이상 상하좌우로 붙으면 톡! (연쇄 콤보)
       보통: 합치기 수박게임. 같은 동물 2마리가 닿으면 다음 띠 동물로 커짐
             쥐→소→호랑이→토끼→용→뱀→말→양→원숭이→닭→개→돼지 (돼지 2마리는 톡!)
             간이 원형 물리 O(N²) 충돌, 개체 수 최대 36마리로 제한(저사양 프레임 방어)
-            보통 모드의 동물은 반짝이는 반투명 유리 구슬 속에 들어 있어요(동물별 파스텔 구슬 — 시작 시 1회 미리 그림)
-            구슬 속 동물은 16×16 → 256×256 정수배 픽셀아트를 똑바로(회전 없이) 부드럽게 그려 깨지지 않아요
+            보통 모드의 동물은 반짝이는 비비드 유리 구슬 속에 들어 있어요(동물별 진한 색 구슬 12종 — 시작 시 1회 미리 그림)
+            구슬 속 동물은 똑바로(회전 없이) 부드럽게 그려 깨지지 않아요
+  - 연속 플레이 횟수 제한: 한 번 방문에 최대 2번(MAX_PLAY_COUNT) — 3번째 시작/다시하기는 안내 화면(#limit-screen)
   - 조작: 터치(탭/드래그) + 키보드(← → , ↓, 스페이스)
 -----------------------------------------------------------
 -->
@@ -82,6 +84,7 @@ button.accent2{ background:var(--accent2); color:#fff; }
   font-weight:800; font-size:14px;
 }
 .hud .mode{ font-size:12px; background:var(--ink); color:#fff; border-radius:8px; padding:4px 8px; white-space:nowrap; }
+.hud .my-badge{ font-size:11px; font-weight:700; background:#fff3e0; border:1.5px solid var(--accent); color:#b45309; border-radius:8px; padding:2px 6px; white-space:nowrap; }
 .hud .score{ flex:1; font-size:17px; color:#d9691f; white-space:nowrap; }
 .hud .next-wrap{ display:flex; align-items:center; gap:4px; font-size:11px; color:#6b6357; }
 #next-canvas{ width:34px; height:34px; border:2px solid var(--line); border-radius:8px; background:#fff; image-rendering:pixelated; display:block; }
@@ -108,9 +111,20 @@ button.accent2{ background:var(--accent2); color:#fff; }
 .controls button.drop{ flex:1 1 auto; font-size:16px; background:var(--accent); color:#fff; }
 .controls.normal{ font-size:12.5px; color:#6b6357; font-weight:700; padding:10px 4px; }
 
+@media (max-width:560px){
+  .hud .my-badge{ display:none; }
+}
 @media (max-width:480px){
   .hud .mode{ display:none; }
 }
+
+/* ---------- 연속 플레이 횟수 제한 안내 화면 ---------- */
+#limit-screen{ position:fixed; inset:0; z-index:50; display:flex; align-items:center; justify-content:center; padding:10px; background:var(--paper); }
+.limit-card{ background:var(--panel); border:3px solid var(--line); border-radius:16px; box-shadow:6px 6px 0 var(--line); padding:20px 24px; width:min(380px,94vw); text-align:center; }
+.limit-card .logo{ font-size:34px; line-height:1; }
+.limit-card h1{ font-size:21px; margin:8px 0 10px; color:#d9691f; }
+.limit-card .msg{ font-size:13px; line-height:1.65; color:#5b5648; }
+.limit-card button{ width:100%; margin-top:14px; font-size:15px; }
 </style>
 </head>
 <body>
@@ -141,6 +155,7 @@ button.accent2{ background:var(--accent2); color:#fff; }
 <div id="game-wrap" class="hidden">
   <div class="hud">
     <span class="mode" id="mode-label">쉬움</span>
+    <span class="my-badge hidden" id="my-badge">내 그림 0종</span>
     <span class="score" id="score-label">0점</span>
     <span class="next-wrap"><canvas id="next-canvas" width="64" height="64"></canvas>다음</span>
     <span class="hud-btns">
@@ -171,6 +186,16 @@ button.accent2{ background:var(--accent2); color:#fff; }
   <div id="normal-controls" class="controls normal hidden">탭해서 떨어뜨리기 · 끌어서 위치 옮기기 · 키보드 ← → 와 스페이스</div>
 </div>
 
+<!-- ===================== 연속 플레이 횟수 제한 안내 화면 ===================== -->
+<div id="limit-screen" class="hidden">
+  <div class="limit-card">
+    <div class="logo" aria-hidden="true">🐮</div>
+    <h1>그림을 더 그려볼까요?</h1>
+    <div class="msg">미니게임은 한 번에 최대 2번까지만 연속으로 할 수 있어요.<br>그림을 더 멋지게 완성한 다음 다시 도전해봐요!</div>
+    <button class="accent" id="limit-back-btn" type="button">🎨 그림 그리기로 돌아가기</button>
+  </div>
+</div>
+
 <script>
 (function(){
 "use strict";
@@ -179,7 +204,7 @@ const $ = (id)=> document.getElementById(id);
 /* =================================================================
    0. 동물 · 저장 설정 (index.html 과 같은 키를 씁니다)
    ================================================================= */
-const SIZE = 16, GRID = 16;
+const MIN_PIXELS = 20;   // 이 칸 수 이상 그린 그림만 "내 그림"으로 인정 (index.html 과 같은 기준)
 const ANIMALS = [
   { id:"rat",    name:"쥐" },
   { id:"cow",    name:"소" },
@@ -199,23 +224,33 @@ function projectKey(school, cls, name){ return `pzodiac_v1::${school}::${cls}::$
 
 const qs = new URLSearchParams(location.search);
 let student = { school: qs.get("school") || "", cls: qs.get("cls") || "", name: qs.get("name") || "" };
+let profile = null;
+try{ profile = JSON.parse(localStorage.getItem(PROFILE_KEY) || "null"); }catch(e){ profile = null; }
 if(!student.school || !student.name){
-  try{
-    const prof = JSON.parse(localStorage.getItem(PROFILE_KEY) || "null");
-    if(prof){ student = { school: prof.school || "", cls: prof.cls || "", name: prof.name || "" }; }
-  }catch(e){}
+  if(profile){ student = { school: profile.school || "", cls: profile.cls || "", name: profile.name || "" }; }
 }
+// 지금 노는 난이도(칸 수): ?level=26|16 → 없으면 프로필의 난이도 → 기본 16
+let level = 16;
+const lvParam = Number(qs.get("level"));
+if(lvParam === 26) level = 26;
+else if(lvParam === 16) level = 16;
+else if(profile && Number(profile.level) === 26) level = 26;
+const GRID = level === 26 ? 26 : 16;
+const GUIDE_PREFIX = level === 26 ? "26_" : "16_";
+const HI_SIZE = level === 26 ? 520 : 256;   // 구슬 속 동물: 16칸 16px/칸 · 26칸 20px/칸 정수배 캔버스
+const EASY_SIZE = GRID * 4;                  // 쉬움 모드 스프라이트: 한 칸 4px (16칸 64 / 26칸 104)
+const SIZE_LABEL = level === 26 ? "중급 26칸" : "초급 16칸";
 let project = null;
 try{
   const raw = localStorage.getItem(projectKey(student.school, student.cls, student.name));
-  if(raw){ const p = JSON.parse(raw); if(p && p.v === 1 && p.boards) project = p; }
+  if(raw){ const p = JSON.parse(raw); if(p && p.v === 1) project = p; }
 }catch(e){}
 
 function drawUrl(){
-  const q = new URLSearchParams({ resume:"1", school: student.school, cls: student.cls, name: student.name });
+  const q = new URLSearchParams({ resume:"1", school: student.school, cls: student.cls, name: student.name, level: String(level) });
   return "index.html?" + q.toString();
 }
-document.querySelectorAll("#back-to-draw, #draw-btn, #ov-draw").forEach(el=>{
+document.querySelectorAll("#back-to-draw, #draw-btn, #ov-draw, #limit-back-btn").forEach(el=>{
   el.addEventListener("click", (e)=>{ e.preventDefault(); location.href = drawUrl(); });
 });
 (function studentLine(){
@@ -233,10 +268,10 @@ const drawnFlags = new Array(12).fill(false);
 let spritesReady = false;
 let drawnKinds = 0;
 
-function hasFilled(p){
-  if(!Array.isArray(p)) return false;
-  for(let i=0;i<p.length;i++) if(p[i]) return true;
-  return false;
+function filledCount(p){
+  let n = 0; if(!Array.isArray(p)) return 0;
+  for(let i=0;i<p.length;i++) if(p[i]) n++;
+  return n;
 }
 function pixelsToCanvas(p, outDt, size){
   const cp = size / GRID;
@@ -248,52 +283,78 @@ function pixelsToCanvas(p, outDt, size){
   }
   return outDt.canvas;
 }
+// 지금 난이도의 내 그림 목록 — 새 저장은 frames[level], 예전 저장(boards[level])도 그대로 읽음
+function levelFrames(p){
+  if(!p) return [];
+  if(p.frames && Array.isArray(p.frames[level])){
+    return p.frames[level]
+      .filter(f=> f && Array.isArray(f.px) && f.px.length === GRID * GRID)
+      .map(f=> ({ animal: ANIMALS.some(a=> a.id === f.animal) ? f.animal : "rat", px: f.px }));
+  }
+  const b = p.boards && p.boards[level];
+  if(b && typeof b === "object"){
+    const out = [];
+    ANIMALS.forEach(a=>{ if(Array.isArray(b[a.id]) && b[a.id].length === GRID * GRID) out.push({ animal: a.id, px: b[a.id] }); });
+    return out;
+  }
+  return [];
+}
+// 내가 그린 완성 그림(>=20칸)을 동물 칸(tier)에 배정.
+// 같은 동물 그림이 여러 장이면 첫 완성본을 쓰고(나머지는 무시), 안 그린 동물 칸은 기본 가이드로.
+function studentSpriteMap(){
+  const map = {};
+  levelFrames(project).forEach(f=>{
+    if(filledCount(f.px) >= MIN_PIXELS && !map[f.animal]) map[f.animal] = f.px;
+  });
+  return map;
+}
 function makeFallbackSprite(i){
   const c = document.createElement("canvas"); c.width = 64; c.height = 64;
   const x = c.getContext("2d");
-  const col = ["#9e9e9e","#ad6b2c","#f39c12","#ffffff","#2ecc71","#2ecc71","#f39c12","#ffffff","#8b5a2b","#ffffff","#f39c12","#ffcc99"][i];
+  const col = MARBLE_TINTS[i] || "#9e9e9e";
   x.fillStyle = col; x.beginPath(); x.arc(32, 32, 28, 0, Math.PI * 2); x.fill();
   x.strokeStyle = "#2c2a26"; x.lineWidth = 4; x.stroke();
-  x.fillStyle = i === 3 || i === 7 || i === 9 ? "#2c2a26" : "#2c2a26";
+  x.fillStyle = "#2c2a26";
   x.font = "bold 22px sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
   x.fillText(ANIMALS[i].name.slice(0, 1), 32, 34);
   return c;
 }
 function makeHiFallback(i){
-  const c = document.createElement("canvas"); c.width = 256; c.height = 256;
+  const c = document.createElement("canvas"); c.width = HI_SIZE; c.height = HI_SIZE;
   const x = c.getContext("2d"); x.imageSmoothingEnabled = false;
-  x.drawImage(makeFallbackSprite(i), 0, 0, 256, 256);
+  x.drawImage(makeFallbackSprite(i), 0, 0, HI_SIZE, HI_SIZE);
   return c;
 }
 function loadAllSprites(cb){
   let left = ANIMALS.length;
   function done(){ if(--left === 0){ spritesReady = true; buildMarbles(); cb(); } }
+  const byAnimal = studentSpriteMap();   // 내가 그린 완성 그림 우선
   ANIMALS.forEach((a, i)=>{
-    const p = project && project.boards && project.boards[SIZE] ? project.boards[SIZE][a.id] : null;
-    if(hasFilled(p)){
-      const c = document.createElement("canvas"); c.width = 64; c.height = 64;
-      pixelsToCanvas(p, c.getContext("2d"), 64);
+    const p = byAnimal[a.id];
+    if(p){
+      const c = document.createElement("canvas"); c.width = EASY_SIZE; c.height = EASY_SIZE;
+      pixelsToCanvas(p, c.getContext("2d"), EASY_SIZE);
       sprites[i] = c; drawnFlags[i] = true; drawnKinds++;
-      const hc = document.createElement("canvas"); hc.width = 256; hc.height = 256;
-      pixelsToCanvas(p, hc.getContext("2d"), 256);   // 16×16 → 256×256 (한 칸 16px 정수배)
+      const hc = document.createElement("canvas"); hc.width = HI_SIZE; hc.height = HI_SIZE;
+      pixelsToCanvas(p, hc.getContext("2d"), HI_SIZE);   // 16칸 256×256 · 26칸 520×520 (정수배 crisp)
       hiSprites[i] = hc;
       done();
       return;
     }
     const img = new Image();
     img.onload = ()=>{
-      const c = document.createElement("canvas"); c.width = 64; c.height = 64;
+      const c = document.createElement("canvas"); c.width = EASY_SIZE; c.height = EASY_SIZE;
       const x = c.getContext("2d"); x.imageSmoothingEnabled = false;
-      x.drawImage(img, 0, 0, 64, 64);
+      x.drawImage(img, 0, 0, EASY_SIZE, EASY_SIZE);
       sprites[i] = c;
-      const hc = document.createElement("canvas"); hc.width = 256; hc.height = 256;
+      const hc = document.createElement("canvas"); hc.width = HI_SIZE; hc.height = HI_SIZE;
       const hx = hc.getContext("2d"); hx.imageSmoothingEnabled = false;
-      hx.drawImage(img, 0, 0, 256, 256);   // 512 가이드(한 칸 32px) → 256×256(한 칸 16px) 정수배, crisp 유지
+      hx.drawImage(img, 0, 0, HI_SIZE, HI_SIZE);   // 기본 가이드 → HI_SIZE 정수배, crisp 유지
       hiSprites[i] = hc;
       done();
     };
     img.onerror = ()=>{ sprites[i] = makeFallbackSprite(i); hiSprites[i] = makeHiFallback(i); done(); };
-    img.src = `guides/16_${a.id}.png`;
+    img.src = `guides/${GUIDE_PREFIX}${a.id}.png`;
   });
 }
 function drawSprite(g, idx, x, y, size){
@@ -302,81 +363,97 @@ function drawSprite(g, idx, x, y, size){
   g.fillStyle = "#ddd"; g.fillRect(x + 2, y + 2, size - 4, size - 4);
 }
 
-/* ---- 보통 모드: 동물이 들어 있는 반짝이는 반투명 유리 구슬 ----
+/* ---- 보통 모드: 동물이 들어 있는 반짝이는 비비드 유리 구슬 ----
    시작할 때 동물 12종 구슬을 256×256 오프스크린 캔버스에 1회만 그려 두고,
    게임 중에는 drawImage 한 번으로 그립니다 (저사양 태블릿에서도 가벼움).
-   - 구슬 몸통: 동물별 파스텔색 반투명 구체(위가 밝고 가장자리로 갈수록 진함)
-   - 속 동물: 256×256 정수배 픽셀아트를 회전 없이 똑바로, 부드럽게 축소(imageSmoothing high) → 깨진 계단 픽셀 없음
-   - 왼쪽 위 흰색 광택 + 작은 반짝 점, 아래쪽 은은한 그림자, 동물 색 계열 테두리 링 + 유리 반사 호 */
+   - 구슬 몸통: 동물(등급)마다 뚜렷이 다른 비비드 캔디 유리색 12종 — 이웃 등급끼리 색이 확실히 달라지게 순서 배치
+   - 가운데는 부드러운 흰빛을 깔아 속 동물이 또렷하게 보이게
+   - 속 동물: 정수배 픽셀아트(16칸 256×256 · 26칸 520×520)를 회전 없이 똑바로, 부드럽게 축소(imageSmoothing high) → 깨진 계단 픽셀 없음
+   - 왼쪽 위 흰색 광택 + 작은 반짝 점, 아래쪽 은은한 그림자, 진한 색 테두리 링 + 유리 반사 호 */
 const MARBLE_TINTS = [
-  "#e3e6f2", // 쥐  – 부드러운 라일락 그레이
-  "#ffe2c2", // 소  – 피치
-  "#ffe08a", // 호랑이 – 버터 옐로
-  "#ffd6e0", // 토끼 – 핑크
-  "#bff0d0", // 용  – 민트
-  "#cdf0b4", // 뱀  – 라임
-  "#ecd0ae", // 말  – 탠
-  "#fff0c2", // 양  – 크림
-  "#e6c8a4", // 원숭이 – 캐러멜
-  "#fff3da", // 닭  – 아이보리
-  "#ffe0ab", // 개  – 살구
-  "#ffcbd9"  // 돼지 – 로즈
+  "#5B9BD5", //  1 쥐     – 쿨 블루
+  "#F97316", //  2 소     – 비비드 오렌지 (옆의 노랑과 확실히 구분)
+  "#FACC15", //  3 호랑이 – 써니 옐로
+  "#F472B6", //  4 토끼   – 버블검 핑크
+  "#10B981", //  5 용     – 에메랄드 그린
+  "#84CC16", //  6 뱀     – 라임
+  "#EF4444", //  7 말     – 레드
+  "#A78BFA", //  8 양     – 라벤더 퍼플
+  "#B45309", //  9 원숭이 – 코코아 브라운 (오렌지와 구분)
+  "#14B8A6", // 10 닭     – 틸 아쿠아
+  "#0EA5E9", // 11 개     – 스카이 시안
+  "#EC4899"  // 12 돼지   – 마젠타 로즈
 ];
 function hexToRgb3(hex){ const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
 function scaleHex(hex, f){
   const [r, g, b] = hexToRgb3(hex), c = (v)=> Math.max(0, Math.min(255, Math.round(v * f)));
   return "#" + [c(r), c(g), c(b)].map(v=> v.toString(16).padStart(2, "0")).join("");
 }
+function mixHex(a, b, t){
+  const A = hexToRgb3(a), B = hexToRgb3(b), c = (v, w)=> Math.max(0, Math.min(255, Math.round(v + (w - v) * t)));
+  return "#" + [c(A[0], B[0]), c(A[1], B[1]), c(A[2], B[2])].map(v=> v.toString(16).padStart(2, "0")).join("");
+}
 function rgbaHex(hex, a){ const [r, g, b] = hexToRgb3(hex); return `rgba(${r},${g},${b},${a})`; }
 function renderMarble(idx){
   const S = 256, c = 128, R = 120;
   const cv = document.createElement("canvas"); cv.width = S; cv.height = S;
   const x = cv.getContext("2d");
-  const tint = MARBLE_TINTS[idx] || "#eeeeee";
-  const tintDark = scaleHex(tint, 0.72);
+  const tint = MARBLE_TINTS[idx] || "#5B9BD5";
 
-  // 1) 반투명 파스텔 구체
-  const body = x.createRadialGradient(c - R * 0.32, c - R * 0.38, R * 0.08, c, c, R);
-  body.addColorStop(0, "rgba(255,255,255,0.95)");
-  body.addColorStop(0.40, rgbaHex(tint, 0.86));
-  body.addColorStop(0.84, rgbaHex(tint, 0.90));
-  body.addColorStop(1, rgbaHex(scaleHex(tint, 0.84), 0.95));
+  // 1) 비비드 유리 구체 (가운데는 밝고 가장자리로 갈수록 진해짐)
+  const body = x.createRadialGradient(c - R * 0.30, c - R * 0.36, R * 0.08, c, c, R);
+  body.addColorStop(0, mixHex(tint, "#ffffff", 0.62));
+  body.addColorStop(0.42, tint);
+  body.addColorStop(0.80, scaleHex(tint, 0.94));
+  body.addColorStop(1, scaleHex(tint, 0.60));
   x.beginPath(); x.arc(c, c, R, 0, TAU); x.fillStyle = body; x.fill();
 
-  // 2) 구슬 속 동물 — 똑바로, 부드럽게 (회전 없음)
   x.save();
   x.beginPath(); x.arc(c, c, R - 3, 0, TAU); x.clip();
+
+  // 2) 가운데 부드러운 흰빛 — 속 동물이 또렷하게 보이도록
+  const inner = x.createRadialGradient(c, c, R * 0.04, c, c, R * 0.82);
+  inner.addColorStop(0, "rgba(255,255,255,0.95)");
+  inner.addColorStop(0.56, "rgba(255,255,255,0.86)");
+  inner.addColorStop(0.80, "rgba(255,255,255,0.46)");
+  inner.addColorStop(1, "rgba(255,255,255,0)");
+  x.fillStyle = inner; x.beginPath(); x.arc(c, c, R * 0.88, 0, TAU); x.fill();
+
+  // 3) 구슬 속 동물 — 똑바로, 부드럽게 (회전 없음)
   x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high";
   const hs = hiSprites[idx] || sprites[idx];
-  const s = R * 2 * 0.68;
-  if(hs){ x.globalAlpha = 0.97; x.drawImage(hs, c - s / 2, c - s / 2 + R * 0.02, s, s); x.globalAlpha = 1; }
-  // 3) 아래 가장자리 은은한 그림자
-  const rim = x.createRadialGradient(c - R * 0.18, c - R * 0.24, R * 0.52, c, c, R * 1.02);
-  rim.addColorStop(0, "rgba(90,60,30,0)");
-  rim.addColorStop(0.74, "rgba(90,60,30,0)");
-  rim.addColorStop(1, "rgba(90,60,30,0.24)");
+  const s = R * 2 * 0.64;
+  if(hs){ x.globalAlpha = 0.98; x.drawImage(hs, c - s / 2, c - s / 2 + R * 0.02, s, s); x.globalAlpha = 1; }
+
+  // 4) 아래 가장자리 은은한 그림자
+  const rim = x.createRadialGradient(c - R * 0.18, c - R * 0.24, R * 0.54, c, c, R * 1.02);
+  rim.addColorStop(0, "rgba(40,25,10,0)");
+  rim.addColorStop(0.72, "rgba(40,25,10,0)");
+  rim.addColorStop(1, "rgba(30,20,10,0.30)");
   x.fillStyle = rim; x.fillRect(0, 0, S, S);
   x.restore();
 
-  // 4) 왼쪽 위 유리 광택 (기울어진 흰 타원 + 작은 반짝 점)
+  // 5) 왼쪽 위 유리 광택 (기울어진 흰 타원 + 작은 반짝 점)
   x.save();
   x.translate(c - R * 0.40, c - R * 0.44); x.rotate(-0.55);
   const hl = x.createRadialGradient(0, 0, 1, 0, 0, R * 0.40);
-  hl.addColorStop(0, "rgba(255,255,255,0.95)");
-  hl.addColorStop(0.55, "rgba(255,255,255,0.50)");
+  hl.addColorStop(0, "rgba(255,255,255,0.98)");
+  hl.addColorStop(0.55, "rgba(255,255,255,0.55)");
   hl.addColorStop(1, "rgba(255,255,255,0)");
   x.scale(1, 0.60);
   x.beginPath(); x.arc(0, 0, R * 0.40, 0, TAU); x.fillStyle = hl; x.fill();
   x.restore();
-  x.beginPath(); x.arc(c - R * 0.46, c - R * 0.54, R * 0.08, 0, TAU); x.fillStyle = "rgba(255,255,255,0.95)"; x.fill();
+  x.beginPath(); x.arc(c - R * 0.46, c - R * 0.54, R * 0.085, 0, TAU); x.fillStyle = "rgba(255,255,255,0.98)"; x.fill();
 
-  // 5) 동물 색 계열 테두리 링 + 안쪽 유리 테두리 + 아래 오른쪽 유리 반사 호
-  x.beginPath(); x.arc(c, c, R - 3, 0, TAU);
-  x.lineWidth = 7; x.strokeStyle = rgbaHex(tintDark, 0.92); x.stroke();
-  x.beginPath(); x.arc(c, c, R - 8.5, 0, TAU);
-  x.lineWidth = 2.5; x.strokeStyle = "rgba(255,255,255,0.55)"; x.stroke();
-  x.beginPath(); x.arc(c, c, R - 14, 0.30, 1.20);
-  x.lineWidth = 4; x.lineCap = "round"; x.strokeStyle = "rgba(255,255,255,0.42)"; x.stroke();
+  // 6) 또렷한 색 테두리 링 + 진한 외곽선 + 안쪽 유리 테두리 + 아래 오른쪽 유리 반사 호
+  x.beginPath(); x.arc(c, c, R - 0.5, 0, TAU);
+  x.lineWidth = 2.5; x.strokeStyle = scaleHex(tint, 0.36); x.stroke();
+  x.beginPath(); x.arc(c, c, R - 4, 0, TAU);
+  x.lineWidth = 9; x.strokeStyle = scaleHex(tint, 0.52); x.stroke();
+  x.beginPath(); x.arc(c, c, R - 9.5, 0, TAU);
+  x.lineWidth = 2.5; x.strokeStyle = "rgba(255,255,255,0.66)"; x.stroke();
+  x.beginPath(); x.arc(c, c, R - 15, 0.30, 1.20);
+  x.lineWidth = 5; x.lineCap = "round"; x.strokeStyle = "rgba(255,255,255,0.55)"; x.stroke();
   return cv;
 }
 function buildMarbles(){
@@ -905,8 +982,25 @@ window.addEventListener("keyup", (e)=>{
 /* =================================================================
    6. 게임 시작 · 루프
    ================================================================= */
+const MAX_PLAY_COUNT = 2; // 한 번 방문에서 연속으로 플레이 가능한 최대 횟수 (쉬움·보통 합쳐서)
+let playCount = 0;
+// 게임을 새로 시작할 때(처음 시작 또는 다시하기) 호출. 횟수를 초과하면 안내 화면으로 전환하고 false 반환
+function tryBeginPlay(){
+  playCount++;
+  if(playCount > MAX_PLAY_COUNT){
+    running = false; gameOver = false;
+    cancelAnimationFrame(rafId);
+    hideOverlay();
+    $("start-screen").classList.add("hidden");
+    $("game-wrap").classList.add("hidden");
+    $("limit-screen").classList.remove("hidden");
+    return false;
+  }
+  return true;
+}
 function startGame(m){
   if(!spritesReady) return;
+  if(!tryBeginPlay()) return;
   mode = m; score = 0; gameOver = false;
   ePtr = null; nPtr = null;
   $("start-screen").classList.add("hidden");
@@ -966,9 +1060,11 @@ $("ov-home").addEventListener("click", toStartScreen);
 loadAllSprites(()=>{
   $("start-btn").disabled = false;
   const txt = drawnKinds > 0
-    ? `내가 그린 동물 ${drawnKinds}종 + 기본 동물로 놀아요!`
-    : "기본 동물로 놀아요. 그리면 내 그림이 게임에 나와요!";
+    ? `${SIZE_LABEL} · 내가 그린 동물 ${drawnKinds}종이 먼저 나와요! (나머지는 기본 동물)`
+    : `${SIZE_LABEL} · 기본 동물로 놀아요. 그림을 그리면 내 그림이 게임에 나와요!`;
   $("sprite-msg").textContent = txt;
+  const badge = $("my-badge");
+  if(badge && drawnKinds > 0){ badge.textContent = `내 그림 ${drawnKinds}종`; badge.classList.remove("hidden"); }
   if(mode === "easy") updateNextPreview();
 });
 

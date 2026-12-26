@@ -4,7 +4,7 @@
 기존 `pixelart-xmas-lite/`, `pixelart-v3-1/`, `greeting-card/` 는 건드리지 않았습니다.
 
 ## 구성 파일
-- `index.html` : 입장 화면 + 16×16 그리기 에디터 (약 26KB)
+- `index.html` : 입장 화면 + 16×16 그리기 에디터 (약 27KB)
 - `game.html` : 초경량 미니게임 — **쉬움(3개 톡 퍼즐)** / **보통(합치기 수박게임)**
 - `guides/` : 16×16 초급 가이드 12종 (`16_rat.png` … `16_pig.png`, 512×512 RGBA 투명)
   - 기존 8종: `pixelart-v3-1/guides/zodiac/` 에서 복사 (pig, snake, tiger, hen, dog, horse, lamb, monkey)

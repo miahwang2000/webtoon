@@ -8,9 +8,11 @@
 <!--
   열두 동물(12지신) 픽셀아트 — 저사양 7인치 태블릿용 경량판
   -----------------------------------------------------------
-  - 이 파일 + game.html + guides/ 폴더만 있으면 실행됩니다(외부 CDN 없음).
+  - 이 파일 + game.html + guides/ + icons/ 폴더만 있으면 실행됩니다(외부 CDN 없음).
+  - 왼쪽 도구 막대 · 오른쪽 팔레트 패널(접기/펼치기) · 팔레트 13색 + 무지개 색 고르기 · 메뉴 구성은
+    pixelart-xmas-lite 와 똑같이 맞췄습니다.
   - 16×16 칸(초급) 12동물: 쥐·소·호랑이·토끼·용·뱀·말·양·원숭이·닭·개·돼지
-  - 저장: localStorage (학교·반·이름별 / 동물별 16×16 픽셀 배열)
+  - 저장: localStorage (학교·반·이름별 / 동물별 16×16 픽셀 배열) 키 pzodiac_v1::{학교}::{반}::{이름}
   - PNG 저장: 버튼을 누를 때만 1회, 투명 배경 512×512(한 칸 32px) PNG로 내보내기
   - 게임: game.html (쉬움=3개 톡 퍼즐 / 보통=합치기 수박게임)
 
@@ -22,8 +24,8 @@
 -->
 <style>
 :root{
-  --paper:#fbf7ee; --ink:#2c2a26; --accent:#ff8a3d; --accent2:#2f9e6e; --accent3:#5b7fd1;
-  --panel:#fff; --line:#2c2a26; --danger:#e0524a; --soft:#efe7d4;
+  --paper:#fbf7ee; --ink:#2c2a26; --accent:#ff8a3d; --accent2:#3ec6a8; --accent3:#5b7fd1;
+  --panel:#fff; --line:#2c2a26; --danger:#e0524a;
 }
 *{ box-sizing:border-box; }
 html, body{
@@ -31,9 +33,9 @@ html, body{
   -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;
   -webkit-tap-highlight-color:transparent;
 }
-input, select{ -webkit-user-select:text; user-select:text; font-family:inherit; }
+input, select{ -webkit-user-select:text; user-select:text; }
 body{
-  font-family:'Segoe UI','Malgun Gothic','Noto Sans KR',sans-serif; color:var(--ink);
+  font-family:'Segoe UI','Malgun Gothic',sans-serif; color:var(--ink);
   background:var(--paper); overflow:hidden;
 }
 button{
@@ -46,52 +48,64 @@ button:disabled{ opacity:.4; box-shadow:none; }
 button.accent{ background:var(--accent); color:#fff; }
 button.accent2{ background:var(--accent2); color:#fff; }
 button.toggled{ background:var(--ink); color:#fff; }
-select, input[type=text]{
-  font-size:16px; padding:8px 10px; border:2px solid var(--line); border-radius:6px; width:100%;
+input[type=text], select{
+  font-family:inherit; font-size:16px; padding:8px 10px; border:2px solid var(--line); border-radius:6px; width:100%;
 }
 .hidden{ display:none !important; }
 
-/* ---------- 입장 화면 ---------- */
-#entry-screen{
-  position:fixed; inset:0; z-index:50; display:flex; align-items:center; justify-content:center;
-  padding:8px; overflow-y:auto;
-  background:var(--paper);
-}
+/* 시작 화면 */
+#entry-screen{ position:fixed; inset:0; display:flex; align-items:center; justify-content:center; overflow-y:auto; z-index:50; padding:8px; background:var(--paper); }
 .entry-card{
-  background:var(--panel); border:3px solid var(--line); border-radius:14px;
-  box-shadow:6px 6px 0 var(--line); padding:20px 28px; width:min(340px,94vw); text-align:center; margin:auto;
+  background:var(--panel); border:3px solid var(--line); border-radius:14px; box-shadow:6px 6px 0 var(--line);
+  padding:22px 30px; width:min(360px,94vw); text-align:center; margin:auto;
 }
-.entry-card .logo{ font-size:38px; line-height:1; }
-.entry-card h1{ font-size:24px; margin:6px 0 2px; }
-.entry-card .sub{ font-size:13px; color:#8a8377; margin:0 0 4px; }
+.entry-card h1{ font-size:24px; margin:0 0 2px; }
+.entry-card .sub{ font-size:13px; color:#8a8377; margin-bottom:6px; }
 .entry-card label{ display:block; text-align:left; font-size:13px; font-weight:700; margin:10px 0 4px; }
-.entry-card .big{ width:100%; margin-top:14px; font-size:17px; padding:10px; }
+.entry-card .start-btn{ width:100%; margin-top:16px; font-size:17px; padding:10px; }
 
-/* ---------- 앱 화면 ---------- */
+/* 모달 공통 */
+.modal-backdrop{ position:fixed; inset:0; background:rgba(44,42,38,.55); display:flex; align-items:center; justify-content:center; z-index:60; }
+.modal-card{
+  background:var(--panel); border:3px solid var(--line); border-radius:14px; box-shadow:6px 6px 0 var(--line);
+  padding:18px 20px; width:min(520px,94vw); max-height:94vh; overflow-y:auto; text-align:center;
+}
+.modal-card h2{ margin:0 0 10px; font-size:18px; }
+#guide-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+.gtile{
+  position:relative; border:3px solid var(--line); border-radius:10px; background:#fff; padding:4px 4px 0;
+  box-shadow:2px 2px 0 var(--line); min-height:0;
+}
+.gtile img{ width:100%; aspect-ratio:1/1; object-fit:contain; image-rendering:pixelated; background:#f3efe6; display:block; border-radius:4px; }
+.gtile .nm{ font-size:13px; padding:3px 0 4px; }
+.gtile.sel{ outline:4px solid var(--accent); }
+.gtile .used{ position:absolute; top:2px; right:4px; font-size:13px; color:#1d7a45; }
+
+/* 앱 화면 (7인치 가로: 위 48px 고정, 가운데가 그림 칸) */
 #app-screen{ display:none; height:100vh; height:100dvh; flex-direction:column; }
 #app-screen.active{ display:flex; }
-
 .topbar{
-  height:50px; flex:0 0 auto; display:flex; align-items:center; gap:6px; padding:0 8px;
+  height:48px; flex:0 0 auto; display:flex; align-items:center; gap:6px; padding:2px 8px;
   background:var(--panel); border-bottom:3px solid var(--line);
 }
-#who-label{ font-size:13px; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
-.topbar .spacer{ flex:1; min-width:4px; }
-#save-ind{ font-size:11px; color:#2c9b6b; width:46px; flex:0 0 auto; text-align:right; }
 .topbar button{ min-height:40px; padding:4px 10px; font-size:14px; white-space:nowrap; }
+#who-label{ font-size:12px; font-weight:700; max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.topbar .spacer{ flex:1; min-width:4px; }
+#save-indicator{ font-size:11px; color:#2c9b6b; width:48px; flex:0 0 auto; text-align:right; }
+#menu-pop{ position:fixed; top:50px; right:6px; z-index:70; background:#fff; border:3px solid var(--line); border-radius:10px; padding:8px; display:flex; flex-direction:column; gap:8px; box-shadow:4px 4px 0 var(--line); }
 
-/* 동물 선택 스트립 */
+/* 12동물 스트립 */
 .strip{
   flex:0 0 auto; display:flex; gap:6px; padding:6px 8px; overflow-x:auto;
   background:var(--panel); border-bottom:3px solid var(--line);
 }
 .abtn{
-  position:relative; flex:0 0 auto; width:52px; padding:3px 3px 2px; min-height:0; box-shadow:none;
-  border:2px solid var(--line); border-radius:8px; background:#fff;
+  position:relative; flex:0 0 auto; width:54px; padding:3px 3px 2px; min-height:0;
+  box-shadow:2px 2px 0 var(--line); border:2px solid var(--line); border-radius:10px; background:#fff;
 }
 .abtn img{ width:100%; aspect-ratio:1/1; object-fit:contain; display:block; image-rendering:pixelated; background:#f3efe6; border-radius:4px; pointer-events:none; }
 .abtn .nm{ display:block; font-size:11px; line-height:1.3; font-weight:700; text-align:center; white-space:nowrap; }
-.abtn.sel{ outline:3px solid var(--accent); outline-offset:0; background:#fff3e0; }
+.abtn.sel{ outline:4px solid var(--accent); outline-offset:0; }
 .abtn .badge{
   display:none; position:absolute; top:-6px; right:-6px; width:20px; height:20px; border-radius:50%;
   background:var(--accent2); color:#fff; font-size:12px; line-height:16px; text-align:center;
@@ -100,60 +114,53 @@ select, input[type=text]{
 .abtn.done .badge{ display:block; }
 
 .main-area{ flex:1; min-height:0; display:flex; }
-.tools{
-  flex:0 0 58px; display:flex; flex-direction:column; gap:6px; padding:6px; overflow-y:auto;
-  background:var(--panel); border-right:3px solid var(--line);
-}
-.tools button{ width:46px; height:46px; min-height:0; padding:0; font-size:20px; }
-#canvas-area{
-  flex:1; min-width:0; display:flex; align-items:center; justify-content:center;
-  background:var(--soft); overflow:hidden; touch-action:none; padding:4px;
-}
-#canvas-stack{ position:relative; background:#fff; flex:0 0 auto; }
+.side-tools{ flex:0 0 58px; display:flex; flex-direction:column; gap:6px; padding:6px; overflow-y:auto; background:var(--panel); border-right:3px solid var(--line); }
+.side-tools button{ width:46px; height:46px; padding:0; font-size:20px; }
+#canvas-area{ flex:1; min-width:0; overflow:auto; display:flex; background:#eee8d8; touch-action:none; }
+#canvas-stack{ position:relative; margin:auto; flex:0 0 auto; background:#fff; }
 #canvas-stack canvas{ position:absolute; left:0; top:0; display:block; }
 #draw-canvas{ touch-action:none; }
-.palette{
-  flex:0 0 136px; padding:6px; overflow-y:auto; background:var(--panel); border-left:3px solid var(--line);
-  display:flex; flex-direction:column; gap:8px;
-}
-#swatch-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:5px; }
-.swatch{ height:30px; border:2px solid var(--line); border-radius:6px; padding:0; min-height:0; box-shadow:none; }
-.swatch.sel{ outline:3px solid var(--accent); outline-offset:0; }
-.palette label{ display:block; font-size:11px; font-weight:700; color:#6b6357; text-align:center; }
-.palette input[type=color]{ width:100%; height:36px; padding:0; border:2px solid var(--line); border-radius:6px; background:#fff; }
-.palette input[type=range]{ width:100%; }
 
-/* 모달 */
-.modal-backdrop{ position:fixed; inset:0; background:rgba(44,42,38,.55); display:flex; align-items:center; justify-content:center; z-index:60; }
-.modal-card{
-  background:var(--panel); border:3px solid var(--line); border-radius:14px; box-shadow:6px 6px 0 var(--line);
-  padding:18px 20px; width:min(320px,92vw); text-align:center;
+/* 오른쪽 팔레트 패널 — pixelart-xmas-lite 와 같은 3열 스와치 + 무지개 색 고르기, 접기/펼치기 가능 */
+#palette-panel{
+  flex:0 0 128px; padding:0; overflow:hidden; background:var(--panel); border-left:3px solid var(--line);
+  display:flex; flex-direction:column; transition:flex-basis .2s ease;
 }
-.modal-card .msg{ font-size:15px; line-height:1.6; margin-bottom:14px; }
-.modal-card .row{ display:flex; gap:10px; }
-.modal-card .row button{ flex:1; }
+#palette-panel.collapsed{ flex-basis:40px; }
+.palette-toggle{
+  width:100%; flex:0 0 auto; min-height:36px; padding:4px 0; font-size:15px;
+  border:none; border-bottom:2px solid var(--line); border-radius:0; box-shadow:none; background:var(--panel);
+}
+.palette-panel-inner{ flex:1; min-height:0; overflow-y:auto; padding:6px; display:flex; flex-direction:column; gap:6px; }
+#palette-panel.collapsed .palette-panel-inner{ display:none; }
+#swatch-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:5px; }
+.swatch{ height:36px; border:2px solid var(--line); border-radius:6px; padding:0; min-height:0; box-shadow:none; }
+.swatch.sel{ outline:4px solid var(--accent); outline-offset:0; }
+#palette-panel button.pbtn{ font-size:12px; padding:4px 2px; }
+.tool-icon{ width:28px; height:28px; object-fit:contain; display:block; margin:0 auto; pointer-events:none; }
+.rainbow-picker-btn{
+  width:44px; height:44px; border-radius:10px; padding:0; min-height:0; align-self:center;
+  background:conic-gradient(from 0deg, #ff3b3b, #ff9a3d, #ffe23d, #6bdc5a, #3ddbc7, #3d8bff, #a35dff, #ff3b3b);
+}
+.color-popup{ background:var(--panel); border:3px solid var(--line); border-radius:14px; box-shadow:5px 5px 0 var(--line); padding:16px; width:260px; text-align:center; }
+#sv-canvas{ display:block; margin:0 auto; border-radius:8px; border:2px solid var(--line); touch-action:none; }
+#hue-canvas{ display:block; margin:10px auto 0; border-radius:8px; border:2px solid var(--line); touch-action:none; }
+.color-popup-footer{ display:flex; align-items:center; gap:10px; margin-top:12px; }
+#color-preview-swatch{ width:34px; height:34px; border-radius:50%; border:2px solid var(--line); flex-shrink:0; }
+#rgb-readout{ font-size:12px; flex:1; text-align:left; color:#5b5648; }
 
-.toast{
-  position:fixed; bottom:18px; left:50%; transform:translateX(-50%);
-  background:var(--ink); color:#fff; padding:10px 18px; border-radius:10px; font-weight:700;
-  z-index:100; display:none; max-width:90vw; font-size:14px; text-align:center;
-}
+.toast{ position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 18px; border-radius:10px; font-weight:700; z-index:100; display:none; max-width:90vw; font-size:14px; text-align:center; }
 .toast.show{ display:block; }
-
-@media (max-width:760px){
-  .palette{ flex-basis:118px; }
-  #who-label{ display:none; }
-}
+@media (max-width:760px){ #who-label{ display:none; } }
 </style>
 </head>
 <body>
 
-<!-- ===================== 입장 화면 ===================== -->
+<!-- ===================== 시작 화면 ===================== -->
 <div id="entry-screen">
   <div class="entry-card">
-    <div class="logo" aria-hidden="true">🐮</div>
-    <h1>열두 동물 픽셀아트</h1>
-    <p class="sub">12띠 동물을 16×16 칸에 그려요</p>
+    <h1>🐮 열두 동물 픽셀아트</h1>
+    <div class="sub">12띠 동물을 16×16 칸에 그려요</div>
     <label for="in-school">학교</label>
     <select id="in-school">
       <option value="">학교를 선택하세요</option>
@@ -170,7 +177,40 @@ select, input[type=text]{
     </select>
     <label for="in-name">이름</label>
     <input type="text" id="in-name" placeholder="예: 김민준" maxlength="10" autocomplete="off">
-    <button class="accent big" id="start-btn">🎨 그리기 시작</button>
+    <button class="accent start-btn" id="start-btn">🎨 그리기 시작</button>
+  </div>
+</div>
+
+<!-- 가이드(동물) 고르기 -->
+<div class="modal-backdrop hidden" id="guide-modal">
+  <div class="modal-card">
+    <h2 id="guide-title">어떤 동물을 그릴까요?</h2>
+    <div id="guide-grid"></div>
+    <button id="guide-close" class="accent" style="width:100%;margin-top:12px;">✓ 이걸로 그릴래요</button>
+  </div>
+</div>
+
+<!-- 확인창 -->
+<div class="modal-backdrop hidden" id="custom-confirm-modal">
+  <div class="modal-card" style="width:300px;">
+    <div id="custom-confirm-message" style="font-size:15px; line-height:1.6; margin-bottom:14px;"></div>
+    <div style="display:flex; gap:10px;">
+      <button id="custom-confirm-cancel" style="flex:1;">취소</button>
+      <button id="custom-confirm-ok" class="accent" style="flex:1;">확인</button>
+    </div>
+  </div>
+</div>
+
+<!-- 무지개색: 원하는 색을 직접 고르는 작은 팝업 -->
+<div class="modal-backdrop hidden" id="color-popup-backdrop">
+  <div class="color-popup" id="color-popup">
+    <canvas id="sv-canvas" width="220" height="150"></canvas>
+    <canvas id="hue-canvas" width="220" height="18"></canvas>
+    <div class="color-popup-footer">
+      <div id="color-preview-swatch"></div>
+      <div id="rgb-readout">255, 138, 61</div>
+      <button id="color-popup-close" title="선택 완료">✓ 완료</button>
+    </div>
   </div>
 </div>
 
@@ -179,47 +219,44 @@ select, input[type=text]{
   <div class="topbar">
     <span id="who-label"></span>
     <span class="spacer"></span>
-    <span id="save-ind"></span>
+    <span id="save-indicator"></span>
     <button id="png-btn" class="accent2">🖼 PNG 저장</button>
     <button id="game-btn" class="accent">🎮 게임하기</button>
+    <button id="menu-btn" title="메뉴">⋯</button>
+  </div>
+  <div id="menu-pop" class="hidden">
+    <button id="new-btn">🆕 새 작품</button>
+    <button id="clear-btn">🗑 이 그림 지우기</button>
+    <button id="fullscreen-btn">⛶ 전체화면</button>
   </div>
 
   <div class="strip" id="animal-strip" aria-label="그릴 동물 고르기"></div>
 
   <div class="main-area">
-    <div class="tools">
-      <button id="tool-pencil" class="toggled" title="연필" aria-label="연필">✏️</button>
-      <button id="tool-fill" title="채우기" aria-label="채우기">🪣</button>
-      <button id="tool-eraser" title="지우개" aria-label="지우개">🧽</button>
-      <button id="undo-btn" title="되돌리기" aria-label="되돌리기">↩️</button>
-      <button id="clear-btn" title="전체 지우기" aria-label="전체 지우기">🗑️</button>
-      <button id="guide-toggle" class="toggled" title="가이드 켜기/끄기" aria-label="가이드 켜기/끄기">👁️</button>
+    <div class="side-tools">
+      <button id="tool-pencil" class="toggled" title="연필">✏️</button>
+      <button id="tool-fill" title="채우기"><img class="tool-icon" src="icons/fill.png" alt="채우기"></button>
+      <button id="tool-eraser" title="지우개"><img class="tool-icon" src="icons/eraser.png" alt="지우개"></button>
+      <button id="undo-btn" title="되돌리기">↩️</button>
+      <button id="redo-btn" title="다시 하기">↪️</button>
+      <button id="zoom-in-btn" title="확대"><img class="tool-icon" src="icons/zoom-in.png" alt="확대"></button>
+      <button id="zoom-out-btn" title="축소"><img class="tool-icon" src="icons/zoom-out.png" alt="축소"></button>
+      <button id="tool-pan" title="손바닥 (그림 옮기기)">✋</button>
     </div>
-
     <div id="canvas-area">
       <div id="canvas-stack">
         <canvas id="bg-canvas"></canvas>
         <canvas id="draw-canvas"></canvas>
       </div>
     </div>
-
-    <div class="palette">
-      <div id="swatch-grid"></div>
-      <label for="custom-color">직접 고르기</label>
-      <input type="color" id="custom-color" value="#e74c3c">
-      <label for="guide-opacity">가이드 진하기</label>
-      <input type="range" id="guide-opacity" min="10" max="70" value="35">
-    </div>
-  </div>
-</div>
-
-<!-- 확인창 -->
-<div class="modal-backdrop hidden" id="confirm-modal">
-  <div class="modal-card">
-    <div class="msg" id="confirm-msg">지금 그림을 전부 지울까요?</div>
-    <div class="row">
-      <button id="confirm-cancel">취소</button>
-      <button id="confirm-ok" class="accent">확인</button>
+    <div id="palette-panel">
+      <button class="palette-toggle" id="palette-toggle-btn" title="접기/펼치기" aria-label="오른쪽 메뉴 접기/펼치기">▶</button>
+      <div class="palette-panel-inner">
+        <div id="swatch-grid"></div>
+        <button class="rainbow-picker-btn" id="rainbow-picker-btn" title="무지개색 (원하는 색 고르기)"></button>
+        <button class="pbtn" id="guide-pick-btn">🖼 가이드<br>바꾸기</button>
+        <button class="pbtn toggled" id="guide-toggle-btn">👁 가이드 켬</button>
+      </div>
     </div>
   </div>
 </div>
@@ -258,13 +295,16 @@ const ANIMALS = [
 ];
 function guideSrc(id){ return `guides/${SIZES[SIZE].filePrefix}${id}.png`; }
 
-// 12동물에 쓰인 색 + 그리기용 색 (16색)
+// pixelart-xmas-lite 와 똑같은 13색 고정(흰색 포함) 팔레트 + 무지개 버튼으로 원하는 색을 직접 고를 수 있음
 const PALETTE = [
-  "#000000", "#ffffff", "#9e9e9e", "#8b5a2b",
-  "#ad6b2c", "#ecb051", "#ffcc99", "#ffa8a8",
-  "#fd9c92", "#e74c3c", "#f39c12", "#f1c40f",
-  "#6ccc2e", "#2ecc71", "#3498db", "#9b59b6"
+  "#000000", "#888888", "#ffcc99", "#8b5a2b",
+  "#e74c3c", "#f39c12", "#f1c40f", "#2ecc71",
+  "#3ec6a8", "#3498db", "#2c3e50", "#9b59b6",
+  "#ffffff"
 ];
+const ZOOM_STEPS = [0.6, 0.8, 1, 1.25, 1.5, 2, 2.5, 3, 4]; // 1 = 화면에 꽉 차는 크기
+const ZOOM_HOME = 2;
+const GUIDE_ALPHA = 0.3;
 
 const PROFILE_KEY = "pzodiac_v1_profile";
 function projectKey(school, cls, name){ return `pzodiac_v1::${school}::${cls}::${name}`; }
@@ -272,32 +312,29 @@ function projectKey(school, cls, name){ return `pzodiac_v1::${school}::${cls}::$
 /* ===== 1. 상태 ===== */
 let project = null;        // { v:1, school, cls, name, boards:{"16":{rat:[...256]}}, sel:{"16":"rat"}, updatedAt }
 let sel = "rat";           // 지금 그리는 동물 id
-let tool = "pencil";       // pencil | fill | eraser
-let color = "#000000";
+let tool = "pencil";       // pencil | fill | eraser | pan
+let color = PALETTE[0];
 let guideOn = true;
-let guideOpacity = 0.35;
-let history = [];
+let history = [], redoStack = [];
+let zoomIdx = ZOOM_HOME, cell = 16, pxSize = GRID * cell;
+let strokeChanged = false;
 
 const $ = (id)=> document.getElementById(id);
 const bg = $("bg-canvas"), draw = $("draw-canvas");
 const bctx = bg.getContext("2d"), dctx = draw.getContext("2d");
-let cell = 26, pxSize = GRID * cell;
 const guideImgs = {};      // id → Image
-let guideError = {};
+const guideError = {};
 
 /* ===== 2. 작은 도우미 ===== */
 function showToast(msg, ms){
   const t = $("toast"); t.textContent = msg; t.classList.add("show");
-  clearTimeout(showToast._t); showToast._t = setTimeout(()=> t.classList.remove("show"), ms || 2200);
+  clearTimeout(showToast._t); showToast._t = setTimeout(()=> t.classList.remove("show"), ms || 2400);
 }
-function showConfirm(msg, onOk){
-  const m = $("confirm-modal");
-  $("confirm-msg").textContent = msg;
-  m.classList.remove("hidden");
-  const ok = $("confirm-ok"), no = $("confirm-cancel");
-  function close(){ m.classList.add("hidden"); ok.onclick = no.onclick = null; }
-  ok.onclick = ()=>{ close(); onOk(); };
-  no.onclick = close;
+function showConfirm(message, onOk){
+  const m = $("custom-confirm-modal"), ok = $("custom-confirm-ok"), no = $("custom-confirm-cancel");
+  $("custom-confirm-message").textContent = message; m.classList.remove("hidden");
+  function done(){ m.classList.add("hidden"); ok.onclick = no.onclick = null; }
+  ok.onclick = ()=>{ done(); onOk(); }; no.onclick = done;
 }
 function animalById(id){ return ANIMALS.find(a=> a.id === id) || ANIMALS[0]; }
 
@@ -305,9 +342,7 @@ function animalById(id){ return ANIMALS.find(a=> a.id === id) || ANIMALS[0]; }
 function boards(){ return project.boards[SIZE]; }
 function pixels(id){
   const b = boards();
-  if(!Array.isArray(b[id]) || b[id].length !== GRID*GRID){
-    b[id] = new Array(GRID*GRID).fill(null);
-  }
+  if(!Array.isArray(b[id]) || b[id].length !== GRID*GRID) b[id] = new Array(GRID*GRID).fill(null);
   return b[id];
 }
 function hasFilled(arr){
@@ -339,20 +374,26 @@ function saveNow(){
     for(const a of ANIMALS){ if(b[a.id] && !hasFilled(b[a.id])) delete b[a.id]; } // 빈 동물은 저장하지 않음
     project.sel[SIZE] = sel; project.updatedAt = Date.now();
     localStorage.setItem(projectKey(project.school, project.cls, project.name), JSON.stringify(project));
-    $("save-ind").textContent = "✓ 저장";
-  }catch(e){ $("save-ind").textContent = "⚠ 실패"; }
+    $("save-indicator").textContent = "✓ 저장";
+  }catch(e){ $("save-indicator").textContent = "⚠ 저장실패"; }
 }
 function scheduleSave(){
-  pendingSave = true; $("save-ind").textContent = "…";
-  clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 400);
+  pendingSave = true; $("save-indicator").textContent = "…";
+  clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 500);
 }
-function flushSave(){ if(pendingSave) saveNow(); }
+function flushSave(){ if(pendingSave && project) saveNow(); }
 window.addEventListener("pagehide", flushSave);
 window.addEventListener("beforeunload", flushSave);
 document.addEventListener("visibilitychange", ()=>{ if(document.hidden) flushSave(); });
 document.addEventListener("contextmenu", (e)=> e.preventDefault());
 
 /* ===== 4. 입장 화면 ===== */
+function enterKiosk(){
+  try{
+    if(window.ClassroomInputGuard && typeof window.ClassroomInputGuard.enterKioskMode === "function") window.ClassroomInputGuard.enterKioskMode();
+    else if(document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{});
+  }catch(e){}
+}
 function saveProfile(school, cls, name){
   try{ localStorage.setItem(PROFILE_KEY, JSON.stringify({ school, cls, name })); }catch(e){}
 }
@@ -378,11 +419,14 @@ function enterApp(school, cls, name){
   $("who-label").textContent = `${school}${cls ? " · " + cls : ""} · ${name}`;
   $("entry-screen").classList.add("hidden");
   $("app-screen").classList.add("active");
+  history = []; redoStack = [];
+  zoomIdx = ZOOM_HOME;
   buildStrip();
   buildPalette();
   loadGuide(sel);
   layout();
   updateAll();
+  scheduleSave();
 }
 
 /* ===== 5. 동물 스트립 ===== */
@@ -390,7 +434,7 @@ function buildStrip(){
   const strip = $("animal-strip"); strip.innerHTML = "";
   ANIMALS.forEach(a=>{
     const b = document.createElement("button");
-    b.className = "abtn"; b.dataset.id = a.id; b.type = "button";
+    b.className = "abtn"; b.dataset.id = a.id; b.type = "button"; b.title = a.name;
     b.innerHTML = `<img src="${guideSrc(a.id)}" alt="${a.name}" draggable="false"><span class="nm">${a.name}</span><span class="badge">✓</span>`;
     b.addEventListener("click", ()=> selectAnimal(a.id));
     strip.appendChild(b);
@@ -408,7 +452,7 @@ function selectAnimal(id){
   if(id === sel) return;
   flushSave();
   sel = id;
-  history = [];
+  history = []; redoStack = [];
   loadGuide(sel);
   updateAll();
   scheduleSave();
@@ -419,61 +463,119 @@ function buildPalette(){
   const g = $("swatch-grid"); g.innerHTML = "";
   PALETTE.forEach(c=>{
     const b = document.createElement("button");
-    b.className = "swatch" + (c.toLowerCase() === color.toLowerCase() ? " sel" : "");
-    b.style.background = c; b.title = c; b.type = "button"; b.dataset.color = c;
+    b.className = "swatch" + (c === color ? " sel" : ""); b.style.background = c; b.title = c; b.type = "button";
     b.addEventListener("click", ()=>{
-      color = c; if(tool === "eraser") tool = "pencil";
-      $("custom-color").value = /^#[0-9a-f]{6}$/i.test(c) ? c : "#e74c3c";
-      updateTools();
+      color = c; if(tool !== "fill") tool = "pencil"; // 채우기 도구는 색만 바꾸고 유지
+      g.querySelectorAll(".swatch").forEach(s=> s.classList.toggle("sel", s === b)); updateTools();
     });
     g.appendChild(b);
   });
 }
-$("custom-color").addEventListener("input", (e)=>{
-  color = e.target.value;
-  if(tool === "eraser") tool = "pencil";
-  updateTools();
-});
 function updateTools(){
   $("tool-pencil").classList.toggle("toggled", tool === "pencil");
   $("tool-fill").classList.toggle("toggled", tool === "fill");
   $("tool-eraser").classList.toggle("toggled", tool === "eraser");
-  $("guide-toggle").classList.toggle("toggled", guideOn);
-  $("guide-toggle").textContent = guideOn ? "👁️" : "🙈";
-  document.querySelectorAll(".swatch").forEach(s=>{
-    s.classList.toggle("sel", (s.dataset.color || "").toLowerCase() === color.toLowerCase());
-  });
+  $("tool-pan").classList.toggle("toggled", tool === "pan");
+  $("zoom-in-btn").disabled = zoomIdx >= ZOOM_STEPS.length - 1;
+  $("zoom-out-btn").disabled = zoomIdx <= 0;
+  const gt = $("guide-toggle-btn");
+  gt.textContent = guideOn ? "👁 가이드 켬" : "👁 가이드 끔";
+  gt.classList.toggle("toggled", guideOn);
 }
 $("tool-pencil").onclick = ()=>{ tool = "pencil"; updateTools(); };
 $("tool-fill").onclick   = ()=>{ tool = "fill"; updateTools(); };
 $("tool-eraser").onclick = ()=>{ tool = "eraser"; updateTools(); };
-$("guide-toggle").onclick = ()=>{ guideOn = !guideOn; updateTools(); drawBg(); };
-$("guide-opacity").addEventListener("input", (e)=>{
-  guideOpacity = parseInt(e.target.value, 10) / 100;
-  drawBg();
-});
+$("tool-pan").onclick    = ()=>{ tool = "pan"; updateTools(); };
 
-/* ===== 7. 캔버스 ===== */
+/* 확대/축소: 보던 가운데 위치를 유지하면서 배율만 바꿈 (확대·축소는 각각 별도 버튼) */
+function setZoom(idx){
+  idx = Math.max(0, Math.min(ZOOM_STEPS.length - 1, idx)); if(idx === zoomIdx) return;
+  const ar = $("canvas-area"), oldW = pxSize;
+  const fx = oldW ? (ar.scrollLeft + ar.clientWidth / 2) / oldW : 0.5;
+  const fy = oldW ? (ar.scrollTop + ar.clientHeight / 2) / oldW : 0.5;
+  zoomIdx = idx; layout(); updateTools();
+  const nw = pxSize; ar.scrollLeft = fx * nw - ar.clientWidth / 2; ar.scrollTop = fy * nw - ar.clientHeight / 2;
+}
+$("zoom-in-btn").onclick = ()=> setZoom(zoomIdx + 1);
+$("zoom-out-btn").onclick = ()=> setZoom(zoomIdx - 1);
+
+/* ===== 무지개 색상 팝업 (원하는 색을 직접 고름) ===== */
+const svCanvas = $("sv-canvas"), hueCanvas = $("hue-canvas"), svCtx = svCanvas.getContext("2d"), hueCtx = hueCanvas.getContext("2d");
+let pickerHue = 20, pickerSat = 76, pickerVal = 100, svDragging = false, hueDragging = false;
+function hsvToRgb(h,s,v){
+  s/=100; v/=100; const c = v*s, x = c*(1-Math.abs((h/60)%2-1)), m = v-c; let r,g,b;
+  if(h<60){ r=c;g=x;b=0; } else if(h<120){ r=x;g=c;b=0; } else if(h<180){ r=0;g=c;b=x; }
+  else if(h<240){ r=0;g=x;b=c; } else if(h<300){ r=x;g=0;b=c; } else { r=c;g=0;b=x; }
+  return [Math.round((r+m)*255), Math.round((g+m)*255), Math.round((b+m)*255)];
+}
+function rgbToHsv(r,g,b){
+  r/=255; g/=255; b/=255; const max=Math.max(r,g,b), min=Math.min(r,g,b), d=max-min; let h=0;
+  if(d!==0){ if(max===r) h=60*(((g-b)/d)%6); else if(max===g) h=60*((b-r)/d+2); else h=60*((r-g)/d+4); }
+  if(h<0) h+=360; return [h, (max===0?0:d/max)*100, max*100];
+}
+function rgbToHex(r,g,b){ return "#" + [r,g,b].map(v=>v.toString(16).padStart(2,"0")).join(""); }
+function hexToRgbArr(hex){ hex = hex.replace("#",""); if(hex.length===3) hex = hex.split("").map(c=>c+c).join(""); const n = parseInt(hex,16); return [(n>>16)&255,(n>>8)&255,n&255]; }
+function drawHueCanvas(){
+  const w = hueCanvas.width, h = hueCanvas.height; hueCtx.clearRect(0,0,w,h);
+  const gr = hueCtx.createLinearGradient(0,0,w,0); for(let i=0;i<=6;i++) gr.addColorStop(i/6, `hsl(${i*60},100%,50%)`);
+  hueCtx.fillStyle = gr; hueCtx.fillRect(0,0,w,h);
+  const x = (pickerHue/360)*w;
+  hueCtx.strokeStyle = "#fff"; hueCtx.lineWidth = 3; hueCtx.beginPath(); hueCtx.moveTo(x,0); hueCtx.lineTo(x,h); hueCtx.stroke();
+  hueCtx.strokeStyle = "#000"; hueCtx.lineWidth = 1; hueCtx.beginPath(); hueCtx.moveTo(x,0); hueCtx.lineTo(x,h); hueCtx.stroke();
+}
+function drawSvCanvas(){
+  const w = svCanvas.width, h = svCanvas.height, [hr,hg,hb] = hsvToRgb(pickerHue,100,100);
+  svCtx.fillStyle = `rgb(${hr},${hg},${hb})`; svCtx.fillRect(0,0,w,h);
+  const wg = svCtx.createLinearGradient(0,0,w,0); wg.addColorStop(0,"rgba(255,255,255,1)"); wg.addColorStop(1,"rgba(255,255,255,0)");
+  svCtx.fillStyle = wg; svCtx.fillRect(0,0,w,h);
+  const bgr = svCtx.createLinearGradient(0,0,0,h); bgr.addColorStop(0,"rgba(0,0,0,0)"); bgr.addColorStop(1,"rgba(0,0,0,1)");
+  svCtx.fillStyle = bgr; svCtx.fillRect(0,0,w,h);
+  const cx = (pickerSat/100)*w, cy = (1-pickerVal/100)*h;
+  svCtx.beginPath(); svCtx.arc(cx,cy,7,0,Math.PI*2);
+  svCtx.strokeStyle = "#fff"; svCtx.lineWidth = 3; svCtx.stroke(); svCtx.strokeStyle = "#000"; svCtx.lineWidth = 1; svCtx.stroke();
+}
+function updatePickerColor(){
+  const [r,g,b] = hsvToRgb(pickerHue,pickerSat,pickerVal), hex = rgbToHex(r,g,b);
+  color = hex; if(tool !== "fill") tool = "pencil"; updateTools();
+  document.querySelectorAll(".swatch").forEach(x=> x.classList.remove("sel"));
+  $("color-preview-swatch").style.background = hex; $("rgb-readout").textContent = `${r}, ${g}, ${b}`;
+}
+function svPoint(e){ const r = svCanvas.getBoundingClientRect(); pickerSat = Math.max(0,Math.min(r.width,e.clientX-r.left))/r.width*100; pickerVal = 100 - Math.max(0,Math.min(r.height,e.clientY-r.top))/r.height*100; }
+function huePoint(e){ const r = hueCanvas.getBoundingClientRect(); pickerHue = Math.max(0,Math.min(r.width,e.clientX-r.left))/r.width*360; }
+svCanvas.addEventListener("pointerdown", (e)=>{ svDragging = true; svPoint(e); drawSvCanvas(); updatePickerColor(); });
+hueCanvas.addEventListener("pointerdown", (e)=>{ hueDragging = true; huePoint(e); drawHueCanvas(); drawSvCanvas(); updatePickerColor(); });
+window.addEventListener("pointermove", (e)=>{
+  if(svDragging){ svPoint(e); drawSvCanvas(); updatePickerColor(); }
+  if(hueDragging){ huePoint(e); drawHueCanvas(); drawSvCanvas(); updatePickerColor(); }
+});
+window.addEventListener("pointerup", ()=>{ svDragging = false; hueDragging = false; });
+$("rainbow-picker-btn").addEventListener("click", ()=>{
+  const [r,g,b] = hexToRgbArr(/^#[0-9a-f]{6}$/i.test(color) ? color : "#ff8a3d");
+  [pickerHue, pickerSat, pickerVal] = rgbToHsv(r,g,b); drawHueCanvas(); drawSvCanvas();
+  $("color-preview-swatch").style.background = rgbToHex(r,g,b); $("rgb-readout").textContent = `${r}, ${g}, ${b}`;
+  $("color-popup-backdrop").classList.remove("hidden");
+});
+$("color-popup-close").addEventListener("click", ()=> $("color-popup-backdrop").classList.add("hidden"));
+$("color-popup-backdrop").addEventListener("click", (e)=>{ if(e.target.id === "color-popup-backdrop") $("color-popup-backdrop").classList.add("hidden"); });
+
+/* ===== 7. 캔버스 (바닥: 격자+가이드 / 위: 그림) ===== */
 function layout(){
   if(!project) return;
   const area = $("canvas-area");
-  const avail = Math.min(area.clientWidth, area.clientHeight) - 8;
-  cell = Math.max(8, Math.floor(avail / GRID));
-  pxSize = cell * GRID;
-  const stack = $("canvas-stack");
-  stack.style.width = pxSize + "px"; stack.style.height = pxSize + "px";
-  [bg, draw].forEach(c=>{
-    c.width = pxSize; c.height = pxSize;
-    c.style.width = pxSize + "px"; c.style.height = pxSize + "px";
-  });
+  const avail = Math.min(area.clientWidth, area.clientHeight) - 12;
+  let fit = Math.floor(avail / GRID); if(fit < 8) fit = 8;
+  cell = Math.max(6, Math.floor(fit * ZOOM_STEPS[zoomIdx]));
+  const px = cell * GRID;
+  pxSize = px;
+  $("canvas-stack").style.width = px + "px"; $("canvas-stack").style.height = px + "px";
+  [bg, draw].forEach(c=>{ c.width = px; c.height = px; c.style.width = px + "px"; c.style.height = px + "px"; });
   drawBg(); drawAll();
 }
 window.addEventListener("resize", ()=>{ if(project) layout(); });
 
 function loadGuide(id){
+  if(guideImgs[id] || guideError[id]){ drawBg(); return; }
   const a = animalById(id);
-  if(guideImgs[id]){ drawBg(); return; }
-  if(guideError[id]){ drawBg(); return; }
   const img = new Image();
   img.onload = ()=>{ guideImgs[id] = img; if(sel === id) drawBg(); };
   img.onerror = ()=>{ guideError[id] = true; if(sel === id) drawBg(); };
@@ -485,21 +587,16 @@ function drawBg(){
   const px = pxSize;
   bctx.setTransform(1,0,0,1,0,0);
   bctx.clearRect(0,0,px,px);
-  bctx.fillStyle = "#ffffff"; bctx.fillRect(0,0,px,px);
   const img = guideImgs[sel];
   if(guideOn && img){
     bctx.imageSmoothingEnabled = false;
-    bctx.globalAlpha = guideOpacity;
+    bctx.globalAlpha = GUIDE_ALPHA;
     bctx.drawImage(img, 0, 0, px, px);
     bctx.globalAlpha = 1;
   }
   bctx.strokeStyle = "#d9d3c6"; bctx.lineWidth = 1; bctx.beginPath();
-  for(let i=0;i<=GRID;i++){
-    const p = Math.round(i * cell) + 0.5;
-    bctx.moveTo(p, 0); bctx.lineTo(p, px);
-    bctx.moveTo(0, p); bctx.lineTo(px, p);
-  }
-  bctx.stroke();
+  for(let i=0;i<=GRID;i++){ const p = i*cell + 0.5; bctx.moveTo(p,0); bctx.lineTo(p,px); bctx.moveTo(0,p); bctx.lineTo(px,p); }
+  bctx.stroke(); // 격자는 선 전체를 한 번에 그림
 }
 function drawAll(){
   const px = pxSize; dctx.clearRect(0,0,px,px);
@@ -510,31 +607,24 @@ function drawAll(){
     dctx.fillRect((i % GRID) * cell, ((i / GRID) | 0) * cell, cell, cell);
   }
 }
-function drawCell(x, y){
+function drawCell(x, y){ // 점 하나만 다시 그림
   const c = pixels(sel)[y * GRID + x];
   dctx.clearRect(x * cell, y * cell, cell, cell);
   if(c){ dctx.fillStyle = c; dctx.fillRect(x * cell, y * cell, cell, cell); }
 }
 
 /* ===== 8. 그리기 (포인터) ===== */
-let drawing = false, activePtr = null, lastCell = null, strokeChanged = false;
+const ptrs = new Map(); let drawing = false, last = null, panStart = null, rect = null;
 function cellAt(e){
-  const r = draw.getBoundingClientRect();
-  const x = Math.floor((e.clientX - r.left) / r.width * GRID);
-  const y = Math.floor((e.clientY - r.top) / r.height * GRID);
-  if(x < 0 || y < 0 || x >= GRID || y >= GRID) return null;
-  return { x, y };
+  const x = Math.floor((e.clientX - rect.left) / cell), y = Math.floor((e.clientY - rect.top) / cell);
+  return (x < 0 || y < 0 || x >= GRID || y >= GRID) ? null : { x, y };
 }
-function pushHistory(){
-  history.push(pixels(sel).slice());
-  if(history.length > MAX_HISTORY) history.shift();
-}
+function pushHistory(){ history.push(pixels(sel).slice()); if(history.length > MAX_HISTORY) history.shift(); redoStack = []; }
 function paint(x, y){
   const i = y * GRID + x, v = tool === "eraser" ? null : color, p = pixels(sel);
-  if(p[i] === v) return;
-  p[i] = v; strokeChanged = true; drawCell(x, y);
+  if(p[i] === v) return; p[i] = v; strokeChanged = true; drawCell(x, y);
 }
-function line(a, b){
+function line(a, b){ // 손가락을 빨리 움직여도 빈 칸이 생기지 않게 두 점 사이를 이어줌
   let x0 = a.x, y0 = a.y; const x1 = b.x, y1 = b.y;
   const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
   let err = dx + dy;
@@ -546,9 +636,8 @@ function line(a, b){
     if(e2 <= dx){ err += dx; y0 += sy; }
   }
 }
-function floodFill(sx, sy){
-  const p = pixels(sel), v = color, t = p[sy * GRID + sx];
-  if(t === v) return;
+function fillArea(sx, sy){
+  const p = pixels(sel), v = color, t = p[sy * GRID + sx]; if(t === v) return;
   const st = [[sx, sy]];
   while(st.length){
     const [x, y] = st.pop();
@@ -558,53 +647,120 @@ function floodFill(sx, sy){
   }
   strokeChanged = true; drawAll();
 }
-function endStroke(){
-  if(!strokeChanged){ history.pop(); return; }
-  updateStrip();
-  scheduleSave();
+// 지금 닿아 있는 손가락들의 중심을 기준점으로 저장 (손가락 수가 바뀔 때마다 다시 호출 → 화면이 튀지 않음)
+function seedPan(){
+  const a = [...ptrs.values()], ar = $("canvas-area"); if(!a.length){ panStart = null; return; }
+  panStart = { mx:a.reduce((t,p)=>t+p.x,0)/a.length, my:a.reduce((t,p)=>t+p.y,0)/a.length, sl:ar.scrollLeft, st:ar.scrollTop };
 }
 draw.addEventListener("pointerdown", (e)=>{
-  e.preventDefault();
-  if(!project) return;
-  try{ draw.setPointerCapture(e.pointerId); }catch(_){}
-  activePtr = e.pointerId; drawing = true;
-  const c = cellAt(e); if(!c){ drawing = false; return; }
+  e.preventDefault(); try{ draw.setPointerCapture(e.pointerId); }catch(_){}
+  ptrs.set(e.pointerId, { x:e.clientX, y:e.clientY });
+  if(ptrs.size >= 2 || tool === "pan"){ // 두 손가락, 또는 손바닥 도구 = 화면 이동 (그리던 건 멈춤)
+    if(drawing){ drawing = false; last = null; endStroke(); }
+    seedPan(); return;
+  }
+  rect = draw.getBoundingClientRect();
+  const c = cellAt(e); if(!c) return;
   pushHistory(); strokeChanged = false;
-  if(tool === "fill"){ floodFill(c.x, c.y); drawing = false; endStroke(); return; }
-  lastCell = c; paint(c.x, c.y);
+  if(tool === "fill"){ fillArea(c.x, c.y); endStroke(); return; }
+  drawing = true; last = c; paint(c.x, c.y);
 });
 draw.addEventListener("pointermove", (e)=>{
-  if(!drawing || e.pointerId !== activePtr) return;
+  if(!ptrs.has(e.pointerId)) return;
+  ptrs.set(e.pointerId, { x:e.clientX, y:e.clientY });
+  if(panStart){
+    const a = [...ptrs.values()], ar = $("canvas-area"), mx = a.reduce((t,p)=>t+p.x,0)/a.length, my = a.reduce((t,p)=>t+p.y,0)/a.length;
+    ar.scrollLeft = panStart.sl - (mx - panStart.mx); ar.scrollTop = panStart.st - (my - panStart.my); return;
+  }
+  if(!drawing) return;
   const c = cellAt(e); if(!c) return;
-  if(!lastCell || c.x !== lastCell.x || c.y !== lastCell.y){ line(lastCell || c, c); lastCell = c; }
+  if(!last || c.x !== last.x || c.y !== last.y){ line(last || c, c); last = c; }
 });
 function endPtr(e){
-  if(e.pointerId !== activePtr) return;
-  drawing = false; activePtr = null; lastCell = null;
-  endStroke();
+  ptrs.delete(e.pointerId);
+  if(panStart){ if(ptrs.size >= 1 && (ptrs.size >= 2 || tool === "pan")) seedPan(); else panStart = null; }
+  if(drawing && ptrs.size === 0){ drawing = false; last = null; endStroke(); }
 }
 draw.addEventListener("pointerup", endPtr);
 draw.addEventListener("pointercancel", endPtr);
+function endStroke(){
+  if(!strokeChanged){ history.pop(); return; } // 아무것도 안 바뀌었으면 되돌리기 기록도 취소
+  afterEdit();
+}
+// 그림이 바뀐 뒤: 동물 스트립(✓ 배지) 갱신 + 자동 저장
+function afterEdit(){ updateStrip(); scheduleSave(); }
 
-/* ===== 9. 되돌리기 · 전체 지우기 ===== */
-$("undo-btn").addEventListener("click", ()=>{
-  if(!project) return;
-  if(!history.length){ showToast("되돌릴 것이 없어요"); return; }
+$("undo-btn").onclick = ()=>{
+  if(!project || !history.length) return;
+  redoStack.push(pixels(sel).slice());
   boards()[sel] = history.pop();
-  drawAll(); updateStrip(); scheduleSave();
-});
-$("clear-btn").addEventListener("click", ()=>{
+  drawAll(); afterEdit();
+};
+$("redo-btn").onclick = ()=>{
+  if(!project || !redoStack.length) return;
+  history.push(pixels(sel).slice());
+  boards()[sel] = redoStack.pop();
+  drawAll(); afterEdit();
+};
+
+/* ===== 9. 가이드(동물) 고르기 / 켜고 끄기 ===== */
+function refreshGuideUsed(){
+  const b = boards();
+  document.querySelectorAll("#guide-grid .gtile").forEach(t=>{
+    const id = t.dataset.id, u = t.querySelector(".used");
+    const show = id !== sel && hasFilled(b[id]);
+    if(show && !u) t.insertAdjacentHTML("beforeend", '<span class="used">✓</span>');
+    if(!show && u) u.remove();
+  });
+}
+function openGuidePicker(){
+  const grid = $("guide-grid"); grid.innerHTML = "";
+  $("guide-title").textContent = "어떤 동물을 그릴까요?";
+  ANIMALS.forEach(a=>{
+    const t = document.createElement("button"); t.type = "button"; t.dataset.id = a.id;
+    t.className = "gtile" + (a.id === sel ? " sel" : "");
+    t.innerHTML = `<img src="${guideSrc(a.id)}" alt="${a.name}" draggable="false"><div class="nm">${a.name}</div>`;
+    t.addEventListener("click", ()=>{
+      selectAnimal(a.id);
+      grid.querySelectorAll(".gtile").forEach(x=> x.classList.toggle("sel", x === t));
+      refreshGuideUsed();
+    });
+    grid.appendChild(t);
+  });
+  refreshGuideUsed();
+  $("guide-modal").classList.remove("hidden");
+}
+$("guide-close").onclick = ()=> $("guide-modal").classList.add("hidden");
+$("guide-pick-btn").onclick = openGuidePicker;
+$("guide-toggle-btn").onclick = ()=>{
+  guideOn = !guideOn; updateTools(); drawBg();
+};
+
+/* ===== 10. 메뉴 ===== */
+$("menu-btn").onclick = (e)=>{ e.stopPropagation(); $("menu-pop").classList.toggle("hidden"); };
+document.addEventListener("pointerdown", (e)=>{ if(!e.target.closest("#menu-pop") && e.target.id !== "menu-btn") $("menu-pop").classList.add("hidden"); });
+$("fullscreen-btn").onclick = ()=>{
+  $("menu-pop").classList.add("hidden");
+  if(document.fullscreenElement) document.exitFullscreen().catch(()=>{}); else enterKiosk();
+};
+$("clear-btn").onclick = ()=>{
+  $("menu-pop").classList.add("hidden");
   if(!project) return;
   if(!hasFilled(pixels(sel))){ showToast("이미 비어 있어요"); return; }
-  showConfirm("지금 그린 그림을 전부 지울까요?", ()=>{
-    pushHistory();
-    boards()[sel] = new Array(GRID * GRID).fill(null);
-    drawAll(); updateStrip(); scheduleSave();
-    showToast("지웠어요. ↩️ 되돌리기로 살릴 수 있어요");
+  showConfirm("지금 그림을 전부 지울까요?", ()=>{
+    pushHistory(); boards()[sel] = new Array(GRID * GRID).fill(null);
+    drawAll(); afterEdit(); showToast("지웠어요. ↩️ 되돌리기로 살릴 수 있어요");
+  }); // 되돌리기로 복구 가능
+};
+$("new-btn").onclick = ()=>{
+  $("menu-pop").classList.add("hidden");
+  showConfirm("새 작품을 시작하면 지금 그림은 저장된 채로 남고, 입장 화면으로 돌아가요. 계속할까요?", ()=>{
+    flushSave(); project = null;
+    $("app-screen").classList.remove("active"); $("entry-screen").classList.remove("hidden");
   });
-});
+};
 
-/* ===== 10. PNG 저장 (누를 때만 1회 실행) ===== */
+/* ===== 11. PNG 저장 (누를 때만 1회 실행) ===== */
 function safeName(s, fallback){
   const v = String(s || "").trim().replace(/[\\/:*?"<>|]+/g, "").replace(/\s+/g, "_");
   return v || fallback;
@@ -657,7 +813,7 @@ $("png-btn").addEventListener("click", ()=>{
   showToast(`🖼 ${fname} 로 저장했어요!`, 2600);
 });
 
-/* ===== 11. 게임으로 이동 ===== */
+/* ===== 12. 게임으로 이동 ===== */
 function gameUrl(extra){
   const q = new URLSearchParams({ school: project.school, cls: project.cls || "", name: project.name });
   if(extra) Object.keys(extra).forEach(k=> q.set(k, extra[k]));
@@ -669,16 +825,25 @@ $("game-btn").addEventListener("click", ()=>{
   location.href = gameUrl();
 });
 
-/* ===== 12. 화면 갱신 ===== */
+/* ===== 13. 화면 갱신 ===== */
 function updateAll(){
   updateStrip();
   updateTools();
   drawBg();
   drawAll();
-  $("guide-opacity").value = Math.round(guideOpacity * 100);
 }
 
-/* ===== 13. 게임에서 돌아왔을 때(?resume=1) 바로 그리기 화면으로 ===== */
+/* ===== 14. 오른쪽 팔레트 패널 접기/펼치기 ===== */
+$("palette-toggle-btn").addEventListener("click", ()=>{
+  const collapsed = $("palette-panel").classList.toggle("collapsed");
+  $("palette-toggle-btn").textContent = collapsed ? "◀" : "▶";
+  $("palette-toggle-btn").title = collapsed ? "펼치기" : "접기";
+  $("palette-toggle-btn").setAttribute("aria-label", collapsed ? "오른쪽 메뉴 펼치기" : "오른쪽 메뉴 접기");
+  // 접기/펼치기 폭 전환이 끝난 뒤 그림 칸 크기를 다시 맞춤
+  setTimeout(()=>{ if(project) layout(); }, 240);
+});
+
+/* ===== 15. 게임에서 돌아왔을 때(?resume=1) 바로 그리기 화면으로 ===== */
 (function resumeFromGame(){
   const q = new URLSearchParams(location.search);
   if(q.get("resume") !== "1") return;

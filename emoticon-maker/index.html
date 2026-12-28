@@ -82,6 +82,7 @@
 
   .action-row{ display:flex; flex-direction:column; gap:8px; }
   .action-sub{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .action-sub .btn{ font-size:13.5px; padding:4px 4px; white-space:nowrap; }
   .btn{ min-height:50px; border-radius:14px; border:2px solid var(--line); background:var(--card); font-weight:800; font-size:14.5px; cursor:pointer; padding:4px 8px; color:var(--ink); box-shadow:0 3px 0 #E3D6BC; }
   .btn:active{ transform:translateY(2px); box-shadow:0 1px 0 #E3D6BC; }
   .btn-primary{ min-height:56px; font-size:16px; border:2px solid #E85F3D; background:linear-gradient(180deg,#FF8A65,#FF6B45); color:#fff; box-shadow:0 4px 0 #D14E2D; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; line-height:1.15; }
@@ -136,8 +137,8 @@
     .action-row{ grid-area:actions; }
   }
   @media (max-width: 559px){
-    .preview-col{ display:flex; flex-direction:column; gap:8px; }
-    .stage-card{ position:sticky; top:0; z-index:30; border-radius:0 0 18px 18px; margin:0 -4px; }
+    .preview-col{ position:static; display:flex; flex-direction:column; align-items:stretch; gap:8px; padding:0; background:transparent; box-shadow:none; }
+    .stage-card{ position:sticky; top:0; z-index:30; border-radius:0 0 18px 18px; margin:0 -4px; box-shadow:0 6px 10px -8px rgba(51,48,42,.35); }
     .stage-hint{ display:none; }
   }
   @media (max-width: 380px){

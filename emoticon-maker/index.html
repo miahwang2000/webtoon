@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#FAF3E4">
 <title>나만의 이모티콘 만들기</title>
 <!--
-  학생용 파츠 조합 이모티콘 메이커 v2.1 (단일 HTML)
+  학생용 파츠 조합 이모티콘 메이커 v2.1.1 (단일 HTML)
   -----------------------------------------------------------
   - 외부 CDN·폰트·이미지 없이 CSS / JS / SVG 전부 이 파일 안에 있습니다.
   - 저사양 7인치 안드로이드 태블릿을 기준으로 큼직한 터치 영역과 단순한 렌더링을 씁니다.
@@ -50,7 +50,6 @@
   .titles{ flex:1 1 240px; min-width:0; }
   h1{ margin:0; font-size:clamp(20px, 3.2vw, 27px); font-weight:900; letter-spacing:-.02em; line-height:1.2; }
   h1 .hl{ background:linear-gradient(transparent 58%, #FFE38A 58%); border-radius:4px; padding:0 3px; }
-  .subtitle{ margin:3px 0 0; font-size:13px; color:var(--ink-soft); }
   .who-badge{ flex:0 1 auto; min-width:0; max-width:300px; display:inline-flex; align-items:center; gap:5px; min-height:44px; padding:0 13px; border-radius:999px; border:2px solid #EAD3B8; background:#FFF8EE; font-weight:800; font-size:13.5px; color:#7A4A34; cursor:pointer; white-space:nowrap; }
   .who-badge .who-text{ overflow:hidden; text-overflow:ellipsis; }
   .who-badge .who-edit{ font-size:12px; opacity:.75; }
@@ -66,7 +65,6 @@
   .gate-art{ width:96px; height:118px; margin:0 auto 2px; }
   .gate-art svg{ width:100%; height:100%; display:block; }
   .gate-card h1{ font-size:22px; margin:0 0 2px; }
-  .gate-sub{ margin:4px 0 8px; font-size:13.5px; color:var(--ink-soft); font-weight:600; }
   .gate-card label{ display:block; text-align:left; font-size:13px; font-weight:800; color:var(--ink-soft); margin:10px 0 5px; }
   .gate-card select, .gate-card input{ width:100%; height:50px; border-radius:14px; border:2px solid var(--line); background:#fff; padding:0 12px; font-family:inherit; font-size:16px; font-weight:700; color:var(--ink); }
   .gate-card select:focus, .gate-card input:focus{ outline:none; border-color:var(--sel-line); }
@@ -96,14 +94,12 @@
   .stage.mode-move svg *{ pointer-events:none; }
   .stage.mode-move svg rect.stage-bg{ pointer-events:visiblePainted; }
   .stage.mode-move svg g[data-sticker], .stage.mode-move svg g[data-sticker] *{ pointer-events:visiblePainted; }
-  .stage-hint{ margin:4px 0 3px; text-align:center; font-size:12px; color:var(--ink-soft); }
 
   /* ---------- 도구 모드 · 스티커 조절 막대 ---------- */
   .mode-row{ display:grid; grid-template-columns:1fr 1fr; gap:6px; }
   .mode-btn{ min-height:44px; border-radius:12px; border:2px solid var(--line); background:#FFFDF8; font-weight:800; font-size:13.5px; cursor:pointer; padding:0 6px; white-space:nowrap; color:var(--ink); }
   .mode-btn.active{ border-color:#FF8A65; background:#FFF1E6; color:#C2451F; box-shadow:inset 0 0 0 2px rgba(255,138,101,.3); }
-  .mode-hint{ margin:0; font-size:12px; color:var(--ink-soft); line-height:1.45; }
-  .doodle-tools{ display:flex; flex-direction:column; gap:6px; }
+  .doodle-tools{ display:flex; flex-direction:column; gap:5px; }
   .tool-card.mode-move-dim .doodle-tools{ opacity:.38; pointer-events:none; }
   .sticker-bar{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; background:#FFF3F7; border:2px solid #FFB3C7; border-radius:14px; padding:4px 6px; }
   .sticker-bar.hidden{ display:none; }
@@ -113,7 +109,7 @@
   .sb-btn:disabled{ opacity:.35; }
   .sb-val{ min-width:36px; text-align:center; font-size:12.5px; font-weight:800; font-variant-numeric:tabular-nums; }
 
-  .tool-card{ background:var(--card); border:1px solid var(--line); border-radius:16px; padding:8px 10px; margin-bottom:12px; display:flex; flex-direction:column; gap:6px; box-shadow:0 2px 6px rgba(51,48,42,.05); }
+  .tool-card{ background:var(--card); border:1px solid var(--line); border-radius:16px; padding:7px 9px; margin-bottom:8px; display:flex; flex-direction:column; gap:5px; box-shadow:0 2px 6px rgba(51,48,42,.05); }
   .tool-row{ display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
   .dcol{ width:40px; height:40px; padding:4px; border:none; border-radius:50%; background:transparent; cursor:pointer; }
   .dcol > span{ display:block; width:100%; height:100%; border-radius:50%; border:2px solid rgba(59,50,44,.18); }
@@ -126,13 +122,13 @@
   .tbtn .sz-dot{ display:inline-flex; width:16px; height:16px; align-items:center; justify-content:center; }
 
   .action-row{ display:flex; flex-wrap:wrap; gap:8px; }
-  .action-row > .btn-primary, .action-row > .btn-move{ flex:1 1 140px; }
-  .action-sub{ flex:1 0 100%; display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; }
+  .action-row > .btn-primary{ flex:1.65 1 150px; }
+  .action-row > .btn-move{ flex:1 1 110px; }
+  .action-sub{ flex:1 0 100%; display:grid; grid-template-columns:minmax(0,.68fr) minmax(0,1fr) minmax(0,1.12fr); gap:8px; }
   .action-sub .btn{ font-size:13px; padding:4px 2px; white-space:nowrap; }
   .btn{ min-height:50px; border-radius:14px; border:2px solid var(--line); background:var(--card); font-weight:800; font-size:14.5px; cursor:pointer; padding:4px 8px; color:var(--ink); box-shadow:0 3px 0 #E3D6BC; display:inline-flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap; }
   .btn:active{ transform:translateY(2px); box-shadow:0 1px 0 #E3D6BC; }
-  .btn-primary{ min-height:56px; font-size:16px; border:2px solid #E85F3D; background:linear-gradient(180deg,#FF8A65,#FF6B45); color:#fff; box-shadow:0 4px 0 #D14E2D; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; line-height:1.15; }
-  .btn-primary small{ font-size:11px; font-weight:700; opacity:.92; }
+  .btn-primary{ min-height:56px; font-size:16px; border:2px solid #E85F3D; background:linear-gradient(180deg,#FF8A65,#FF6B45); color:#fff; box-shadow:0 4px 0 #D14E2D; display:flex; align-items:center; justify-content:center; gap:1px; line-height:1.15; }
   .btn-primary:active{ box-shadow:0 2px 0 #D14E2D; }
   /* 상단 ✋ 옮기기 토글: 켜지면 진한 분홍빛으로 한눈에 */
   .btn-move{ min-height:56px; font-size:15px; border:2px solid #FFB3C7; background:#FFF5F8; color:#A82C5A; box-shadow:0 3px 0 #F0C3D1; }
@@ -142,32 +138,30 @@
 
   /* ---------- controls ---------- */
   .controls{ min-width:0; }
-  .panel{ background:var(--card); border:1px solid var(--line); border-radius:18px; padding:12px 12px 14px; margin-bottom:12px; box-shadow:0 2px 6px rgba(51,48,42,.05); }
-  .panel-title{ margin:0 0 8px; font-size:16.5px; font-weight:900; }
-  .panel-note{ margin:-4px 0 8px; font-size:12px; color:var(--ink-soft); }
-  .sub-title{ margin:12px 0 6px; font-size:13.5px; font-weight:800; color:var(--ink-soft); }
-  .opt-grid{ display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:8px; }
+  .panel{ background:var(--card); border:1px solid var(--line); border-radius:16px; padding:9px 10px 10px; margin-bottom:8px; box-shadow:0 2px 6px rgba(51,48,42,.05); }
+  .panel-title{ margin:0 0 6px; font-size:15.5px; font-weight:900; }
+  .sub-title{ margin:7px 0 4px; font-size:13px; font-weight:800; color:var(--ink-soft); }
+  .opt-grid{ display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:6px; }
   .opt-grid.cols-3{ grid-template-columns:repeat(3, minmax(0,1fr)); }
-  .opt{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; padding:6px 4px 8px; min-height:84px; background:#FFFDF8; border:2px solid var(--line); border-radius:14px; cursor:pointer; transition:border-color .12s, background .12s; }
+  .opt{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; padding:4px 4px 5px; min-height:72px; background:#FFFDF8; border:2px solid var(--line); border-radius:14px; cursor:pointer; transition:border-color .12s, background .12s; }
   .opt:active{ transform:scale(.97); }
   .opt.selected{ border-color:var(--sel-line); background:var(--sel-bg); box-shadow:0 0 0 3px rgba(255,138,101,.2); }
-  .opt-thumb{ width:100%; height:50px; display:flex; align-items:center; justify-content:center; }
+  .opt-thumb{ width:100%; height:40px; display:flex; align-items:center; justify-content:center; }
   .opt-thumb svg{ width:100%; height:100%; display:block; }
-  .opt-label{ font-size:12.5px; font-weight:700; line-height:1.15; white-space:nowrap; }
-  .swatch-row{ display:flex; flex-wrap:wrap; gap:8px; }
-  .swatch{ width:46px; height:46px; border-radius:50%; border:2.5px solid #DCCFB8; padding:0; cursor:pointer; position:relative; }
+  .opt-label{ font-size:12px; font-weight:700; line-height:1.15; white-space:nowrap; }
+  .swatch-row{ display:flex; flex-wrap:wrap; gap:6px; }
+  .swatch{ width:44px; height:44px; border-radius:50%; border:2.5px solid #DCCFB8; padding:0; cursor:pointer; position:relative; }
   .swatch.selected{ border-color:#FF7A59; box-shadow:0 0 0 3px rgba(255,122,89,.3); }
   .swatch.selected::after{ content:"✓"; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:19px; font-weight:900; color:#3B322C; }
-  .text-row{ display:flex; align-items:center; gap:8px; margin-top:10px; }
+  .text-row{ display:flex; align-items:center; gap:8px; margin-top:6px; }
   #textInput{ flex:1; min-width:0; height:48px; border-radius:12px; border:2px solid var(--line); background:#fff; padding:0 12px; font-family:inherit; font-size:16px; font-weight:600; color:var(--ink); }
   #textInput:focus{ outline:none; border-color:var(--sel-line); }
   .count{ font-size:12px; color:var(--ink-soft); min-width:36px; text-align:right; font-variant-numeric:tabular-nums; }
-  .chips{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
-  .chip{ min-height:44px; padding:0 14px; border-radius:999px; border:2px solid #F0D9B5; background:#FFF8EA; font-weight:700; font-size:14px; color:#7A4A34; cursor:pointer; }
+  .chips{ display:flex; flex-wrap:wrap; gap:5px; margin-top:6px; }
+  .chip{ min-height:44px; padding:0 12px; border-radius:999px; border:2px solid #F0D9B5; background:#FFF8EA; font-weight:700; font-size:13.5px; color:#7A4A34; cursor:pointer; }
   .chip:active{ transform:scale(.97); }
-  .demo-panel{ display:flex; flex-direction:column; align-items:flex-start; gap:8px; }
-  .demo-btn{ display:inline-flex; align-items:center; min-height:48px; padding:0 18px; border-radius:999px; background:#EAF3FF; border:2px solid #BBD8FA; color:#1B5FB8; font-weight:800; font-size:15px; text-decoration:none; }
-  .demo-note{ margin:0; font-size:12.5px; color:var(--ink-soft); line-height:1.5; }
+  .demo-panel{ display:flex; flex-direction:column; align-items:flex-start; gap:0; }
+  .demo-btn{ display:inline-flex; align-items:center; min-height:44px; padding:0 16px; border-radius:999px; background:#EAF3FF; border:2px solid #BBD8FA; color:#1B5FB8; font-weight:800; font-size:14px; text-decoration:none; }
 
   #toast{ position:fixed; left:50%; bottom:22px; transform:translate(-50%, 16px); background:rgba(51,48,42,.92); color:#fff; font-size:14px; font-weight:700; padding:10px 18px; border-radius:999px; opacity:0; pointer-events:none; transition:opacity .18s, transform .18s; z-index:100; max-width:90vw; text-align:center; }
   #toast.show{ opacity:1; transform:translate(-50%, 0); }
@@ -179,7 +173,6 @@
     .back-link{ min-height:40px; padding:0 11px; font-size:13px; }
     .titles{ flex:1 1 0; }
     h1{ font-size:17.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    .subtitle{ display:none; }
     .who-badge{ min-height:40px; font-size:12.5px; padding:0 10px; max-width:48vw; }
     .layout{ display:flex; flex-direction:column; gap:0; }
     .fixed-top{
@@ -193,25 +186,24 @@
     }
     .stage-card{ padding:6px 6px 4px; border-radius:18px; }
     .stage{ width:min(60vw, 34dvh, 300px); }
-    .stage-hint{ display:none; }
     .sticker-bar{ padding:3px 5px; gap:3px 5px; }
     .sb-name{ font-size:12px; max-width:70px; }
     .sb-btn{ min-height:38px; min-width:38px; padding:0 7px; font-size:12.5px; }
     .sb-val{ min-width:32px; font-size:12px; }
     .action-row{ flex-direction:row; flex-wrap:nowrap; align-items:stretch; gap:6px; }
-    .action-row > .btn-primary, .action-row > .btn-move{ flex:0 0 auto; }
+    .action-row > .btn-primary{ flex:1 1 auto; }
+    .action-row > .btn-move{ flex:0 0 auto; }
     .action-row .btn{ min-width:0; min-height:46px; }
-    .btn-primary{ min-height:46px; font-size:14px; padding:2px 10px; flex-direction:row; }
-    .btn-primary small{ display:none; }
+    .btn-primary{ min-height:46px; font-size:14px; padding:2px 10px; }
     .btn-move{ min-height:46px; font-size:14px; padding:2px 10px; }
     .action-sub{ display:contents; }
     .action-sub .btn{ min-height:46px; font-size:13.5px; padding:4px 8px; }
-    #btnSave{ flex:1 1 auto; }
+    #btnSave{ flex:0 0 22%; }
     #btnRandom{ flex:0 0 auto; min-width:44px; }
     #btnReset{ flex:0 0 auto; min-width:46px; }
-    .scroll-pane{ flex:1 1 auto; min-height:0; padding:10px 12px calc(26px + env(safe-area-inset-bottom, 0px)); }
-    .tool-card{ margin-bottom:10px; }
-    .panel{ margin-bottom:10px; }
+    .scroll-pane{ flex:1 1 auto; min-height:0; padding:8px 10px calc(18px + env(safe-area-inset-bottom, 0px)); }
+    .tool-card{ margin-bottom:8px; }
+    .panel{ margin-bottom:8px; }
   }
   @media (max-width: 559px){
     .topbar{ padding:calc(7px + env(safe-area-inset-top, 0px)) 10px 3px; gap:6px; }
@@ -239,9 +231,8 @@
   @media (max-width: 380px){
     h1{ font-size:15.5px; }
     .opt-grid{ gap:5px; }
-    .opt{ min-height:76px; padding:4px 2px 6px; }
+    .opt{ min-height:64px; padding:3px 2px 4px; }
     .opt-label{ font-size:11.5px; }
-    .swatch{ width:40px; height:40px; }
     .action-row{ gap:4px; }
     .action-sub .btn{ font-size:12px; padding:4px 6px; }
     .action-row .btn-primary, .action-row .btn-move{ padding:2px 6px; }
@@ -255,7 +246,6 @@
   <div class="gate-card">
     <div class="gate-art" aria-hidden="true"><svg id="gateSvg" viewBox="70 10 260 340" xmlns="http://www.w3.org/2000/svg"></svg></div>
     <h1 id="gateTitle">🎨 나만의 이모티콘 만들기</h1>
-    <p class="gate-sub">학교와 반, 이름을 쓰고 시작해요!</p>
     <label for="inSchool">학교</label>
     <select id="inSchool">
       <option value="">학교를 선택하세요</option>
@@ -283,7 +273,6 @@
   <a class="back-link" href="../" aria-label="메인 메뉴로">←<span class="back-txt"> 메인 메뉴</span></a>
   <div class="titles">
     <h1>🎨 <span class="hl"><span class="h-long">나만의 </span>이모티콘 만들기</span></h1>
-    <p class="subtitle">얼굴·눈·입·소품·감정선을 골라 나만의 이모티콘을 완성해 보세요!</p>
   </div>
   <button type="button" class="who-badge" id="whoBadge" title="학교·반·이름 바꾸기" aria-label="학교·반·이름 바꾸기">
     <span aria-hidden="true">🏫</span><span class="who-text" id="whoText">학교 · 이름</span><span class="who-edit" aria-hidden="true">✏️</span>
@@ -297,7 +286,6 @@
         <svg id="stageSvg" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="이모티콘 미리보기"></svg>
         <canvas id="doodleCanvas" width="800" height="800" aria-label="낙서 그리기"></canvas>
       </div>
-      <p class="stage-hint">✏️ 낙서 그리기 · ✋ 스티커 옮기기 모드에서 소품과 감정선을 끌어 옮길 수 있어요</p>
     </div>
 
     <div class="sticker-bar hidden" id="stickerBar" role="group" aria-label="선택한 스티커 조절">
@@ -317,10 +305,10 @@
     </div>
 
     <div class="action-row">
-      <button type="button" class="btn btn-primary" id="btnSubmit"><span class="bp-line">📤 <span class="sm-hide">선생님께 </span>제출</span><small>512×512 투명 PNG · 선생님 클라우드</small></button>
+      <button type="button" class="btn btn-primary" id="btnSubmit"><span class="bp-line">📤 <span class="sm-hide">선생님께 </span>제출</span></button>
       <button type="button" class="btn btn-move" id="btnMoveTop" aria-pressed="false" title="스티커 옮기기 — 소품·감정선을 끌어 옮겨요"><span class="bp-line">✋ <span class="mv-long">스티커 </span>옮기기</span></button>
       <div class="action-sub">
-        <button type="button" class="btn" id="btnSave">🖼 PNG<span class="sm-hide"> 저장</span></button>
+        <button type="button" class="btn" id="btnSave">🖼 저장</button>
         <button type="button" class="btn" id="btnRandom" aria-label="랜덤 조합">🎲<span class="sm-hide"> 랜덤 조합</span></button>
         <button type="button" class="btn" id="btnReset" aria-label="기본으로 되돌리기(새로 그리기)" title="기본으로 되돌리기(새로 그리기)"><svg class="ico ico-face" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.4" fill="#FFE38A" stroke="#3B322C" stroke-width="1.9"/><ellipse cx="8.9" cy="10.4" rx="1.3" ry="1.7" fill="#3B322C"/><ellipse cx="15.1" cy="10.4" rx="1.3" ry="1.7" fill="#3B322C"/><circle cx="8.4" cy="9.8" r="0.5" fill="#FFFFFF"/><circle cx="14.6" cy="9.8" r="0.5" fill="#FFFFFF"/><path d="M 8.2 14.4 Q 12 17.8 15.8 14.4" fill="none" stroke="#3B322C" stroke-width="1.8" stroke-linecap="round"/><ellipse cx="6.5" cy="13.4" rx="1.7" ry="1" fill="#FF7D93" opacity="0.6"/><ellipse cx="17.5" cy="13.4" rx="1.7" ry="1" fill="#FF7D93" opacity="0.6"/></svg><span class="sm-hide"> 새로 그리기</span></button>
       </div>
@@ -333,7 +321,6 @@
         <button type="button" class="mode-btn active" id="modeDraw" aria-pressed="true">✏️ 낙서 그리기</button>
         <button type="button" class="mode-btn" id="modeMove" aria-pressed="false">✋ 스티커 옮기기</button>
       </div>
-      <p class="mode-hint" id="modeHint">소품·감정선을 켜면 미리보기에 기본 위치로 붙어요. ✋ 스티커 옮기기 모드에서 끌어 옮기고 크기·기울기를 바꿔요.</p>
       <div class="doodle-tools" id="doodleTools">
       <div class="tool-row colors" id="colorRow" role="group" aria-label="낙서 색"></div>
       <div class="tool-row" role="group" aria-label="낙서 굵기와 지우기">
@@ -367,13 +354,11 @@
 
     <section class="panel">
       <h2 class="panel-title">🎩 소품</h2>
-      <p class="panel-note">여러 개를 동시에 켤 수 있어요. 한 번 더 누르면 꺼져요. ✋ 스티커 옮기기 모드에서 끌어다 옮겨요.</p>
       <div class="opt-grid" id="gridAcc"></div>
     </section>
 
     <section class="panel">
       <h2 class="panel-title">💢 감정 효과선</h2>
-      <p class="panel-note">화남·긴장·우울·부끄러움 같은 기분을 선과 볼터치로 표현해요. 여러 개를 동시에 켤 수 있어요.</p>
       <div class="opt-grid" id="gridEmo"></div>
     </section>
 
@@ -389,7 +374,6 @@
 
     <section class="panel demo-panel">
       <a class="demo-btn" href="../emoji-demo/">💬 체험실에서 써 보기</a>
-      <p class="demo-note">저장한 PNG를 체험실의 [+ 내 그림]으로 올려 볼 수 있어요!</p>
     </section>
     </section>
   </div>
@@ -448,8 +432,9 @@
   ];
   var DRAW_SIZES = [5, 10, 18];
 
-  /* ===== 소품(스티커) 14종 · 감정 효과선 10종 — 여러 개 동시에 켜고 끄기, ✋ 모드에서 이동·크기·회전 =====
-     box = [x, y, w, h] (얼굴 좌표 기준 좌표계) → 선택 테두리와 회전·확대의 중심, view = 썸네일 확대 범위(없으면 box) */
+  /* ===== 소품(스티커) 14종 · 감정 효과선 10종 — 여러 개 동시에 켜고 끄기, ✋ 모드에서 모두 이동·크기·회전 =====
+     box = [x, y, w, h] (얼굴 좌표 기준 좌표계) → 선택 테두리와 회전·확대의 중심, view = 썸네일 확대 범위(없으면 box)
+     hits = 투명 터치 원 [cx,cy,r] · hitRects = 투명 터치 사각형 [x,y,w,h] · hitEllipses = 투명 터치 타원 [cx,cy,rx,ry] */
   var ACCS = [
     { id: 'hat',      name: '모자',        box: [112, 16, 176, 110],  view: [102, 8, 196, 122] },
     { id: 'mask',     name: '마스크',      box: [98, 200, 204, 90],   view: [92, 196, 216, 102] },
@@ -467,16 +452,16 @@
     { id: 'radioactive', name: '방사능 마크', box: [316, 40, 64, 64], view: [308, 32, 80, 80] }
   ];
   var EMOS = [
-    { id: 'anger',    name: '화난 빠직',   box: [290, 54, 64, 64],    view: [282, 46, 80, 80],    move: true,  hits: [[322, 86, 30]] },
-    { id: 'sweat',    name: '땀방울',      box: [83, 44, 282, 90],    view: [252, 40, 120, 100],  move: true,  hits: [[306, 81, 24], [338, 118, 16], [270, 58, 15], [94, 97, 14], [356, 78, 12]] },
-    { id: 'gloom',    name: '우울 빗금',   box: [140, 122, 120, 46],  view: [128, 116, 144, 60],  move: false },
-    { id: 'rays',     name: '기쁨 방사선', box: [54, 26, 292, 96],    view: [46, 20, 308, 108],   move: false },
-    { id: 'shock',    name: '충격 집중선', box: [27, 25, 346, 208],   view: [20, 18, 360, 226],   move: false },
-    { id: 'tears',    name: '눈물 줄기',   box: [138, 204, 124, 116], view: [130, 196, 142, 132], move: false },
-    { id: 'bang',     name: '느낌표',      box: [300, 35, 78, 110],   view: [292, 28, 92, 124],   move: true,  hits: [[324, 74, 28], [358, 112, 18]] },
-    { id: 'hearts',   name: '하트 둥둥',   box: [41, 34, 322, 119],   view: [34, 28, 336, 132],   move: true,  hits: [[66, 142, 16], [336, 136, 18], [58, 92, 20], [350, 84, 15], [86, 48, 12], [320, 44, 12]] },
-    { id: 'sparkles', name: '반짝임',      box: [51, 53, 300, 111],   view: [44, 46, 314, 126],   move: true,  hits: [[310, 64, 16], [344, 106, 12], [60, 128, 14], [88, 92, 12], [330, 158, 11], [70, 60, 11]] },
-    { id: 'blush',    name: '부끄러움',    box: [104, 214, 192, 36],  view: [98, 212, 60, 40],    move: false }
+    { id: 'anger',    name: '화난 빠직',   box: [290, 54, 64, 64],    view: [282, 46, 80, 80],    move: true, hits: [[322, 86, 30]] },
+    { id: 'sweat',    name: '땀방울',      box: [83, 44, 282, 90],    view: [252, 40, 120, 100],  move: true, hits: [[306, 81, 24], [338, 118, 16], [270, 58, 15], [94, 97, 14], [356, 78, 12]] },
+    { id: 'gloom',    name: '우울 빗금',   box: [140, 122, 120, 46],  view: [128, 116, 144, 60],  move: true, hitRects: [[134, 118, 132, 54]] },
+    { id: 'rays',     name: '기쁨 방사선', box: [54, 26, 292, 96],    view: [46, 20, 308, 108],   move: true, hits: [[77, 129, 17], [129, 77, 17], [200, 58, 17], [271, 77, 17], [323, 129, 17]] },
+    { id: 'shock',    name: '충격 집중선', box: [27, 25, 346, 208],   view: [20, 18, 360, 226],   move: true, hits: [[54.3, 174.3, 16], [71.8, 126, 16], [104.9, 86.6, 16], [149.4, 60.9, 16], [200, 52, 16], [250.6, 60.9, 16], [295.1, 86.6, 16], [328.2, 126, 16], [345.7, 174.3, 16], [345.7, 225.7, 16], [54.3, 225.7, 16]] },
+    { id: 'tears',    name: '눈물 줄기',   box: [134, 200, 132, 122], view: [130, 196, 142, 132], move: true, hitRects: [[132, 198, 46, 124], [222, 198, 46, 124]] },
+    { id: 'bang',     name: '느낌표',      box: [300, 35, 78, 110],   view: [292, 28, 92, 124],   move: true, hits: [[324, 74, 28], [358, 112, 18]] },
+    { id: 'hearts',   name: '하트 둥둥',   box: [41, 34, 322, 119],   view: [34, 28, 336, 132],   move: true, hits: [[66, 142, 16], [336, 136, 18], [58, 92, 20], [350, 84, 15], [86, 48, 12], [320, 44, 12]] },
+    { id: 'sparkles', name: '반짝임',      box: [51, 53, 300, 111],   view: [44, 46, 314, 126],   move: true, hits: [[310, 64, 16], [344, 106, 12], [60, 128, 14], [88, 92, 12], [330, 158, 11], [70, 60, 11]] },
+    { id: 'blush',    name: '부끄러움',    box: [104, 214, 192, 36],  view: [98, 212, 60, 40],    move: true, hitEllipses: [[128, 232, 30, 22], [272, 232, 30, 22]] }
   ];
 
   /* ===== 대문(입장) · 제출(Cloudinary unsigned) 설정 ===== */
@@ -988,10 +973,23 @@
     if (movable) {
       if (type === 'acc') {
         el('rect', { x: item.box[0], y: item.box[1], width: item.box[2], height: item.box[3], fill: 'transparent', 'data-noexport': '1' }, g);
-      } else if (item.hits) {
-        /* 흔어져 있는 감정선은 모양 자리마다 작은 원으로만 잡아, 다른 소품의 터치를 가로막지 않음 */
-        for (var hi = 0; hi < item.hits.length; hi++) {
-          el('circle', { cx: item.hits[hi][0], cy: item.hits[hi][1], r: item.hits[hi][2], fill: 'transparent', 'data-noexport': '1' }, g);
+      } else {
+        /* 감정선별 투명 터치 영역 — 모양을 덮도록 깔끔하게 잡아 손가락으로 끌기 쉽고, 다른 소품 터치를 가로막지 않게 최소한으로 */
+        var hi, hr, he;
+        if (item.hits) {
+          for (hi = 0; hi < item.hits.length; hi++) {
+            el('circle', { cx: item.hits[hi][0], cy: item.hits[hi][1], r: item.hits[hi][2], fill: 'transparent', 'data-noexport': '1' }, g);
+          }
+        }
+        if (item.hitRects) {
+          for (hr = 0; hr < item.hitRects.length; hr++) {
+            el('rect', { x: item.hitRects[hr][0], y: item.hitRects[hr][1], width: item.hitRects[hr][2], height: item.hitRects[hr][3], rx: Math.min(18, item.hitRects[hr][3] / 2), fill: 'transparent', 'data-noexport': '1' }, g);
+          }
+        }
+        if (item.hitEllipses) {
+          for (he = 0; he < item.hitEllipses.length; he++) {
+            el('ellipse', { cx: item.hitEllipses[he][0], cy: item.hitEllipses[he][1], rx: item.hitEllipses[he][2], ry: item.hitEllipses[he][3], fill: 'transparent', 'data-noexport': '1' }, g);
+          }
         }
       }
       stickerEls[type + ':' + idx] = g;

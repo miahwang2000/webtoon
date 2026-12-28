@@ -89,7 +89,7 @@
 - 파츠는 전부 코드 SVG(`drawFace` / `drawEyes` / `drawMouth` / `drawEffect` / `drawAcc` / `drawEmo` / `drawBubble`)로 그립니다. 파츠 선택 버튼의 썸네일도 같은 함수로 그려 화면과 썸네일이 항상 같습니다.
 - 얼굴 좌표는 중심 (200,200) 기준이고, 무대(`viewBox="0 0 400 400"`)에서 `translate(200 236) scale(0.9) translate(-200 -200)`(`FACE_T`)로 놓습니다. 말풍선은 무대 좌표(`y=8` 위쪽)에 따로 그립니다.
 - 레이어 순서(무대): 얼굴 → 볼터치 → 눈 → 입 → 표정 효과 → 소품(`gAcc`) → 감정 효과선(`gEmo`) → 말풍선 → 선택 테두리(`gSel`, `data-noexport`).
-- 소품·감정선 데이터는 `ACCS` / `EMOS` 배열(`id, name, box:[x,y,w,h], view?, move?`)에 있습니다. `box`는 선택 테두리이자 회전·확대 중심이고 `view`는 썸네일 확대 범위입니다.
+- 소품·감정선 데이터는 `ACCS` / `EMOS` 배열(`id, name, box:[x,y,w,h], view?, move?, hits?`)에 있습니다. `box`는 선택 테두리이자 회전·확대 중심이고 `view`는 썸네일 확대 범위입니다. 소품은 `box` 전체가 투명 터치 영역이고, 흩어진 감정 효과선은 `hits`(`[cx, cy, r]` 목록)의 작은 원과 실제 모양만 터치되어 다른 소품 터치를 가로막지 않습니다.
 - 낙서 캔버스는 800×800 내부 해상도이며, 저장할 때 512×512로 함께 합성합니다.
 - 문구는 한 줄 6칸(한글 1자 = 1칸, 영문·기호 약 0.56칸) 기준으로 최대 2줄로 자동 줄바꿈합니다.
 - 검증용으로 `window.__err`(오류 수집 배열)와 `window.__maker`(상태 `getState`·프로필 `getProfile`·`cloudFolder`·`buildSubmitForm`·낙서 스트로크 시뮬레이션 `simulateStroke`·PNG 캔버스 `renderPngCanvas`·`pngDataUrl`)가 들어 있습니다.

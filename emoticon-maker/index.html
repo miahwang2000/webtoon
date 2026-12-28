@@ -1240,9 +1240,16 @@
     });
     return rec.promise;
   }
+  function loadAnimalThumbs() {
+    for (var t = 0; t < ui.animal.length; t++) {
+      var tim = ui.animal[t].querySelector('img');
+      if (tim && !tim.getAttribute('src')) tim.src = tim.getAttribute('data-src');
+    }
+  }
   function preloadAnimals() {
     if (animalsPreloaded) return;
     animalsPreloaded = true;
+    loadAnimalThumbs();
     for (var i = 0; i < ANIMALS.length; i++) {
       (function (idx) {
         var p = ensureAnimalData(idx).catch(function () { return null; });
@@ -1621,7 +1628,7 @@
       th.className = 'opt-thumb';
       var im = document.createElement('img');
       im.alt = ''; im.draggable = false; im.loading = 'lazy'; im.decoding = 'async';
-      im.src = a.src;
+      im.setAttribute('data-src', a.src);
       th.appendChild(im);
       var lb = document.createElement('span');
       lb.className = 'opt-label'; lb.textContent = a.name;

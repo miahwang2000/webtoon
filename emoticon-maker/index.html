@@ -292,7 +292,7 @@
     </div>
 
     <div class="action-row">
-      <button type="button" class="btn btn-primary" id="btnSubmit">📤 <span class="sm-hide">선생님께 </span>제출<small>512×512 투명 PNG · 선생님 클라우드</small></button>
+      <button type="button" class="btn btn-primary" id="btnSubmit"><span class="bp-line">📤 <span class="sm-hide">선생님께 </span>제출</span><small>512×512 투명 PNG · 선생님 클라우드</small></button>
       <div class="action-sub">
         <button type="button" class="btn" id="btnSave">🖼 PNG<span class="sm-hide"> 저장</span></button>
         <button type="button" class="btn" id="btnRandom" aria-label="랜덤 조합">🎲<span class="sm-hide"> 랜덤 조합</span></button>
@@ -448,15 +448,15 @@
     { id: 'radioactive', name: '방사능 마크', box: [316, 40, 64, 64], view: [308, 32, 80, 80] }
   ];
   var EMOS = [
-    { id: 'anger',    name: '화난 빠직',   box: [290, 54, 64, 64],    view: [282, 46, 80, 80],    move: true },
-    { id: 'sweat',    name: '땀방울',      box: [83, 44, 282, 90],    view: [252, 40, 120, 100],  move: true },
+    { id: 'anger',    name: '화난 빠직',   box: [290, 54, 64, 64],    view: [282, 46, 80, 80],    move: true,  hits: [[322, 86, 30]] },
+    { id: 'sweat',    name: '땀방울',      box: [83, 44, 282, 90],    view: [252, 40, 120, 100],  move: true,  hits: [[306, 81, 24], [338, 118, 16], [270, 58, 15], [94, 97, 14], [356, 78, 12]] },
     { id: 'gloom',    name: '우울 빗금',   box: [140, 122, 120, 46],  view: [128, 116, 144, 60],  move: false },
     { id: 'rays',     name: '기쁨 방사선', box: [54, 26, 292, 96],    view: [46, 20, 308, 108],   move: false },
     { id: 'shock',    name: '충격 집중선', box: [27, 25, 346, 208],   view: [20, 18, 360, 226],   move: false },
     { id: 'tears',    name: '눈물 줄기',   box: [138, 204, 124, 116], view: [130, 196, 142, 132], move: false },
-    { id: 'bang',     name: '느낌표',      box: [300, 35, 78, 110],   view: [292, 28, 92, 124],   move: true },
-    { id: 'hearts',   name: '하트 둥둥',   box: [41, 34, 322, 119],   view: [34, 28, 336, 132],   move: true },
-    { id: 'sparkles', name: '반짝임',      box: [51, 53, 300, 111],   view: [44, 46, 314, 126],   move: true }
+    { id: 'bang',     name: '느낌표',      box: [300, 35, 78, 110],   view: [292, 28, 92, 124],   move: true,  hits: [[324, 74, 28], [358, 112, 18]] },
+    { id: 'hearts',   name: '하트 둥둥',   box: [41, 34, 322, 119],   view: [34, 28, 336, 132],   move: true,  hits: [[66, 142, 16], [336, 136, 18], [58, 92, 20], [350, 84, 15], [86, 48, 12], [320, 44, 12]] },
+    { id: 'sparkles', name: '반짝임',      box: [51, 53, 300, 111],   view: [44, 46, 314, 126],   move: true,  hits: [[310, 64, 16], [344, 106, 12], [60, 128, 14], [88, 92, 12], [330, 158, 11], [70, 60, 11]] }
   ];
 
   /* ===== 대문(입장) · 제출(Cloudinary unsigned) 설정 ===== */
@@ -993,7 +993,14 @@
     }
     var g = el('g', attrs, parent);
     if (movable) {
-      el('rect', { x: item.box[0], y: item.box[1], width: item.box[2], height: item.box[3], fill: 'transparent', 'data-noexport': '1' }, g);
+      if (type === 'acc') {
+        el('rect', { x: item.box[0], y: item.box[1], width: item.box[2], height: item.box[3], fill: 'transparent', 'data-noexport': '1' }, g);
+      } else if (item.hits) {
+        /* 흔어져 있는 감정선은 모양 자리마다 작은 원으로만 잡아, 다른 소품의 터치를 가로막지 않음 */
+        for (var hi = 0; hi < item.hits.length; hi++) {
+          el('circle', { cx: item.hits[hi][0], cy: item.hits[hi][1], r: item.hits[hi][2], fill: 'transparent', 'data-noexport': '1' }, g);
+        }
+      }
       stickerEls[type + ':' + idx] = g;
     }
     if (type === 'acc') drawAcc(g, item.id); else drawEmo(g, item.id);

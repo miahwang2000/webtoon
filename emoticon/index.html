@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#FAF3E4">
+<title>이모티콘 클래스</title>
+<!--
+  이모티콘 클래스 허브 (가벼운 단일 HTML, static CSS only)
+  -----------------------------------------------------------
+  - 픽셀아트 주제 허브(pixelart-hub)와 같은 종이 노트 배경·테이프 카드 디자인.
+  - 외부 이미지·JS 라이브러리 없음. 폰트만 메인 메뉴와 같은 Google Fonts(Gaegu / Noto Sans KR) 사용.
+  - 저사양 7인치 안드로이드 태블릿 기준: 움직이는 애니메이션·반투명 블러 효과 없이 정적 CSS만 씀, 터치 영역 큼직.
+  - 들어갈 곳을 추가하거나 URL을 바꿀 때는 아래 스크립트 맨 위의 items 배열만 고치면 됩니다.
+  - 학생 화면 문구에는 '이모티콘'만 씁니다.
+----------------------------------------------------------- -->
+<script>window.__err=[];window.addEventListener('error',function(e){window.__err.push('error: '+(e.message||e.type)+' @'+(e.lineno||0));});window.addEventListener('unhandledrejection',function(e){window.__err.push('rejection: '+e.reason);});</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper: #FAF3E4;
+    --paper-line: #E7DCC4;
+    --ink: #33302A;
+    --ink-soft: #6B6357;
+    --sky: #3E8FDE;
+    --sun: #F2B705;
+    --apricot: #E8863A;
+    --tape: rgba(255, 255, 255, 0.55);
+  }
+
+  *{ box-sizing: border-box; }
+
+  html, body{ overflow-x: hidden; }
+
+  body{
+    margin:0;
+    min-height:100vh;
+    background:
+      linear-gradient(var(--paper-line) 1px, transparent 1px);
+    background-size: 100% 2.1rem;
+    background-color: var(--paper);
+    font-family: 'Noto Sans KR', sans-serif;
+    color: var(--ink);
+    padding: 1.4rem 1.5rem 2.6rem;
+  }
+
+  .wrap{
+    max-width: 1000px;
+    margin: 0 auto;
+  }
+
+  .topbar{
+    margin-bottom: 0.8rem;
+  }
+
+  .back-link{
+    display:inline-flex; align-items:center; gap:6px;
+    text-decoration:none;
+    font-family: 'Noto Sans KR', sans-serif;
+    font-size: 0.92rem; font-weight: 700;
+    color: #7A4A34;
+    background: #FFF8EE;
+    border: 1.5px solid #EAD3B8;
+    border-radius: 999px;
+    padding: 8px 16px;
+    min-height: 44px;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  .back-link:hover, .back-link:focus-visible{
+    transform: translateY(-2px);
+    box-shadow: 0 6px 12px -6px rgba(51,48,42,0.3);
+    outline: none;
+  }
+  .back-link:focus-visible{ outline: 3px solid var(--sky); outline-offset: 2px; }
+
+  header{
+    text-align:center;
+    margin-bottom: 1.9rem;
+    position:relative;
+  }
+
+  .pin{
+    width: 14px;
+    height: 14px;
+    border-radius:50%;
+    background: var(--apricot);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.25);
+    margin: 0 auto 0.5rem;
+  }
+  .pin::after{
+    content:"";
+    display:block;
+    width: 100%; height: 100%;
+    border-radius: 50%;
+    border: 3px solid #fff;
+  }
+
+  h1{
+    font-family: 'Gaegu', cursive;
+    font-size: clamp(2.4rem, 6vw, 3.6rem);
+    font-weight: 700;
+    margin: 0 0 0.15rem;
+    color: var(--ink);
+    transform: rotate(-1deg);
+  }
+
+  header p{
+    color: var(--ink-soft);
+    font-size: 1.05rem;
+    margin: 0;
+  }
+
+  .board{
+    display:grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem 1.6rem;
+  }
+
+  .card{
+    position: relative;
+    background: #fff;
+    border-radius: 6px;
+    padding: 1.4rem 1.5rem 1.15rem;
+    box-shadow: 0 10px 20px -8px rgba(51,48,42,0.25), 0 2px 4px rgba(51,48,42,0.08);
+    text-decoration:none;
+    color: var(--ink);
+    display:flex;
+    flex-direction:column;
+    gap: 0.7rem;
+    min-height: 150px;
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  a.card:hover, a.card:focus-visible{
+    transform: translateY(-6px) rotate(0deg) !important;
+    box-shadow: 0 18px 28px -10px rgba(51,48,42,0.3), 0 4px 8px rgba(51,48,42,0.1);
+    outline: none;
+  }
+
+  a.card:focus-visible{
+    outline: 3px solid var(--sky);
+    outline-offset: 3px;
+  }
+
+  .card::before{
+    content:"";
+    position:absolute;
+    top:-10px;
+    left:50%;
+    transform: translateX(-50%) rotate(-3deg);
+    width: 56px;
+    height: 22px;
+    background: var(--tape);
+    border: 1px solid rgba(0,0,0,0.05);
+  }
+
+  /* 카드 상단: [아이콘] [제목] 가로 나란히 */
+  .card .card-head{
+    display:flex;
+    align-items:center;
+    gap: 0.9rem;
+    min-width: 0;
+  }
+
+  .card .icon{
+    flex: 0 0 auto;
+    width: 46px;
+    height: 46px;
+    border-radius: 10px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size: 1.5rem;
+    color:#fff;
+    background: linear-gradient(135deg, var(--c1, var(--apricot)), var(--c2, var(--sun)));
+    box-shadow: inset 0 0 0 3px rgba(255,255,255,0.35);
+  }
+
+  .card h2{
+    font-family:'Gaegu', cursive;
+    font-size: 1.6rem;
+    line-height: 1.15;
+    margin: 0;
+    min-width: 0;
+    word-break: keep-all;
+  }
+
+  .card p{
+    margin: 0;
+    font-size: 0.92rem;
+    line-height: 1.5;
+    color: var(--ink-soft);
+    word-break: keep-all;
+  }
+
+  /* 카드 하단: 왼쪽 이동하기 ↔ 오른쪽 말풍선 점 3개 */
+  .card .foot{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap: 0.6rem;
+    margin-top: auto;
+    width: 100%;
+  }
+
+  .card .go{
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--ink);
+    display:flex;
+    align-items:center;
+    gap: 0.3rem;
+  }
+
+  .card .go::after{
+    content:"→";
+    transition: transform 0.18s ease;
+  }
+  a.card:hover .go::after{
+    transform: translateX(4px);
+  }
+
+  /* 말풍선 점 포인트 장식 */
+  .dots{
+    display:flex;
+    align-items:center;
+    gap: 4px;
+  }
+  .dots i{
+    display:block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--c1, #ccc);
+  }
+  .dots i:nth-child(2){ background: var(--c2, #ccc); }
+  .dots i:nth-child(3){ background: var(--c1, #ccc); opacity: 0.55; }
+  .dots i:nth-child(4){ background: var(--c2, #ccc); opacity: 0.55; }
+
+  footer{
+    text-align:center;
+    margin-top: 1.8rem;
+    color: var(--ink-soft);
+    font-size: 0.85rem;
+  }
+
+  .noscript a{ color: var(--ink); }
+
+  @media (prefers-reduced-motion: reduce){
+    .card, .card .go::after, .back-link{ transition:none; }
+  }
+
+  @media (max-width: 640px){
+    body{ padding: 1.1rem 1rem 2.2rem; }
+    .topbar{ margin-bottom: 0.6rem; }
+    header{ margin-bottom: 1.3rem; }
+    h1{ transform:none; }
+    .board{ grid-template-columns: 1fr; gap: 1.1rem; }
+    .card{ padding: 1.1rem 1.15rem 0.95rem; transform: none !important; min-height: 0; }
+    .card .card-head{ gap: 0.75rem; }
+    footer{ margin-top: 1.3rem; }
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <a class="back-link" href="../">← 메인 메뉴로</a>
+    </div>
+
+    <header>
+      <div class="pin" aria-hidden="true"></div>
+      <h1>이모티콘 클래스</h1>
+      <p>만들어 보고, 채팅방에서 써 보세요. 하고 싶은 걸 골라 들어가세요.</p>
+    </header>
+
+    <div class="board" id="board">
+      <noscript>
+        <p class="noscript">
+          <a href="../emoticon-maker/">🎨 이모티콘 만들기 →</a><br>
+          <a href="../emoji-demo/">💬 이모티콘 체험실 →</a>
+        </p>
+      </noscript>
+    </div>
+
+    <footer>새 기능은 계속 추가될 예정입니다. by 모카라떼 선생님</footer>
+  </div>
+
+<script>
+  // 들어갈 곳 목록 — 추가·URL 변경은 여기만 고치면 됩니다.
+  //   c1/c2: 카드 포인트 색 두 가지 (아이콘·말풍선 점에 사용)
+  const items = [
+    {
+      title: "이모티콘 만들기",
+      desc: "파츠·실사 동물 20종·내 그림으로 나만의 이모티콘 만들기",
+      url: "../emoticon-maker/",
+      icon: "🎨",
+      c1: "#E8863A",
+      c2: "#F2B705"
+    },
+    {
+      title: "이모티콘 체험실",
+      desc: "만든 이모티콘으로 채팅방에서 체험해 보기",
+      url: "../emoji-demo/",
+      icon: "💬",
+      c1: "#3E8FDE",
+      c2: "#2FA6A0"
+    }
+  ];
+
+  const board = document.getElementById("board");
+  const tilts = [-2, 1.5];
+
+  items.forEach((t, i) => {
+    const el = document.createElement("a");
+    el.className = "card";
+    el.href = t.url;
+    el.style.setProperty("--c1", t.c1);
+    el.style.setProperty("--c2", t.c2);
+    el.style.transform = `rotate(${tilts[i % tilts.length]}deg)`;
+    el.innerHTML = `
+      <div class="card-head">
+        <div class="icon" aria-hidden="true">${t.icon}</div>
+        <h2>${t.title}</h2>
+      </div>
+      <p>${t.desc}</p>
+      <div class="foot">
+        <span class="go">이동하기</span>
+        <span class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      </div>
+    `;
+    board.appendChild(el);
+  });
+</script>
+</body>
+</html>

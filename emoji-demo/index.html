@@ -572,10 +572,28 @@
   }
   .helper-card strong { color: #1B2432; }
   .hidden { display: none !important; }
+  .back-link {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 700;
+    color: #7A4A34;
+    background: #FFF8EE;
+    border: 1.5px solid #EAD3B8;
+    border-radius: 999px;
+    padding: 8px 16px;
+    min-height: 44px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .back-link:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
 </style>
 </head>
 <body>
 <div class="app">
+  <a class="back-link" href="../emoticon/">← 이모티콘 클래스</a>
   <header>
     <div class="title-wrap">
       <h1>나만의 이모티콘 체험실</h1>

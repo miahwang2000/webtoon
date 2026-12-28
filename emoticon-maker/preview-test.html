@@ -10,13 +10,14 @@
 </style>
 </head>
 <body>
-<div class="frame" id="frame"><iframe id="fr" src="./index.html" title="emoticon maker"></iframe></div>
+<div class="frame" id="frame"><iframe id="fr" title="emoticon maker"></iframe></div>
 <script>
   var q = new URLSearchParams(location.search);
   var w = +(q.get('w') || 390);
   var h = +(q.get('h') || 844);
   var s = +(q.get('scale') || 1);
   var fr = document.getElementById('fr');
+  fr.src = './index.html?v=' + (q.get('v') || Date.now());
   fr.width = w; fr.height = h;
   if (s !== 1) fr.style.transform = 'scale(' + s + ')';
   var f = document.getElementById('frame');

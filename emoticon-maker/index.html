@@ -452,11 +452,11 @@
     } else if (i === 2) {
       el('path', { d: 'M 306 70 Q 323 96 306 109 Q 289 96 306 70 Z', fill: '#8FD3FF', stroke: '#3E8FDE', 'stroke-width': 4, 'stroke-linejoin': 'round' }, g);
     } else if (i === 3) {
-      var mg = el('g', { transform: 'translate(314 92)' }, g);
+      var mg = el('g', { transform: 'translate(322 86)' }, g);
       var angs = [0, 90, 180, 270];
       for (k = 0; k < angs.length; k++) {
         var q = el('g', { transform: 'rotate(' + angs[k] + ')' }, mg);
-        el('path', { d: 'M -25 -7 Q -25 -25 -7 -25 L -7 -15 Q -15 -15 -15 -7 Z', fill: '#E8544E' }, q);
+        el('path', { d: 'M -29 -9 Q -29 -29 -9 -29 L -9 -17 Q -17 -17 -17 -9 Z', fill: '#E8544E' }, q);
       }
     } else if (i === 4) {
       var sp = [[322, 86, 21], [352, 134, 12], [76, 118, 13], [54, 84, 8]];
@@ -920,6 +920,38 @@
     updateUndo();
   }
 
+  function beginStroke(x, y) {
+    if (cur) return;
+    var size = DRAW_SIZES[drawSizeIdx];
+    cur = {
+      color: DRAW_COLORS[drawColorIdx].v,
+      size: eraserOn ? Math.max(size * 2.2, 20) : size,
+      erase: eraserOn,
+      pts: [{ x: x, y: y }]
+    };
+    strokes.push(cur);
+    updateUndo();
+    paintStroke(cur);
+  }
+  function extendStroke(x, y) {
+    if (!cur) return;
+    var prev = cur.pts[cur.pts.length - 1];
+    if (Math.abs(x - prev.x) + Math.abs(y - prev.y) < 1.5) return;
+    cur.pts.push({ x: x, y: y });
+    dctx.save();
+    styleStroke(cur);
+    dctx.beginPath();
+    dctx.moveTo(prev.x, prev.y);
+    dctx.lineTo(x, y);
+    dctx.stroke();
+    dctx.restore();
+  }
+  function finishStroke() {
+    if (!cur) return;
+    cur = null;
+    redrawDoodle();
+  }
+
   dc.addEventListener('pointerdown', function (e) {
     if (activePid !== null) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -927,38 +959,19 @@
     try { dc.setPointerCapture(e.pointerId); } catch (err) {}
     e.preventDefault();
     var p = canvasPos(e);
-    var size = DRAW_SIZES[drawSizeIdx];
-    cur = {
-      color: DRAW_COLORS[drawColorIdx].v,
-      size: eraserOn ? Math.max(size * 2.2, 20) : size,
-      erase: eraserOn,
-      pts: [p]
-    };
-    strokes.push(cur);
-    updateUndo();
-    paintStroke(cur);
+    beginStroke(p.x, p.y);
   });
   dc.addEventListener('pointermove', function (e) {
-    if (!cur || e.pointerId !== activePid) return;
+    if (activePid === null || e.pointerId !== activePid) return;
     e.preventDefault();
     var p = canvasPos(e);
-    var prev = cur.pts[cur.pts.length - 1];
-    if (Math.abs(p.x - prev.x) + Math.abs(p.y - prev.y) < 1.5) return;
-    cur.pts.push(p);
-    dctx.save();
-    styleStroke(cur);
-    dctx.beginPath();
-    dctx.moveTo(prev.x, prev.y);
-    dctx.lineTo(p.x, p.y);
-    dctx.stroke();
-    dctx.restore();
+    extendStroke(p.x, p.y);
   });
   function endStroke(e) {
-    if (!cur) return;
+    if (activePid === null) return;
     if (e && e.pointerId !== undefined && e.pointerId !== activePid) return;
     activePid = null;
-    cur = null;
-    redrawDoodle();
+    finishStroke();
   }
   dc.addEventListener('pointerup', endStroke);
   dc.addEventListener('pointercancel', endStroke);
@@ -1046,6 +1059,13 @@
   window.__maker = {
     getState: function () { return JSON.parse(JSON.stringify(state)); },
     strokesCount: function () { return strokes.length; },
+    simulateStroke: function (points) {
+      if (!points || !points.length) return strokes.length;
+      beginStroke(points[0][0], points[0][1]);
+      for (var i = 1; i < points.length; i++) extendStroke(points[i][0], points[i][1]);
+      finishStroke();
+      return strokes.length;
+    },
     renderPngCanvas: buildExportCanvas,
     pngDataUrl: function () {
       return buildExportCanvas().then(function (c) { return c.toDataURL('image/png'); });

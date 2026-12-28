@@ -1,0 +1,1065 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#FAF3E4">
+<title>나만의 이모티콘 만들기</title>
+<!--
+  학생용 파츠 조합 이모티콘 메이커 v1 (단일 HTML)
+  -----------------------------------------------------------
+  - 외부 CDN·폰트·이미지 없이 CSS / JS / SVG 전부 이 파일 안에 있습니다.
+  - 저사양 7인치 안드로이드 태블릿을 기준으로 큼직한 터치 영역과 단순한 렌더링을 씁니다.
+  - 파츠를 추가하려면 아래 스크립트의 FACES / EYES / MOUTHS / EFFECTS / BUBBLES 배열과
+    drawFace / drawEyes / drawMouth / drawEffect / drawBubble 함수에 추가하면 됩니다.
+  - 학생 화면 문구에는 '이모티콘'만 씁니다.
+-->
+<script>window.__err=[];window.addEventListener('error',function(e){window.__err.push('error: '+(e.message||e.type)+' @'+(e.lineno||0));});window.addEventListener('unhandledrejection',function(e){window.__err.push('rejection: '+e.reason);});</script>
+<style>
+  :root{
+    --paper:#FAF3E4;
+    --card:#FFFDF8;
+    --ink:#33302A;
+    --ink-soft:#6B6357;
+    --line:#E6DAC2;
+    --coral:#FF7A59;
+    --coral-dark:#E85F3D;
+    --sky:#3E8FDE;
+    --sel-bg:#FFF1E6;
+    --sel-line:#FF8A65;
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ margin:0; }
+  body{
+    min-height:100vh;
+    padding:12px 14px calc(24px + env(safe-area-inset-bottom, 0px));
+    background-color:#FAF3E4;
+    background-image:radial-gradient(#EEE2CB 1.1px, transparent 1.1px);
+    background-size:20px 20px;
+    color:var(--ink);
+    font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic","Noto Sans CJK KR",system-ui,sans-serif;
+    overflow-x:hidden;
+  }
+  button{ font-family:inherit; color:inherit; }
+
+  /* ---------- top bar ---------- */
+  .topbar{ max-width:1180px; margin:0 auto 10px; display:flex; align-items:center; gap:10px 12px; flex-wrap:wrap; }
+  .back-link{ display:inline-flex; align-items:center; text-decoration:none; font-weight:700; font-size:14px; color:#7A4A34; background:#FFF8EE; border:2px solid #EAD3B8; border-radius:999px; padding:0 14px; min-height:44px; white-space:nowrap; }
+  .titles{ flex:1 1 240px; min-width:0; }
+  h1{ margin:0; font-size:clamp(20px, 3.2vw, 27px); font-weight:900; letter-spacing:-.02em; line-height:1.2; }
+  h1 .hl{ background:linear-gradient(transparent 58%, #FFE38A 58%); border-radius:4px; padding:0 3px; }
+  .subtitle{ margin:3px 0 0; font-size:13px; color:var(--ink-soft); }
+
+  .layout{ max-width:1180px; margin:0 auto; display:grid; grid-template-columns:372px minmax(0,1fr); gap:16px; align-items:start; }
+
+  /* ---------- preview column ---------- */
+  .preview-col{ position:sticky; top:10px; display:flex; flex-direction:column; gap:10px; min-width:0; }
+  .stage-card{ background:var(--card); border:1px solid var(--line); border-radius:20px; padding:8px 8px 4px; box-shadow:0 4px 10px rgba(51,48,42,.08); }
+  .stage{
+    position:relative;
+    width:min(100%, 340px, 42vh);
+    aspect-ratio:1 / 1;
+    margin:0 auto;
+    border-radius:14px;
+    overflow:hidden;
+    background:repeating-conic-gradient(#F6F0E2 0% 25%, #FCF9F2 0% 50%) 50% / 24px 24px;
+  }
+  .stage svg{ position:absolute; inset:0; width:100%; height:100%; display:block; }
+  .stage canvas{ position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; cursor:crosshair; }
+  .stage-hint{ margin:4px 0 3px; text-align:center; font-size:12px; color:var(--ink-soft); }
+
+  .tool-card{ background:var(--card); border:1px solid var(--line); border-radius:16px; padding:8px 10px; display:flex; flex-direction:column; gap:6px; box-shadow:0 2px 6px rgba(51,48,42,.05); }
+  .tool-row{ display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
+  .dcol{ width:40px; height:40px; padding:4px; border:none; border-radius:50%; background:transparent; cursor:pointer; }
+  .dcol > span{ display:block; width:100%; height:100%; border-radius:50%; border:2px solid rgba(59,50,44,.18); }
+  .dcol.selected{ box-shadow:0 0 0 3px var(--sel-line); }
+  .dcol.muted{ opacity:.4; }
+  .tbtn{ min-height:44px; padding:0 10px; border-radius:12px; border:2px solid var(--line); background:#FFFDF8; font-size:13.5px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px; }
+  .tbtn.active{ border-color:var(--sky); background:#EAF3FF; color:#1B5FB8; }
+  .tbtn:disabled{ opacity:.4; }
+  .tbtn .dot{ display:inline-block; border-radius:50%; background:currentColor; }
+  .tbtn .sz-dot{ display:inline-flex; width:16px; height:16px; align-items:center; justify-content:center; }
+
+  .action-row{ display:flex; flex-direction:column; gap:8px; }
+  .action-sub{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .btn{ min-height:50px; border-radius:14px; border:2px solid var(--line); background:var(--card); font-weight:800; font-size:14.5px; cursor:pointer; padding:4px 8px; color:var(--ink); box-shadow:0 3px 0 #E3D6BC; }
+  .btn:active{ transform:translateY(2px); box-shadow:0 1px 0 #E3D6BC; }
+  .btn-primary{ min-height:56px; font-size:16px; border:2px solid #E85F3D; background:linear-gradient(180deg,#FF8A65,#FF6B45); color:#fff; box-shadow:0 4px 0 #D14E2D; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; line-height:1.15; }
+  .btn-primary small{ font-size:11px; font-weight:700; opacity:.92; }
+  .btn-primary:active{ box-shadow:0 2px 0 #D14E2D; }
+
+  /* ---------- controls ---------- */
+  .controls{ min-width:0; }
+  .panel{ background:var(--card); border:1px solid var(--line); border-radius:18px; padding:12px 12px 14px; margin-bottom:12px; box-shadow:0 2px 6px rgba(51,48,42,.05); }
+  .panel-title{ margin:0 0 8px; font-size:16.5px; font-weight:900; }
+  .panel-note{ margin:-4px 0 8px; font-size:12px; color:var(--ink-soft); }
+  .sub-title{ margin:12px 0 6px; font-size:13.5px; font-weight:800; color:var(--ink-soft); }
+  .opt-grid{ display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:8px; }
+  .opt-grid.cols-3{ grid-template-columns:repeat(3, minmax(0,1fr)); }
+  .opt{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; padding:6px 4px 8px; min-height:84px; background:#FFFDF8; border:2px solid var(--line); border-radius:14px; cursor:pointer; transition:border-color .12s, background .12s; }
+  .opt:active{ transform:scale(.97); }
+  .opt.selected{ border-color:var(--sel-line); background:var(--sel-bg); box-shadow:0 0 0 3px rgba(255,138,101,.2); }
+  .opt-thumb{ width:100%; height:50px; display:flex; align-items:center; justify-content:center; }
+  .opt-thumb svg{ width:100%; height:100%; display:block; }
+  .opt-label{ font-size:12.5px; font-weight:700; line-height:1.15; white-space:nowrap; }
+  .swatch-row{ display:flex; flex-wrap:wrap; gap:8px; }
+  .swatch{ width:46px; height:46px; border-radius:50%; border:2.5px solid #DCCFB8; padding:0; cursor:pointer; position:relative; }
+  .swatch.selected{ border-color:#FF7A59; box-shadow:0 0 0 3px rgba(255,122,89,.3); }
+  .swatch.selected::after{ content:"✓"; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:19px; font-weight:900; color:#3B322C; }
+  .text-row{ display:flex; align-items:center; gap:8px; margin-top:10px; }
+  #textInput{ flex:1; min-width:0; height:48px; border-radius:12px; border:2px solid var(--line); background:#fff; padding:0 12px; font-family:inherit; font-size:16px; font-weight:600; color:var(--ink); }
+  #textInput:focus{ outline:none; border-color:var(--sel-line); }
+  .count{ font-size:12px; color:var(--ink-soft); min-width:36px; text-align:right; font-variant-numeric:tabular-nums; }
+  .chips{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .chip{ min-height:44px; padding:0 14px; border-radius:999px; border:2px solid #F0D9B5; background:#FFF8EA; font-weight:700; font-size:14px; color:#7A4A34; cursor:pointer; }
+  .chip:active{ transform:scale(.97); }
+  .demo-panel{ display:flex; flex-direction:column; align-items:flex-start; gap:8px; }
+  .demo-btn{ display:inline-flex; align-items:center; min-height:48px; padding:0 18px; border-radius:999px; background:#EAF3FF; border:2px solid #BBD8FA; color:#1B5FB8; font-weight:800; font-size:15px; text-decoration:none; }
+  .demo-note{ margin:0; font-size:12.5px; color:var(--ink-soft); line-height:1.5; }
+
+  #toast{ position:fixed; left:50%; bottom:22px; transform:translate(-50%, 16px); background:rgba(51,48,42,.92); color:#fff; font-size:14px; font-weight:700; padding:10px 18px; border-radius:999px; opacity:0; pointer-events:none; transition:opacity .18s, transform .18s; z-index:100; max-width:90vw; text-align:center; }
+  #toast.show{ opacity:1; transform:translate(-50%, 0); }
+
+  /* ---------- tablet portrait & small screens ---------- */
+  @media (max-width: 939px){
+    .layout{ grid-template-columns:minmax(0,1fr); }
+    .preview-col{
+      position:sticky; top:0; z-index:20;
+      display:grid; grid-template-columns:minmax(0, 340px) minmax(0,1fr);
+      grid-template-areas:"stage tools" "stage actions";
+      gap:8px 10px; align-items:start;
+      background-color:#FAF3E4; padding:6px 0 8px;
+      box-shadow:0 10px 10px -10px rgba(51,48,42,.3);
+    }
+    .stage-card{ grid-area:stage; }
+    .tool-card{ grid-area:tools; }
+    .action-row{ grid-area:actions; }
+  }
+  @media (max-width: 559px){
+    .preview-col{ display:flex; flex-direction:column; gap:8px; }
+    .stage-card{ position:sticky; top:0; z-index:30; border-radius:0 0 18px 18px; margin:0 -4px; }
+    .stage-hint{ display:none; }
+  }
+  @media (max-width: 380px){
+    .opt-grid{ gap:5px; }
+    .opt{ min-height:76px; padding:4px 2px 6px; }
+    .opt-label{ font-size:11.5px; }
+    .swatch{ width:40px; height:40px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="back-link" href="../">← 메인 메뉴</a>
+  <div class="titles">
+    <h1>🎨 <span class="hl">나만의 이모티콘 만들기</span></h1>
+    <p class="subtitle">얼굴·눈·입·효과를 골라 나만의 이모티콘을 완성해 보세요!</p>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="preview-col" aria-label="미리보기와 도구">
+    <div class="stage-card">
+      <div class="stage" id="stage">
+        <svg id="stageSvg" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="이모티콘 미리보기"></svg>
+        <canvas id="doodleCanvas" width="800" height="800" aria-label="낙서 그리기"></canvas>
+      </div>
+      <p class="stage-hint">✏️ 그림 위에 손가락으로 낙서할 수 있어요</p>
+    </div>
+
+    <div class="tool-card" aria-label="낙서 도구">
+      <div class="tool-row" id="colorRow" role="group" aria-label="낙서 색"></div>
+      <div class="tool-row" role="group" aria-label="낙서 굵기와 지우기">
+        <button type="button" class="tbtn" id="size0" aria-label="가는 선"><span class="sz-dot"><span class="dot" style="width:5px;height:5px"></span></span>가는</button>
+        <button type="button" class="tbtn" id="size1" aria-label="보통 선"><span class="sz-dot"><span class="dot" style="width:9px;height:9px"></span></span>보통</button>
+        <button type="button" class="tbtn" id="size2" aria-label="굵은 선"><span class="sz-dot"><span class="dot" style="width:14px;height:14px"></span></span>굵은</button>
+        <button type="button" class="tbtn" id="btnEraser" aria-pressed="false">🧽 지우개</button>
+        <button type="button" class="tbtn" id="btnUndo" disabled>↩ 되돌리기</button>
+        <button type="button" class="tbtn" id="btnClearDoodle">🗑 낙서 지우기</button>
+      </div>
+    </div>
+
+    <div class="action-row">
+      <button type="button" class="btn btn-primary" id="btnSave">🖼 투명 PNG로 저장<small>512×512 · 투명 배경</small></button>
+      <div class="action-sub">
+        <button type="button" class="btn" id="btnRandom">🎲 랜덤 조합</button>
+        <button type="button" class="btn" id="btnReset">🧹 처음부터</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="controls">
+    <section class="panel">
+      <h2 class="panel-title">😊 얼굴 모양</h2>
+      <div class="opt-grid cols-3" id="gridFace"></div>
+      <h3 class="sub-title">얼굴 색</h3>
+      <div class="swatch-row" id="gridFaceColor" role="group" aria-label="얼굴 색"></div>
+    </section>
+
+    <section class="panel">
+      <h2 class="panel-title">👀 눈</h2>
+      <div class="opt-grid" id="gridEyes"></div>
+    </section>
+
+    <section class="panel">
+      <h2 class="panel-title">👄 입</h2>
+      <div class="opt-grid" id="gridMouth"></div>
+    </section>
+
+    <section class="panel">
+      <h2 class="panel-title">✨ 표정 효과</h2>
+      <p class="panel-note">볼터치와 효과는 함께 쓸 수 있어요.</p>
+      <div class="opt-grid" id="gridEffect"></div>
+    </section>
+
+    <section class="panel">
+      <h2 class="panel-title">💬 말풍선과 문구</h2>
+      <div class="opt-grid" id="gridBubble"></div>
+      <div class="text-row">
+        <input id="textInput" type="text" maxlength="12" placeholder="문구를 입력해 보세요 (최대 12자)" autocomplete="off" aria-label="말풍선 문구">
+        <span class="count" id="charCount">0/12</span>
+      </div>
+      <div class="chips" id="chipRow" role="group" aria-label="추천 문구"></div>
+    </section>
+
+    <section class="panel demo-panel">
+      <a class="demo-btn" href="../emoji-demo/">💬 체험실에서 써 보기</a>
+      <p class="demo-note">저장한 PNG를 체험실의 [+ 내 그림]으로 올려 볼 수 있어요!</p>
+    </section>
+  </section>
+</main>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var NS = 'http://www.w3.org/2000/svg';
+  var INK = '#3B322C';
+  var FONT_STACK = "'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Noto Sans CJK KR',sans-serif";
+
+  /* ================= data ================= */
+  var FACES = [
+    { id: 'circle', name: '동그라미' },
+    { id: 'egg', name: '달걀형' },
+    { id: 'round', name: '둥근네모' },
+    { id: 'cat', name: '고양이' },
+    { id: 'bear', name: '곰' },
+    { id: 'rabbit', name: '토끼' }
+  ];
+  var FACE_COLORS = [
+    { name: '노랑', v: '#FFE38A' },
+    { name: '살구', v: '#FFD3B0' },
+    { name: '분홍', v: '#FFC4D2' },
+    { name: '하늘', v: '#C7E4FF' },
+    { name: '민트', v: '#C8F0DC' },
+    { name: '라벤더', v: '#DDD0FF' },
+    { name: '크림', v: '#FFF3DC' },
+    { name: '연두', v: '#E2F2B8' },
+    { name: '모래', v: '#EADFD0' },
+    { name: '베이지', v: '#E8CBA8' }
+  ];
+  var EYES = ['기본', '웃음', '윙크', '반짝', '졸림', '화남', '눈물', '하트'];
+  var MOUTHS = ['미소', '활짝', '놀람', '삐짐', '고양이입', '메롱', '하품', '흐음'];
+  var EFFECTS = ['없음', '하트', '땀방울', '화남마크', '반짝', '음표', '물음표'];
+  var BUBBLES = [
+    { id: 'none', name: '없음' },
+    { id: 'round', name: '둥근 말풍선' },
+    { id: 'shout', name: '외침 말풍선' },
+    { id: 'cloud', name: '구름 말풍선' }
+  ];
+  var CHIPS = ['최고!', '고마워요', '졸려요', '좋아요', '화이팅!', '안녕!'];
+  var DRAW_COLORS = [
+    { name: '먹색', v: '#3B322C' },
+    { name: '빨강', v: '#E8544E' },
+    { name: '주황', v: '#FF9A3C' },
+    { name: '노랑', v: '#F0B429' },
+    { name: '초록', v: '#4CAF70' },
+    { name: '파랑', v: '#3E8FDE' },
+    { name: '보라', v: '#8B6FC9' },
+    { name: '분홍', v: '#FF7DA3' }
+  ];
+  var DRAW_SIZES = [5, 10, 18];
+
+  var state = { face: 0, color: 0, eyes: 0, mouth: 0, blush: false, effect: 0, bubble: 'none', text: '' };
+
+  /* ================= svg helpers ================= */
+  function el(tag, attrs, parent) {
+    var n = document.createElementNS(NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (Object.prototype.hasOwnProperty.call(attrs, k)) n.setAttribute(k, attrs[k]);
+      }
+    }
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function clearGroup(g) { while (g.firstChild) g.removeChild(g.firstChild); }
+
+  function heartPath(cx, cy, s) {
+    return 'M ' + cx + ' ' + (cy + s * 0.95) +
+      ' C ' + (cx - s * 1.3) + ' ' + (cy - s * 0.15) + ' ' + (cx - s * 1.15) + ' ' + (cy - s * 1.2) + ' ' + (cx - s * 0.48) + ' ' + (cy - s * 1.2) +
+      ' C ' + (cx - s * 0.15) + ' ' + (cy - s * 1.2) + ' ' + cx + ' ' + (cy - s * 0.9) + ' ' + cx + ' ' + (cy - s * 0.62) +
+      ' C ' + cx + ' ' + (cy - s * 0.9) + ' ' + (cx + s * 0.15) + ' ' + (cy - s * 1.2) + ' ' + (cx + s * 0.48) + ' ' + (cy - s * 1.2) +
+      ' C ' + (cx + s * 1.15) + ' ' + (cy - s * 1.2) + ' ' + (cx + s * 1.3) + ' ' + (cy - s * 0.15) + ' ' + cx + ' ' + (cy + s * 0.95) + ' Z';
+  }
+  function sparklePath(cx, cy, r) {
+    var k = r * 0.16;
+    return 'M ' + cx + ' ' + (cy - r) +
+      ' Q ' + (cx + k) + ' ' + (cy - k) + ' ' + (cx + r) + ' ' + cy +
+      ' Q ' + (cx + k) + ' ' + (cy + k) + ' ' + cx + ' ' + (cy + r) +
+      ' Q ' + (cx - k) + ' ' + (cy + k) + ' ' + (cx - r) + ' ' + cy +
+      ' Q ' + (cx - k) + ' ' + (cy - k) + ' ' + cx + ' ' + (cy - r) + ' Z';
+  }
+
+  /* ---------- face (local coords, centre 200,200) ---------- */
+  function drawFace(g, id, color, o) {
+    o = o || {};
+    var sw = o.sw || 5;
+    var esw = o.esw || sw;
+    var x;
+    if (id === 'cat') {
+      el('polygon', { points: '92,38 176,88 102,146', fill: color, stroke: INK, 'stroke-width': esw, 'stroke-linejoin': 'round' }, g);
+      el('polygon', { points: '104,58 152,88 106,120', fill: '#FFB3C4' }, g);
+      el('polygon', { points: '308,38 224,88 298,146', fill: color, stroke: INK, 'stroke-width': esw, 'stroke-linejoin': 'round' }, g);
+      el('polygon', { points: '296,58 248,88 294,120', fill: '#FFB3C4' }, g);
+      el('circle', { cx: 200, cy: 200, r: 110, fill: color, stroke: INK, 'stroke-width': sw }, g);
+    } else if (id === 'bear') {
+      for (x = 0; x < 2; x++) {
+        var bx = x === 0 ? 128 : 272;
+        el('circle', { cx: bx, cy: 116, r: 42, fill: color, stroke: INK, 'stroke-width': sw }, g);
+        el('circle', { cx: bx, cy: 116, r: 19, fill: '#F5C9A5' }, g);
+      }
+      el('circle', { cx: 200, cy: 200, r: 110, fill: color, stroke: INK, 'stroke-width': sw }, g);
+    } else if (id === 'rabbit') {
+      el('ellipse', { cx: 158, cy: 88, rx: 26, ry: 60, transform: 'rotate(-8 158 88)', fill: color, stroke: INK, 'stroke-width': sw }, g);
+      el('ellipse', { cx: 158, cy: 92, rx: 11, ry: 38, transform: 'rotate(-8 158 88)', fill: '#FFC2D0' }, g);
+      el('ellipse', { cx: 242, cy: 88, rx: 26, ry: 60, transform: 'rotate(8 242 88)', fill: color, stroke: INK, 'stroke-width': sw }, g);
+      el('ellipse', { cx: 242, cy: 92, rx: 11, ry: 38, transform: 'rotate(8 242 88)', fill: '#FFC2D0' }, g);
+      el('circle', { cx: 200, cy: 202, r: 108, fill: color, stroke: INK, 'stroke-width': sw }, g);
+    } else if (id === 'egg') {
+      el('ellipse', { cx: 200, cy: 204, rx: 98, ry: 124, fill: color, stroke: INK, 'stroke-width': sw }, g);
+    } else if (id === 'round') {
+      el('rect', { x: 86, y: 88, width: 228, height: 228, rx: 76, fill: color, stroke: INK, 'stroke-width': sw }, g);
+    } else {
+      el('circle', { cx: 200, cy: 200, r: 110, fill: color, stroke: INK, 'stroke-width': sw }, g);
+    }
+  }
+
+  /* ---------- eyes ---------- */
+  function drawEyes(g, i) {
+    var L = 158, R = 242, Y = 190, cx;
+    if (i === 0) {
+      for (cx = 0; cx < 2; cx++) {
+        var ex = cx === 0 ? L : R;
+        el('ellipse', { cx: ex, cy: Y, rx: 13, ry: 16, fill: INK }, g);
+        el('circle', { cx: ex - 5, cy: Y - 7, r: 5, fill: '#FFFFFF' }, g);
+      }
+    } else if (i === 1) {
+      for (cx = 0; cx < 2; cx++) {
+        var wx = cx === 0 ? L : R;
+        el('path', { d: 'M ' + (wx - 20) + ' ' + (Y + 8) + ' Q ' + wx + ' ' + (Y - 18) + ' ' + (wx + 20) + ' ' + (Y + 8), fill: 'none', stroke: INK, 'stroke-width': 7, 'stroke-linecap': 'round' }, g);
+      }
+    } else if (i === 2) {
+      el('ellipse', { cx: L, cy: Y, rx: 13, ry: 16, fill: INK }, g);
+      el('circle', { cx: L - 5, cy: Y - 7, r: 5, fill: '#FFFFFF' }, g);
+      el('path', { d: 'M ' + (R - 20) + ' ' + (Y + 6) + ' Q ' + R + ' ' + (Y - 18) + ' ' + (R + 20) + ' ' + (Y + 6), fill: 'none', stroke: INK, 'stroke-width': 7, 'stroke-linecap': 'round' }, g);
+      el('path', { d: 'M ' + (R + 15) + ' ' + (Y - 4) + ' L ' + (R + 24) + ' ' + (Y - 13) + ' M ' + (R + 21) + ' ' + (Y + 3) + ' L ' + (R + 31) + ' ' + (Y + 1), fill: 'none', stroke: INK, 'stroke-width': 5, 'stroke-linecap': 'round' }, g);
+    } else if (i === 3) {
+      for (cx = 0; cx < 2; cx++) {
+        var sx = cx === 0 ? L : R;
+        el('ellipse', { cx: sx, cy: Y, rx: 15, ry: 18, fill: INK }, g);
+        el('path', { d: sparklePath(sx - 6, Y - 8, 8), fill: '#FFFFFF' }, g);
+        el('circle', { cx: sx + 7, cy: Y + 6, r: 3.2, fill: '#FFFFFF' }, g);
+      }
+    } else if (i === 4) {
+      for (cx = 0; cx < 2; cx++) {
+        var zx = cx === 0 ? L : R;
+        el('path', { d: 'M ' + (zx - 16) + ' ' + (Y - 4) + ' A 16 16 0 0 0 ' + (zx + 16) + ' ' + (Y - 4) + ' Z', fill: INK }, g);
+        el('line', { x1: zx - 21, y1: Y - 4, x2: zx + 21, y2: Y - 4, stroke: INK, 'stroke-width': 6, 'stroke-linecap': 'round' }, g);
+      }
+    } else if (i === 5) {
+      el('path', { d: 'M ' + (L - 24) + ' ' + (Y - 24) + ' L ' + (L + 16) + ' ' + (Y - 8), fill: 'none', stroke: INK, 'stroke-width': 8, 'stroke-linecap': 'round' }, g);
+      el('path', { d: 'M ' + (R + 24) + ' ' + (Y - 24) + ' L ' + (R - 16) + ' ' + (Y - 8), fill: 'none', stroke: INK, 'stroke-width': 8, 'stroke-linecap': 'round' }, g);
+      for (cx = 0; cx < 2; cx++) {
+        var ax = cx === 0 ? L : R;
+        el('ellipse', { cx: ax, cy: Y + 8, rx: 10, ry: 12, fill: INK }, g);
+        el('circle', { cx: ax - 3, cy: Y + 4, r: 3, fill: '#FFFFFF' }, g);
+      }
+    } else if (i === 6) {
+      for (cx = 0; cx < 2; cx++) {
+        var tx = cx === 0 ? L : R;
+        el('ellipse', { cx: tx, cy: Y, rx: 13, ry: 16, fill: INK }, g);
+        el('circle', { cx: tx - 5, cy: Y - 7, r: 5, fill: '#FFFFFF' }, g);
+      }
+      el('path', { d: 'M 136 214 Q 124 232 136 240 Q 148 232 136 214 Z', fill: '#86CCFF', stroke: '#3E8FDE', 'stroke-width': 3.5, 'stroke-linejoin': 'round' }, g);
+      el('path', { d: 'M 254 220 Q 247 231 254 237 Q 261 231 254 220 Z', fill: '#86CCFF', stroke: '#3E8FDE', 'stroke-width': 3, 'stroke-linejoin': 'round' }, g);
+    } else if (i === 7) {
+      for (cx = 0; cx < 2; cx++) {
+        var hx = cx === 0 ? L : R;
+        el('path', { d: heartPath(hx, Y + 1, 15), fill: '#FF5D7A', stroke: INK, 'stroke-width': 4, 'stroke-linejoin': 'round' }, g);
+        el('circle', { cx: hx - 6, cy: Y - 7, r: 3.4, fill: '#FFFFFF' }, g);
+      }
+    }
+  }
+
+  /* ---------- mouth ---------- */
+  function drawMouth(g, i) {
+    var MF = '#7C3F3A', TG = '#FF8FA3';
+    if (i === 0) {
+      el('path', { d: 'M 178 240 Q 200 260 222 240', fill: 'none', stroke: INK, 'stroke-width': 5.5, 'stroke-linecap': 'round' }, g);
+    } else if (i === 1) {
+      el('path', { d: 'M 169 236 Q 200 244 231 236 Q 227 278 200 281 Q 173 278 169 236 Z', fill: MF, stroke: INK, 'stroke-width': 5, 'stroke-linejoin': 'round' }, g);
+      el('ellipse', { cx: 200, cy: 268, rx: 9.5, ry: 5.5, fill: TG }, g);
+    } else if (i === 2) {
+      el('ellipse', { cx: 200, cy: 252, rx: 13, ry: 16, fill: MF, stroke: INK, 'stroke-width': 5 }, g);
+    } else if (i === 3) {
+      el('path', { d: 'M 178 256 Q 200 236 222 256', fill: 'none', stroke: INK, 'stroke-width': 5.5, 'stroke-linecap': 'round' }, g);
+    } else if (i === 4) {
+      el('path', { d: 'M 176 240 Q 188 254 200 240 Q 212 254 224 240', fill: 'none', stroke: INK, 'stroke-width': 5.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, g);
+    } else if (i === 5) {
+      el('path', { d: 'M 190 242 L 190 258 Q 190 271 200 271 Q 210 271 210 258 L 210 242', fill: TG, stroke: INK, 'stroke-width': 4.5, 'stroke-linejoin': 'round' }, g);
+      el('path', { d: 'M 176 238 Q 200 250 224 238', fill: 'none', stroke: INK, 'stroke-width': 5.5, 'stroke-linecap': 'round' }, g);
+    } else if (i === 6) {
+      el('ellipse', { cx: 200, cy: 254, rx: 19, ry: 24, fill: MF, stroke: INK, 'stroke-width': 5 }, g);
+      el('ellipse', { cx: 200, cy: 269, rx: 12, ry: 7, fill: TG }, g);
+    } else if (i === 7) {
+      el('path', { d: 'M 180 250 Q 190 244 200 250 Q 210 256 222 248', fill: 'none', stroke: INK, 'stroke-width': 5.5, 'stroke-linecap': 'round' }, g);
+    }
+  }
+
+  /* ---------- blush ---------- */
+  function drawBlush(g) {
+    el('ellipse', { cx: 128, cy: 232, rx: 19, ry: 11, fill: '#FF7D93', opacity: 0.45 }, g);
+    el('ellipse', { cx: 272, cy: 232, rx: 19, ry: 11, fill: '#FF7D93', opacity: 0.45 }, g);
+  }
+
+  /* ---------- effect ---------- */
+  function drawNote(g) {
+    var c = '#4B7BE5';
+    el('ellipse', { cx: 0, cy: 0, rx: 10, ry: 7.5, transform: 'rotate(-20)', fill: c }, g);
+    el('rect', { x: 8, y: -42, width: 4.5, height: 42, rx: 2, fill: c }, g);
+    el('path', { d: 'M 12.5 -42 Q 27 -36 24 -17 Q 19 -28 12.5 -30 Z', fill: c }, g);
+  }
+  function drawEffect(g, i) {
+    var k;
+    if (i === 1) {
+      el('path', { d: heartPath(318, 96, 17), fill: '#FF6B86' }, g);
+      el('path', { d: heartPath(350, 142, 11), fill: '#FF8FA3' }, g);
+      el('path', { d: heartPath(74, 118, 12), fill: '#FF6B86' }, g);
+    } else if (i === 2) {
+      el('path', { d: 'M 306 70 Q 323 96 306 109 Q 289 96 306 70 Z', fill: '#8FD3FF', stroke: '#3E8FDE', 'stroke-width': 4, 'stroke-linejoin': 'round' }, g);
+    } else if (i === 3) {
+      var mg = el('g', { transform: 'translate(314 92)' }, g);
+      var angs = [0, 90, 180, 270];
+      for (k = 0; k < angs.length; k++) {
+        var q = el('g', { transform: 'rotate(' + angs[k] + ')' }, mg);
+        el('path', { d: 'M -25 -7 Q -25 -25 -7 -25 L -7 -15 Q -15 -15 -15 -7 Z', fill: '#E8544E' }, q);
+      }
+    } else if (i === 4) {
+      var sp = [[322, 86, 21], [352, 134, 12], [76, 118, 13], [54, 84, 8]];
+      for (k = 0; k < sp.length; k++) {
+        el('path', { d: sparklePath(sp[k][0], sp[k][1], sp[k][2]), fill: '#FFCE3A', stroke: '#E3A400', 'stroke-width': 2.5, 'stroke-linejoin': 'round' }, g);
+      }
+    } else if (i === 5) {
+      drawNote(el('g', { transform: 'translate(306 108) rotate(8)' }, g));
+      drawNote(el('g', { transform: 'translate(344 142) rotate(10) scale(0.68)' }, g));
+    } else if (i === 6) {
+      var qt = el('text', { x: 302, y: 122, 'font-size': 78, 'font-weight': 900, fill: INK, 'font-family': FONT_STACK, transform: 'rotate(12 326 96)' }, g);
+      qt.textContent = '?';
+    }
+  }
+
+  /* ---------- speech bubble ---------- */
+  var BUBBLE_FS = 21, BUBBLE_LH = 25;
+  function charUnits(ch) {
+    return /[\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6]/.test(ch) ? 1 : 0.56;
+  }
+  function textUnits(s) {
+    var u = 0, arr = Array.from(s), k;
+    for (k = 0; k < arr.length; k++) u += charUnits(arr[k]);
+    return u;
+  }
+  function wrapBubble(text) {
+    var chars = Array.from(text || ''), lines = [], cur = '', curU = 0, k, u;
+    for (k = 0; k < chars.length; k++) {
+      u = charUnits(chars[k]);
+      if (cur && curU + u > 6.001) { lines.push(cur); cur = ''; curU = 0; }
+      cur += chars[k]; curU += u;
+    }
+    if (cur) lines.push(cur);
+    if (!lines.length) lines.push('…');
+    return lines.slice(0, 2);
+  }
+  function drawBubble(g, shape, text) {
+    if (!shape || shape === 'none') return;
+    var t = (text || '').trim();
+    var lines = wrapBubble(t);
+    var maxU = 0, k;
+    for (k = 0; k < lines.length; k++) maxU = Math.max(maxU, textUnits(lines[k]));
+    var tw = Math.round(maxU * BUBBLE_FS);
+    var th = lines.length * BUBBLE_LH;
+    var cx = 200, top = 0, w, h, x, y, r, d, pts, N, a, f, ptsStr, shapes, s, gs, gf, tx, sp;
+    if (shape === 'round') {
+      w = Math.max(96, tw + 40); h = th + 20; x = cx - w / 2; y = 8;
+      r = Math.min(22, h / 2 - 1);
+      d = 'M ' + (x + r) + ' ' + y +
+        ' H ' + (x + w - r) + ' Q ' + (x + w) + ' ' + y + ' ' + (x + w) + ' ' + (y + r) +
+        ' V ' + (y + h - r) + ' Q ' + (x + w) + ' ' + (y + h) + ' ' + (x + w - r) + ' ' + (y + h) +
+        ' H ' + (cx + 13) + ' Q ' + (cx + 4) + ' ' + (y + h + 3) + ' ' + cx + ' ' + (y + h + 20) +
+        ' Q ' + (cx - 4) + ' ' + (y + h + 3) + ' ' + (cx - 13) + ' ' + (y + h) +
+        ' H ' + (x + r) + ' Q ' + x + ' ' + (y + h) + ' ' + x + ' ' + (y + h - r) +
+        ' V ' + (y + r) + ' Q ' + x + ' ' + y + ' ' + (x + r) + ' ' + y + ' Z';
+      el('path', { d: d, fill: '#FFFFFF', stroke: INK, 'stroke-width': 5, 'stroke-linejoin': 'round' }, g);
+      top = y + (h - th) / 2;
+    } else if (shape === 'shout') {
+      w = Math.max(120, tw + 58); h = th + 30; x = cx - w / 2; y = 8;
+      el('polygon', { points: (cx - 11) + ',' + (y + h - 12) + ' ' + cx + ',' + (y + h + 22) + ' ' + (cx + 11) + ',' + (y + h - 12), fill: '#FFFFFF', stroke: INK, 'stroke-width': 5, 'stroke-linejoin': 'round' }, g);
+      pts = []; N = 12;
+      for (k = 0; k < N * 2; k++) {
+        a = -Math.PI / 2 + k * Math.PI / N;
+        f = (k % 2 === 0) ? 1 : 0.84;
+        pts.push((cx + Math.cos(a) * (w / 2) * f).toFixed(1) + ',' + (y + h / 2 + Math.sin(a) * (h / 2) * f).toFixed(1));
+      }
+      el('polygon', { points: pts.join(' '), fill: '#FFFFFF', stroke: INK, 'stroke-width': 5, 'stroke-linejoin': 'round' }, g);
+      top = y + (h - th) / 2;
+    } else if (shape === 'cloud') {
+      w = Math.max(120, tw + 52); h = th + 36; x = cx - w / 2; y = 10;
+      shapes = [
+        { tag: 'circle', attrs: { cx: x + 0.20 * w, cy: y + 0.48 * h, r: 0.32 * h } },
+        { tag: 'circle', attrs: { cx: x + 0.40 * w, cy: y + 0.32 * h, r: 0.30 * h } },
+        { tag: 'circle', attrs: { cx: x + 0.60 * w, cy: y + 0.32 * h, r: 0.30 * h } },
+        { tag: 'circle', attrs: { cx: x + 0.80 * w, cy: y + 0.48 * h, r: 0.32 * h } },
+        { tag: 'rect', attrs: { x: x + 0.056 * w, y: y + 0.42 * h, width: w * 0.888, height: h * 0.54, rx: 0.24 * h } },
+        { tag: 'circle', attrs: { cx: cx - 2, cy: y + h + 7, r: 7.5 } },
+        { tag: 'circle', attrs: { cx: cx - 10, cy: y + h + 21, r: 5 } }
+      ];
+      gs = el('g', { stroke: INK, 'stroke-width': 9, fill: 'none', 'stroke-linejoin': 'round' }, g);
+      gf = el('g', { fill: '#FFFFFF', stroke: 'none' }, g);
+      for (k = 0; k < shapes.length; k++) {
+        s = shapes[k];
+        el(s.tag, s.attrs, gs);
+        el(s.tag, s.attrs, gf);
+      }
+      top = y + (h - th) / 2;
+    } else {
+      return;
+    }
+    tx = el('text', { x: cx, y: top + 20, 'text-anchor': 'middle', 'font-family': FONT_STACK, 'font-size': BUBBLE_FS, 'font-weight': 800, fill: t ? INK : '#B9AF9F' }, g);
+    for (k = 0; k < lines.length; k++) {
+      sp = el('tspan', { x: cx, y: (top + 20 + k * BUBBLE_LH).toFixed(1) }, tx);
+      sp.textContent = lines[k];
+    }
+  }
+
+  /* ================= stage ================= */
+  var stageSvg = document.getElementById('stageSvg');
+  var faceGroup = el('g', { transform: 'translate(200 236) scale(0.9) translate(-200 -200)' }, stageSvg);
+  var gBase = el('g', {}, faceGroup);
+  var gBlush = el('g', {}, faceGroup);
+  var gEyes = el('g', {}, faceGroup);
+  var gMouth = el('g', {}, faceGroup);
+  var gEffect = el('g', {}, faceGroup);
+  var gBubble = el('g', {}, stageSvg);
+
+  function renderStage() {
+    clearGroup(gBase); clearGroup(gBlush); clearGroup(gEyes); clearGroup(gMouth); clearGroup(gEffect); clearGroup(gBubble);
+    drawFace(gBase, FACES[state.face].id, FACE_COLORS[state.color].v);
+    if (state.blush) drawBlush(gBlush);
+    drawEyes(gEyes, state.eyes);
+    drawMouth(gMouth, state.mouth);
+    drawEffect(gEffect, state.effect);
+    drawBubble(gBubble, state.bubble, state.text);
+  }
+
+  /* ================= ui ================= */
+  var ui = { face: [], faceColor: [], eyes: [], mouth: [], effect: [], bubble: [], blush: null, dcols: [], sizes: [], eraser: null, undo: null, clearDoodle: null };
+  var faceThumbs = [];
+  var textInput = document.getElementById('textInput');
+  var charCount = document.getElementById('charCount');
+  var toastEl = document.getElementById('toast');
+  var toastTimer = null;
+
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 1900);
+  }
+
+  function makeOpt(opt) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'opt' + (opt.cls ? ' ' + opt.cls : '');
+    b.setAttribute('aria-pressed', 'false');
+    var th = document.createElement('span');
+    th.className = 'opt-thumb';
+    var s = document.createElementNS(NS, 'svg');
+    s.setAttribute('viewBox', opt.viewBox);
+    s.setAttribute('aria-hidden', 'true');
+    s.setAttribute('focusable', 'false');
+    opt.draw(s);
+    th.appendChild(s);
+    var lb = document.createElement('span');
+    lb.className = 'opt-label';
+    lb.textContent = opt.label;
+    b.appendChild(th);
+    b.appendChild(lb);
+    b.addEventListener('click', opt.onClick);
+    b._redrawThumb = function () { while (s.firstChild) s.removeChild(s.firstChild); opt.draw(s); };
+    return b;
+  }
+
+  function drawBubbleThumbNone(s) {
+    el('rect', { x: 40, y: 20, width: 120, height: 80, rx: 24, fill: 'none', stroke: '#CDBFA8', 'stroke-width': 6, 'stroke-dasharray': '14 12' }, s);
+  }
+  function drawEffectThumbNone(s) {
+    el('circle', { cx: 326, cy: 100, r: 34, fill: 'none', stroke: '#CDBFA8', 'stroke-width': 6, 'stroke-dasharray': '12 12' }, s);
+  }
+
+  var BUBBLE_VIEW = { none: '0 0 200 120', round: '138 0 124 80', shout: '128 0 144 92', cloud: '128 4 144 98' };
+
+  function buildUI() {
+    var gridFace = document.getElementById('gridFace');
+    var gridFaceColor = document.getElementById('gridFaceColor');
+    var gridEyes = document.getElementById('gridEyes');
+    var gridMouth = document.getElementById('gridMouth');
+    var gridEffect = document.getElementById('gridEffect');
+    var gridBubble = document.getElementById('gridBubble');
+    var chipRow = document.getElementById('chipRow');
+    var colorRow = document.getElementById('colorRow');
+    var i;
+
+    FACES.forEach(function (f, idx) {
+      var b = makeOpt({
+        label: f.name,
+        viewBox: '76 22 248 314',
+        cls: 'opt-face',
+        draw: function (s) { drawFace(s, f.id, FACE_COLORS[state.color].v, { sw: 10, esw: 11 }); },
+        onClick: function () { state.face = idx; renderStage(); syncUI(); }
+      });
+      gridFace.appendChild(b);
+      ui.face.push(b);
+      faceThumbs.push(b);
+    });
+
+    FACE_COLORS.forEach(function (c, idx) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'swatch';
+      b.style.background = c.v;
+      b.setAttribute('aria-label', '얼굴색 ' + c.name);
+      b.setAttribute('aria-pressed', 'false');
+      b.title = c.name;
+      b.addEventListener('click', function () {
+        state.color = idx;
+        refreshFaceThumbs();
+        renderStage();
+        syncUI();
+      });
+      gridFaceColor.appendChild(b);
+      ui.faceColor.push(b);
+    });
+
+    EYES.forEach(function (name, idx) {
+      var b = makeOpt({
+        label: name,
+        viewBox: '128 160 152 88',
+        draw: function (s) { drawEyes(s, idx); },
+        onClick: function () { state.eyes = idx; renderStage(); syncUI(); }
+      });
+      gridEyes.appendChild(b);
+      ui.eyes.push(b);
+    });
+
+    MOUTHS.forEach(function (name, idx) {
+      var b = makeOpt({
+        label: name,
+        viewBox: '160 224 80 64',
+        draw: function (s) { drawMouth(s, idx); },
+        onClick: function () { state.mouth = idx; renderStage(); syncUI(); }
+      });
+      gridMouth.appendChild(b);
+      ui.mouth.push(b);
+    });
+
+    // blush toggle first, then the 6 effects + none
+    var blushBtn = makeOpt({
+      label: '볼터치',
+      viewBox: '104 214 48 36',
+      draw: function (s) { drawBlush(s); },
+      onClick: function () { state.blush = !state.blush; renderStage(); syncUI(); }
+    });
+    blushBtn.setAttribute('aria-label', '볼터치 켜기/끄기');
+    gridEffect.appendChild(blushBtn);
+    ui.blush = blushBtn;
+
+    EFFECTS.forEach(function (name, idx) {
+      var b = makeOpt({
+        label: name,
+        viewBox: '279 46 96 112',
+        draw: function (s) { if (idx === 0) drawEffectThumbNone(s); else drawEffect(s, idx); },
+        onClick: function () { state.effect = idx; renderStage(); syncUI(); }
+      });
+      gridEffect.appendChild(b);
+      ui.effect.push(b);
+    });
+
+    BUBBLES.forEach(function (bb, idx) {
+      var b = makeOpt({
+        label: bb.name,
+        viewBox: BUBBLE_VIEW[bb.id],
+        draw: function (s) { if (bb.id === 'none') drawBubbleThumbNone(s); else drawBubble(s, bb.id, '안녕!'); },
+        onClick: function () {
+          state.bubble = bb.id;
+          renderStage();
+          syncUI();
+        }
+      });
+      gridBubble.appendChild(b);
+      ui.bubble.push(b);
+    });
+
+    CHIPS.forEach(function (t) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip';
+      b.textContent = t;
+      b.addEventListener('click', function () {
+        textInput.value = t;
+        applyText(t);
+      });
+      chipRow.appendChild(b);
+    });
+
+    textInput.addEventListener('input', function () {
+      var arr = Array.from(textInput.value);
+      if (arr.length > 12) {
+        textInput.value = arr.slice(0, 12).join('');
+      }
+      applyText(textInput.value);
+    });
+
+    // doodle colour swatches
+    DRAW_COLORS.forEach(function (c, idx) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'dcol';
+      b.setAttribute('aria-label', '낙서 색 ' + c.name);
+      b.setAttribute('aria-pressed', 'false');
+      var sp = document.createElement('span');
+      sp.style.background = c.v;
+      b.appendChild(sp);
+      b.addEventListener('click', function () {
+        drawColorIdx = idx;
+        eraserOn = false;
+        syncTools();
+      });
+      colorRow.appendChild(b);
+      ui.dcols.push(b);
+    });
+
+    for (i = 0; i < 3; i++) {
+      (function (idx) {
+        var b = document.getElementById('size' + idx);
+        b.addEventListener('click', function () { drawSizeIdx = idx; syncTools(); });
+        ui.sizes.push(b);
+      })(i);
+    }
+
+    ui.eraser = document.getElementById('btnEraser');
+    ui.undo = document.getElementById('btnUndo');
+    ui.clearDoodle = document.getElementById('btnClearDoodle');
+
+    ui.eraser.addEventListener('click', function () { eraserOn = !eraserOn; syncTools(); });
+    ui.undo.addEventListener('click', undoStroke);
+    ui.clearDoodle.addEventListener('click', clearDoodle);
+
+    document.getElementById('btnSave').addEventListener('click', savePng);
+    document.getElementById('btnRandom').addEventListener('click', randomize);
+    document.getElementById('btnReset').addEventListener('click', resetAll);
+  }
+
+  function refreshFaceThumbs() {
+    for (var i = 0; i < faceThumbs.length; i++) faceThumbs[i]._redrawThumb();
+  }
+
+  function setSel(list, idx) {
+    for (var i = 0; i < list.length; i++) {
+      var on = i === idx;
+      list[i].classList.toggle('selected', on);
+      list[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+
+  function syncUI() {
+    setSel(ui.face, state.face);
+    setSel(ui.faceColor, state.color);
+    setSel(ui.eyes, state.eyes);
+    setSel(ui.mouth, state.mouth);
+    setSel(ui.effect, state.effect);
+    var bi = 0;
+    for (var i = 0; i < BUBBLES.length; i++) if (BUBBLES[i].id === state.bubble) bi = i;
+    setSel(ui.bubble, bi);
+    if (ui.blush) {
+      ui.blush.classList.toggle('selected', state.blush);
+      ui.blush.setAttribute('aria-pressed', state.blush ? 'true' : 'false');
+    }
+    updateCount();
+  }
+
+  function applyText(v) {
+    state.text = v;
+    if (v.trim() && state.bubble === 'none') state.bubble = 'round';
+    updateCount();
+    renderStage();
+    syncUI();
+  }
+  function updateCount() {
+    var n = Array.from(state.text || '').length;
+    charCount.textContent = n + '/12';
+  }
+
+  /* ================= actions ================= */
+  function rnd(n) { return Math.floor(Math.random() * n); }
+
+  function randomize() {
+    state.face = rnd(FACES.length);
+    state.color = rnd(FACE_COLORS.length);
+    state.eyes = rnd(EYES.length);
+    state.mouth = rnd(MOUTHS.length);
+    state.blush = Math.random() < 0.6;
+    state.effect = rnd(EFFECTS.length);
+    refreshFaceThumbs();
+    renderStage();
+    syncUI();
+    toast('🎲 랜덤으로 골랐어요!');
+  }
+
+  function resetAll() {
+    if (!confirm('처음부터 다시 시작할까요?\n고른 파츠와 낙서가 모두 지워집니다.')) return;
+    state.face = 0; state.color = 0; state.eyes = 0; state.mouth = 0;
+    state.blush = false; state.effect = 0; state.bubble = 'none'; state.text = '';
+    textInput.value = '';
+    strokes = []; cur = null; activePid = null;
+    drawColorIdx = 0; drawSizeIdx = 1; eraserOn = false;
+    redrawDoodle();
+    refreshFaceThumbs();
+    renderStage();
+    syncUI();
+    syncTools();
+    toast('처음 상태로 돌아왔어요!');
+  }
+
+  /* ================= doodle layer ================= */
+  var dc = document.getElementById('doodleCanvas');
+  var dctx = dc.getContext('2d');
+  var DW = dc.width, DH = dc.height;
+  var strokes = [];
+  var cur = null;
+  var activePid = null;
+  var drawColorIdx = 0, drawSizeIdx = 1, eraserOn = false;
+
+  function canvasPos(e) {
+    var r = dc.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * DW / (r.width || 1), y: (e.clientY - r.top) * DH / (r.height || 1) };
+  }
+  function styleStroke(s) {
+    dctx.globalCompositeOperation = s.erase ? 'destination-out' : 'source-over';
+    dctx.strokeStyle = s.color;
+    dctx.fillStyle = s.color;
+    dctx.lineWidth = s.size;
+    dctx.lineCap = 'round';
+    dctx.lineJoin = 'round';
+  }
+  function paintStroke(s) {
+    var p = s.pts, i, mx, my;
+    dctx.save();
+    styleStroke(s);
+    if (p.length === 1) {
+      dctx.beginPath();
+      dctx.arc(p[0].x, p[0].y, Math.max(1, s.size / 2), 0, Math.PI * 2);
+      dctx.fill();
+    } else {
+      dctx.beginPath();
+      dctx.moveTo(p[0].x, p[0].y);
+      if (p.length === 2) {
+        dctx.lineTo(p[1].x, p[1].y);
+      } else {
+        for (i = 1; i < p.length - 1; i++) {
+          mx = (p[i].x + p[i + 1].x) / 2;
+          my = (p[i].y + p[i + 1].y) / 2;
+          dctx.quadraticCurveTo(p[i].x, p[i].y, mx, my);
+        }
+        dctx.lineTo(p[p.length - 1].x, p[p.length - 1].y);
+      }
+      dctx.stroke();
+    }
+    dctx.restore();
+  }
+  function redrawDoodle() {
+    dctx.clearRect(0, 0, DW, DH);
+    for (var i = 0; i < strokes.length; i++) paintStroke(strokes[i]);
+  }
+  function updateUndo() {
+    if (ui.undo) ui.undo.disabled = strokes.length === 0;
+  }
+  function undoStroke() {
+    if (!strokes.length) return;
+    strokes.pop();
+    redrawDoodle();
+    updateUndo();
+  }
+  function clearDoodle() {
+    if (!strokes.length) return;
+    if (!confirm('낙서만 지울까요?')) return;
+    strokes = [];
+    redrawDoodle();
+    updateUndo();
+  }
+
+  dc.addEventListener('pointerdown', function (e) {
+    if (activePid !== null) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    activePid = e.pointerId;
+    try { dc.setPointerCapture(e.pointerId); } catch (err) {}
+    e.preventDefault();
+    var p = canvasPos(e);
+    var size = DRAW_SIZES[drawSizeIdx];
+    cur = {
+      color: DRAW_COLORS[drawColorIdx].v,
+      size: eraserOn ? Math.max(size * 2.2, 20) : size,
+      erase: eraserOn,
+      pts: [p]
+    };
+    strokes.push(cur);
+    updateUndo();
+    paintStroke(cur);
+  });
+  dc.addEventListener('pointermove', function (e) {
+    if (!cur || e.pointerId !== activePid) return;
+    e.preventDefault();
+    var p = canvasPos(e);
+    var prev = cur.pts[cur.pts.length - 1];
+    if (Math.abs(p.x - prev.x) + Math.abs(p.y - prev.y) < 1.5) return;
+    cur.pts.push(p);
+    dctx.save();
+    styleStroke(cur);
+    dctx.beginPath();
+    dctx.moveTo(prev.x, prev.y);
+    dctx.lineTo(p.x, p.y);
+    dctx.stroke();
+    dctx.restore();
+  });
+  function endStroke(e) {
+    if (!cur) return;
+    if (e && e.pointerId !== undefined && e.pointerId !== activePid) return;
+    activePid = null;
+    cur = null;
+    redrawDoodle();
+  }
+  dc.addEventListener('pointerup', endStroke);
+  dc.addEventListener('pointercancel', endStroke);
+  dc.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+  function syncTools() {
+    var i;
+    for (i = 0; i < ui.dcols.length; i++) {
+      var on = (i === drawColorIdx) && !eraserOn;
+      ui.dcols[i].classList.toggle('selected', on);
+      ui.dcols[i].classList.toggle('muted', eraserOn);
+      ui.dcols[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    for (i = 0; i < ui.sizes.length; i++) ui.sizes[i].classList.toggle('active', i === drawSizeIdx);
+    if (ui.eraser) {
+      ui.eraser.classList.toggle('active', eraserOn);
+      ui.eraser.setAttribute('aria-pressed', eraserOn ? 'true' : 'false');
+    }
+  }
+
+  /* ================= png export ================= */
+  function buildExportCanvas() {
+    return new Promise(function (resolve, reject) {
+      try {
+        var clone = stageSvg.cloneNode(true);
+        clone.setAttribute('xmlns', NS);
+        clone.setAttribute('width', '512');
+        clone.setAttribute('height', '512');
+        var str = new XMLSerializer().serializeToString(clone);
+        var url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(str);
+        var img = new Image();
+        img.onload = function () {
+          try {
+            var c = document.createElement('canvas');
+            c.width = 512; c.height = 512;
+            var ctx = c.getContext('2d');
+            ctx.clearRect(0, 0, 512, 512);
+            ctx.imageSmoothingEnabled = true;
+            if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(img, 0, 0, 512, 512);
+            ctx.drawImage(dc, 0, 0, 512, 512);
+            resolve(c);
+          } catch (e) { reject(e); }
+        };
+        img.onerror = function () { reject(new Error('svg image render failed')); };
+        img.src = url;
+      } catch (e) { reject(e); }
+    });
+  }
+
+  function exportFileName() {
+    var d = new Date();
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    return '이모티콘_' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '_' + p(d.getHours()) + p(d.getMinutes()) + '.png';
+  }
+
+  function savePng() {
+    buildExportCanvas().then(function (c) {
+      return new Promise(function (resolve) {
+        if (c.toBlob) c.toBlob(function (b) { resolve(b); }, 'image/png');
+        else resolve(null);
+      }).then(function (blob) {
+        var href, revoke = false;
+        if (blob) { href = URL.createObjectURL(blob); revoke = true; }
+        else href = c.toDataURL('image/png');
+        var a = document.createElement('a');
+        a.href = href;
+        a.download = exportFileName();
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(function () {
+          if (a.parentNode) a.parentNode.removeChild(a);
+          if (revoke) URL.revokeObjectURL(href);
+        }, 4000);
+        toast('🖼 투명 PNG로 저장했어요!');
+      });
+    }).catch(function (err) {
+      window.__err.push('export: ' + (err && err.message || err));
+      toast('저장이 잘 안 됐어요. 한 번 더 눌러 주세요.');
+    });
+  }
+
+  /* ================= verification hooks ================= */
+  window.__maker = {
+    getState: function () { return JSON.parse(JSON.stringify(state)); },
+    strokesCount: function () { return strokes.length; },
+    renderPngCanvas: buildExportCanvas,
+    pngDataUrl: function () {
+      return buildExportCanvas().then(function (c) { return c.toDataURL('image/png'); });
+    }
+  };
+
+  /* ================= init ================= */
+  buildUI();
+  renderStage();
+  syncUI();
+  syncTools();
+  updateUndo();
+  updateCount();
+})();
+</script>
+</body>
+</html>

@@ -123,7 +123,7 @@ input[type=text], select{
 .fthumb.active{ outline:3px solid var(--accent); outline-offset:1px; }
 .fthumb .tag{ position:absolute; left:50%; bottom:-3px; transform:translateX(-50%); font-size:9px; line-height:12px; padding:0 4px; border-radius:5px; background:rgba(255,255,255,.92); border:1px solid #cfc7b6; color:var(--ink); white-space:nowrap; pointer-events:none; font-weight:700; }
 .fthumb .del{ position:absolute; top:-9px; right:-9px; width:22px; height:22px; border-radius:50%; background:var(--danger); color:#fff; border:2px solid var(--line); font-size:11px; display:flex; align-items:center; justify-content:center; cursor:pointer; }
-.fthumb .edit{ position:absolute; top:-9px; left:-9px; width:22px; height:22px; border-radius:50%; background:var(--accent); color:#fff; border:2px solid var(--line); font-size:11px; display:flex; align-items:center; justify-content:center; pointer-events:none; }
+.fthumb .edit{ position:absolute; top:-9px; left:-9px; width:22px; height:22px; border-radius:50%; background:var(--accent); color:#fff; border:2px solid var(--line); font-size:12px; display:flex; align-items:center; justify-content:center; pointer-events:none; }
 #prog{ flex:0 0 158px; font-size:12px; font-weight:700; line-height:1.35; }
 #prog-sub{ font-size:11px; color:#6b6357; }
 #prog-sub.done{ color:#1d7a45; }
@@ -646,7 +646,7 @@ function askAnimalChange(id){
   if(!f || f.animal === id) return;
   const from = animalById(f.animal).name, to = animalById(id).name, n = filledCount(f.px);
   animalChangeTarget = id;
-  $("animal-change-message").textContent = `이 그림에는 이미 칠한 칸이 ${n}칸 있어요.\n동물을 「${from}」에서 「${to}」${josaRo(to)} 바꿀까요?`;
+  $("animal-change-message").textContent = `이 그림에는 이미 칠한 칸이 ${n}칸 있어요.\n「${from}」 → 「${to}」${josaRo(to)} 바꿀까요?`;
   $("animal-change-modal").classList.remove("hidden");
 }
 function closeAnimalChangeModal(){ animalChangeTarget = null; $("animal-change-modal").classList.add("hidden"); }

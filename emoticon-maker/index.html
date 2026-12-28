@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#FAF3E4">
 <title>나만의 이모티콘 만들기</title>
 <!--
-  학생용 파츠 조합 이모티콘 메이커 v2.2 (단일 HTML + 같은 origin 동물 20 WebP)
+  학생용 파츠 조합 이모티콘 메이커 v2.2.1 (단일 HTML + 같은 origin 동물 20 WebP)
   -----------------------------------------------------------
   - 외부 CDN·폰트는 쓰지 않고 CSS / JS / SVG는 이 파일 안에 있습니다. 동물 얼굴 20종은 animals/*.webp (같은 origin).
   - 저사양 7인치 안드로이드 태블릿을 기준으로 큼직한 터치 영역과 단순한 렌더링을 씁니다.
@@ -101,7 +101,7 @@
   /* ---------- 도구 모드 · 스티커 조절 막대 ---------- */
   .mode-row{ display:grid; grid-template-columns:1fr 1fr; gap:6px; }
   .mode-btn{ min-height:44px; border-radius:12px; border:2px solid var(--line); background:#FFFDF8; font-weight:800; font-size:13.5px; cursor:pointer; padding:0 6px; white-space:nowrap; color:var(--ink); }
-  .mode-btn.active{ border-color:#FF8A65; background:#FFF1E6; color:#C2451F; box-shadow:inset 0 0 0 2px rgba(255,138,101,.3); }
+  .mode-btn.active{ border-color:#FF8A65; background:#FFF1E6; color:#C2451F; }
   .doodle-tools{ display:flex; flex-direction:column; gap:5px; }
   .tool-card.mode-move-dim .doodle-tools{ opacity:.38; pointer-events:none; }
   .sticker-bar{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; background:#FFF3F7; border:2px solid #FFB3C7; border-radius:14px; padding:4px 6px; }
@@ -116,7 +116,7 @@
   .tool-row{ display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
   .dcol{ width:40px; height:40px; padding:4px; border:none; border-radius:50%; background:transparent; cursor:pointer; }
   .dcol > span{ display:block; width:100%; height:100%; border-radius:50%; border:2px solid rgba(59,50,44,.18); }
-  .dcol.selected{ box-shadow:0 0 0 3px var(--sel-line); }
+  .dcol.selected > span{ border-color:var(--sel-line); border-width:3px; }
   .dcol.muted{ opacity:.4; }
   .tbtn{ min-height:44px; padding:0 10px; border-radius:12px; border:2px solid var(--line); background:#FFFDF8; font-size:13.5px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px; }
   .tbtn.active{ border-color:var(--sky); background:#EAF3FF; color:#1B5FB8; }
@@ -134,11 +134,8 @@
   .btn:active{ transform:translateY(2px); box-shadow:0 1px 0 #E3D6BC; }
   .btn-primary{ min-height:56px; font-size:16px; border:2px solid #E85F3D; background:linear-gradient(180deg,#FF8A65,#FF6B45); color:#fff; box-shadow:0 4px 0 #D14E2D; display:flex; align-items:center; justify-content:center; gap:1px; line-height:1.15; }
   .btn-primary:active{ box-shadow:0 2px 0 #D14E2D; }
-  /* 상단 ✋ 옮기기 토글: 켜지면 진한 분홍빛으로 한눈에 */
-  .btn-move{ min-height:56px; font-size:15px; border:2px solid #FFB3C7; background:#FFF5F8; color:#A82C5A; box-shadow:0 3px 0 #F0C3D1; }
-  .btn-move:active{ transform:translateY(2px); box-shadow:0 1px 0 #F0C3D1; }
-  .btn-move.active{ border-color:#D92F64; background:linear-gradient(180deg,#FF7A8A,#ED3D6C); color:#fff; box-shadow:0 4px 0 #B92353; }
-  .btn-move.active:active{ transform:translateY(2px); box-shadow:0 2px 0 #B92353; }
+  /* 상단 ✋ 옮기기 토글: 기본은 무채색, 켜지면 핫핑크로 한눈에 (색은 아래 v2.2.1 블록에서 정의) */
+  .btn-move{ min-height:56px; font-size:15px; }
 
   /* ---------- controls ---------- */
   .controls{ min-width:0; }
@@ -149,7 +146,7 @@
   .opt-grid.cols-3{ grid-template-columns:repeat(3, minmax(0,1fr)); }
   .opt{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; padding:4px 4px 5px; min-height:72px; background:#FFFDF8; border:2px solid var(--line); border-radius:14px; cursor:pointer; transition:border-color .12s, background .12s; }
   .opt:active{ transform:scale(.97); }
-  .opt.selected{ border-color:var(--sel-line); background:var(--sel-bg); box-shadow:0 0 0 3px rgba(255,138,101,.2); }
+  .opt.selected{ border-color:var(--sel-line); background:var(--sel-bg); }
   .opt-thumb{ width:100%; height:40px; display:flex; align-items:center; justify-content:center; }
   .opt-thumb svg, .opt-thumb img{ width:100%; height:100%; display:block; }
   .opt-label{ font-size:12px; font-weight:700; line-height:1.15; white-space:nowrap; }
@@ -157,8 +154,7 @@
   /* ---------- 얼굴 선택 3탭 · 동물 20 · 내 그림 ---------- */
   .face-tabs{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; margin:0 0 7px; }
   .face-tab{ min-height:44px; min-width:0; padding:0 3px; border-radius:12px; border:2px solid var(--line); background:#FFF8EE; color:var(--ink-soft); font-size:12.5px; font-weight:800; white-space:nowrap; cursor:pointer; }
-  .face-tab.active{ border-color:var(--sel-line); background:var(--sel-bg); color:#C2451F; box-shadow:inset 0 0 0 2px rgba(255,138,101,.25); }
-  .parts-toggle-wrap{ display:flex; justify-content:flex-end; margin:0 0 7px; }
+  .face-tab.active{ border-color:var(--sel-line); background:var(--sel-bg); color:#C2451F; }
   .mini-toggle{ min-height:44px; border-radius:999px; border:2px solid var(--line); background:#FFFDF8; color:var(--ink-soft); font-size:12.5px; font-weight:800; padding:0 12px; cursor:pointer; white-space:nowrap; }
   .mini-toggle.active{ border-color:#7FB6EE; background:#EAF3FF; color:#1B5FB8; }
   .animal-grid{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
@@ -179,7 +175,7 @@
   .custom-actions .tbtn{ min-height:44px; padding:0 9px; font-size:12.5px; cursor:pointer; }
   .swatch-row{ display:flex; flex-wrap:wrap; gap:6px; }
   .swatch{ width:44px; height:44px; border-radius:50%; border:2.5px solid #DCCFB8; padding:0; cursor:pointer; position:relative; }
-  .swatch.selected{ border-color:#FF7A59; box-shadow:0 0 0 3px rgba(255,122,89,.3); }
+  .swatch.selected{ border-color:#FF7A59; }
   .swatch.selected::after{ content:"✓"; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:19px; font-weight:900; color:#3B322C; }
   .text-row{ display:flex; align-items:center; gap:8px; margin-top:6px; }
   #textInput{ flex:1; min-width:0; height:48px; border-radius:12px; border:2px solid var(--line); background:#fff; padding:0 12px; font-family:inherit; font-size:16px; font-weight:600; color:var(--ink); }
@@ -319,42 +315,43 @@
     box-shadow:inset 0 0 0 2px #C7D2FE;
   }
 
-  /* 3탭 필 버튼 */
-  .face-tab{ background:#F5F3FF; color:#4C1D95; border:2px solid #7C3AED; box-shadow:0 3px 0 rgba(30,27,75,.24); font-weight:900; }
-  .face-tab:active{ transform:translateY(2px); box-shadow:0 1px 0 rgba(30,27,75,.24); }
-  .face-tab.active{ background:linear-gradient(135deg,#7C3AED 0%,#EC4899 100%); color:#FFFFFF; border-color:#312E81; box-shadow:0 4px 0 #4C1D95; text-shadow:0 1px 0 rgba(49,46,129,.4); }
-  .mini-toggle{ background:#F5F3FF; color:#4C1D95; border:2px solid #7C3AED; box-shadow:0 3px 0 rgba(30,27,75,.2); font-weight:900; }
-  .mini-toggle:active{ transform:translateY(2px); box-shadow:0 1px 0 rgba(30,27,75,.2); }
-  .mini-toggle.active{ background:linear-gradient(180deg,#A78BFA,#8B5CF6); color:#FFFFFF; border-color:#4C1D95; box-shadow:0 3px 0 #5B21B6; }
+  /* 3탭 필 버튼 — v2.2.1: 스크롤 패널 안 버튼 그림자 0, 선택은 색 배경+선명한 테두리로 */
+  .face-tab{ background:#F5F3FF; color:#4C1D95; border:2px solid #7C3AED; box-shadow:none; font-weight:900; }
+  .face-tab:active{ transform:translateY(2px); }
+  .face-tab.active{ background:linear-gradient(135deg,#7C3AED 0%,#EC4899 100%); color:#FFFFFF; border-color:#312E81; box-shadow:none; text-shadow:0 1px 0 rgba(49,46,129,.4); }
+  .mini-toggle{ background:#F5F3FF; color:#4C1D95; border:2px solid #7C3AED; box-shadow:none; font-weight:900; }
+  .mini-toggle:active{ transform:translateY(2px); }
+  .mini-toggle.active{ background:linear-gradient(180deg,#A78BFA,#8B5CF6); color:#FFFFFF; border-color:#4C1D95; box-shadow:none; }
 
   /* 선택 격자 · 칩 · 업로드 */
-  .opt{ background:#FAF8FF; border:2px solid #8B5CF6; box-shadow:0 3px 0 rgba(49,46,129,.16); }
-  .opt:active{ transform:translateY(2px) scale(.98); box-shadow:0 1px 0 rgba(49,46,129,.16); }
-  .opt.selected{ background:#FCE7F3; border-color:#EC4899; box-shadow:0 0 0 3px rgba(236,72,153,.22), 0 3px 0 rgba(190,24,93,.28); }
+  .opt{ background:#FAF8FF; border:2px solid #8B5CF6; box-shadow:none; }
+  .opt:active{ transform:translateY(2px) scale(.98); }
+  .opt.selected{ background:#FCE7F3; border-color:#EC4899; box-shadow:none; }
   .opt-label{ color:#1E1B4B; font-weight:800; }
   .animal-grid .opt{ background:#F5F3FF; }
-  .swatch{ border:2.5px solid #312E81; box-shadow:0 2px 0 rgba(30,27,75,.18); }
-  .swatch.selected{ border-color:#EC4899; box-shadow:0 0 0 3px rgba(236,72,153,.32), 0 2px 0 rgba(30,27,75,.2); }
-  .tbtn{ background:#F5F3FF; border:2px solid #8B5CF6; color:#312E81; box-shadow:0 3px 0 rgba(49,46,129,.16); font-weight:800; }
-  .tbtn:active{ transform:translateY(2px); box-shadow:0 1px 0 rgba(49,46,129,.16); }
-  .tbtn.active{ background:#E0F2FE; border-color:#0284C7; color:#075985; box-shadow:0 3px 0 #7DD3FC; }
-  .mode-btn{ background:#F5F3FF; border:2px solid #8B5CF6; color:#312E81; box-shadow:0 3px 0 rgba(49,46,129,.16); font-weight:900; }
-  .mode-btn:active{ transform:translateY(2px); box-shadow:0 1px 0 rgba(49,46,129,.16); }
-  .mode-btn.active{ background:linear-gradient(180deg,#F472B6,#EC4899); border-color:#BE185D; color:#FFFFFF; box-shadow:0 4px 0 #BE185D; text-shadow:0 1px 0 rgba(131,24,67,.4); }
-  .dcol.selected{ box-shadow:0 0 0 3px #EC4899; }
-  .chip{ background:#F5F3FF; border:2px solid #7C3AED; color:#4C1D95; box-shadow:0 3px 0 rgba(49,46,129,.16); font-weight:800; }
-  .chip:active{ transform:translateY(2px); box-shadow:0 1px 0 rgba(49,46,129,.16); }
+  .swatch{ border:2.5px solid #312E81; box-shadow:none; }
+  .swatch.selected{ border-color:#EC4899; box-shadow:none; }
+  .tbtn{ background:#F5F3FF; border:2px solid #8B5CF6; color:#312E81; box-shadow:none; font-weight:800; }
+  .tbtn:active{ transform:translateY(2px); }
+  .tbtn.active{ background:#E0F2FE; border-color:#0284C7; color:#075985; box-shadow:none; }
+  .mode-btn{ background:#F5F3FF; border:2px solid #8B5CF6; color:#312E81; box-shadow:none; font-weight:900; }
+  .mode-btn:active{ transform:translateY(2px); }
+  .mode-btn.active{ background:linear-gradient(180deg,#F472B6,#EC4899); border-color:#BE185D; color:#FFFFFF; box-shadow:none; text-shadow:0 1px 0 rgba(131,24,67,.4); }
+  .dcol.selected{ box-shadow:none; }
+  .dcol.selected > span{ border-color:#EC4899; border-width:3px; }
+  .chip{ background:#F5F3FF; border:2px solid #7C3AED; color:#4C1D95; box-shadow:none; font-weight:800; }
+  .chip:active{ transform:translateY(2px); }
   #textInput{ background:#FFFFFF; border:2.5px solid #8B5CF6; color:#1E1B4B; }
   #textInput::placeholder{ color:#7C7AA8; }
-  #textInput:focus{ border-color:#EC4899; box-shadow:0 0 0 4px rgba(236,72,153,.15); }
+  #textInput:focus{ border-color:#EC4899; box-shadow:none; }
   .count{ color:#5B578A; font-weight:800; }
-  .demo-btn{ background:#E0F2FE; border:2.5px solid #0284C7; color:#075985; box-shadow:0 4px 0 #7DD3FC; font-weight:900; }
-  .demo-btn:active{ transform:translateY(2px); box-shadow:0 2px 0 #7DD3FC; }
-  .upload-btn{ background:#F5F3FF; border:3px dashed #7C3AED; color:#5B21B6; box-shadow:0 4px 0 rgba(49,46,129,.18); font-weight:900; }
-  .upload-btn:active{ transform:translateY(2px); box-shadow:0 2px 0 rgba(49,46,129,.18); }
-  .custom-info{ background:#F5F3FF; border:2px solid #A78BFA; box-shadow:0 3px 0 rgba(49,46,129,.14); }
+  .demo-btn{ background:#E0F2FE; border:2.5px solid #0284C7; color:#075985; box-shadow:none; font-weight:900; }
+  .demo-btn:active{ transform:translateY(2px); }
+  .upload-btn{ background:#F5F3FF; border:3px dashed #7C3AED; color:#5B21B6; box-shadow:none; font-weight:900; }
+  .upload-btn:active{ transform:translateY(2px); }
+  .custom-info{ background:#F5F3FF; border:2px solid #A78BFA; box-shadow:none; }
   .custom-name{ color:#4C1D95; font-weight:800; font-size:12px; }
-  .custom-actions .tbtn{ background:#FFFFFF; box-shadow:0 3px 0 rgba(49,46,129,.18); }
+  .custom-actions .tbtn{ background:#FFFFFF; box-shadow:none; }
 
   /* 스티커 조절 막대 */
   .sticker-bar{ background:#FDF2F8; border:2.5px solid #EC4899; box-shadow:0 4px 0 rgba(190,24,93,.25); }
@@ -364,22 +361,44 @@
   .sb-btn:active{ transform:translateY(2px); box-shadow:0 0 0 rgba(190,24,93,.22); }
   .sb-val{ color:#9D174D; font-weight:900; }
 
-  /* 상단 6버튼 — 3D 캔디 컬러 */
-  .btn{ border:2.5px solid #1E1B4B; font-weight:900; }
+  /* 상단 6버튼 — 제출만 유채색, 나머지 5개는 기본 무채색 · 선택/누름 순간에만 색 */
+  .btn{ border:2.5px solid #94A3B8; }
   #btnSubmit{ background:linear-gradient(180deg,#FF8A4C,#FF6B35); color:#FFFFFF; border-color:#9A3412; box-shadow:0 5px 0 #C2410C; text-shadow:0 1px 0 rgba(120,53,15,.5); }
   #btnSubmit:active{ transform:translateY(2px); box-shadow:0 3px 0 #C2410C; }
-  #btnMoveTop{ background:linear-gradient(180deg,#7DD3FC,#38BDF8); color:#0C4A6E; border-color:#0369A1; box-shadow:0 5px 0 #0284C7; }
-  #btnMoveTop:active{ transform:translateY(2px); box-shadow:0 3px 0 #0284C7; }
+  /* 기본: 흰→연회색 바탕 · 슬레이트 테두리 #94A3B8 · 연한 3D 립 #CBD5E1 · 글자·아이콘 #334155 */
+  #btnMoveTop, #btnSave, #btnGame, #btnRandom, #btnReset{ background:linear-gradient(180deg,#FFFFFF 0%,#F1F5F9 100%); color:#334155; border-color:#94A3B8; box-shadow:0 5px 0 #CBD5E1; text-shadow:none; }
+  /* 기본 아이콘(코드 SVG)도 슬레이트 무채색으로 */
+  #btnSave svg path{ fill:#CBD5E1; stroke:#334155; }
+  #btnSave svg rect:nth-of-type(1), #btnSave svg rect:nth-of-type(2){ fill:#FFFFFF; stroke:#334155; }
+  #btnSave svg rect:nth-of-type(3){ fill:#334155; }
+  #btnGame svg path:nth-of-type(1){ fill:#CBD5E1; stroke:#334155; }
+  #btnGame svg path:nth-of-type(2){ fill:none; stroke:#FFFFFF; }
+  #btnGame svg circle{ fill:#FFFFFF; }
+  #btnReset svg circle:nth-of-type(1){ fill:#CBD5E1; stroke:#334155; }
+  #btnReset svg circle:nth-of-type(2), #btnReset svg circle:nth-of-type(3){ fill:#FFFFFF; }
+  #btnReset svg ellipse:nth-of-type(1), #btnReset svg ellipse:nth-of-type(2){ fill:#334155; }
+  #btnReset svg ellipse:nth-of-type(3), #btnReset svg ellipse:nth-of-type(4){ fill:#94A3B8; }
+  #btnReset svg path{ stroke:#334155; }
+
+  /* 누르는 순간(:active) — 버튼마다 제 색이 살짝 들어온다 */
+  #btnMoveTop:active{ background:linear-gradient(180deg,#F472B6,#EC4899); color:#FFFFFF; border-color:#9D174D; box-shadow:0 3px 0 #BE185D; transform:translateY(2px); }
+  #btnSave:active{ background:linear-gradient(180deg,#34D399,#10B981); color:#FFFFFF; border-color:#065F46; box-shadow:0 3px 0 #047857; transform:translateY(2px); }
+  #btnSave:active svg path{ fill:#FFFFFF; stroke:#065F46; }
+  #btnSave:active svg rect:nth-of-type(1), #btnSave:active svg rect:nth-of-type(2){ fill:#065F46; stroke:#FFFFFF; }
+  #btnSave:active svg rect:nth-of-type(3){ fill:#FFFFFF; }
+  #btnGame:active{ background:linear-gradient(180deg,#A78BFA,#8B5CF6); color:#FFFFFF; border-color:#4C1D95; box-shadow:0 3px 0 #5B21B6; transform:translateY(2px); }
+  #btnGame:active svg path:nth-of-type(1){ fill:#FFFFFF; stroke:#4C1D95; }
+  #btnGame:active svg path:nth-of-type(2){ fill:none; stroke:#8B5CF6; }
+  #btnGame:active svg circle{ fill:#8B5CF6; }
+  #btnRandom:active{ background:linear-gradient(180deg,#FDE047,#FACC15); color:#1E1B4B; border-color:#854D0E; box-shadow:0 3px 0 #CA8A04; transform:translateY(2px); }
+  #btnReset:active{ background:linear-gradient(180deg,#7DD3FC,#38BDF8); color:#0C4A6E; border-color:#0369A1; box-shadow:0 3px 0 #0284C7; transform:translateY(2px); }
+  #btnReset:active svg circle:nth-of-type(1){ fill:#FFFFFF; stroke:#0C4A6E; }
+  #btnReset:active svg ellipse:nth-of-type(1), #btnReset:active svg ellipse:nth-of-type(2){ fill:#0C4A6E; }
+  #btnReset:active svg path{ stroke:#0C4A6E; }
+
+  /* ✋ 옮기기 ON — 핫핑크(#EC4899) / 립 #BE185D · 흰 글자 */
   #btnMoveTop.active{ background:linear-gradient(180deg,#F472B6,#EC4899); color:#FFFFFF; border-color:#9D174D; box-shadow:0 5px 0 #BE185D; text-shadow:0 1px 0 rgba(131,24,67,.45); }
   #btnMoveTop.active:active{ transform:translateY(2px); box-shadow:0 3px 0 #BE185D; }
-  #btnSave{ background:linear-gradient(180deg,#34D399,#10B981); color:#FFFFFF; border-color:#065F46; box-shadow:0 5px 0 #047857; text-shadow:0 1px 0 rgba(6,78,59,.45); }
-  #btnSave:active{ transform:translateY(2px); box-shadow:0 3px 0 #047857; }
-  #btnGame{ background:linear-gradient(180deg,#A78BFA,#8B5CF6); color:#FFFFFF; border-color:#4C1D95; box-shadow:0 5px 0 #5B21B6; text-shadow:0 1px 0 rgba(49,46,129,.4); }
-  #btnGame:active{ transform:translateY(2px); box-shadow:0 3px 0 #5B21B6; }
-  #btnRandom{ background:linear-gradient(180deg,#FDE047,#FACC15); color:#1E1B4B; border-color:#854D0E; box-shadow:0 5px 0 #CA8A04; }
-  #btnRandom:active{ transform:translateY(2px); box-shadow:0 3px 0 #CA8A04; }
-  #btnReset{ background:linear-gradient(180deg,#7DD3FC,#38BDF8); color:#0C4A6E; border-color:#0369A1; box-shadow:0 5px 0 #0284C7; }
-  #btnReset:active{ transform:translateY(2px); box-shadow:0 3px 0 #0284C7; }
 
   #toast{ background:#1E1B4B; color:#FFFFFF; border:2px solid #FDE047; box-shadow:0 5px 0 rgba(30,27,75,.4); font-weight:800; }
   .scroll-pane::-webkit-scrollbar{ width:10px; }
@@ -488,9 +507,6 @@
         <button type="button" class="face-tab active" id="tabBasic" role="tab" aria-selected="true" aria-controls="faceTabBasic">😊 기본 12</button>
         <button type="button" class="face-tab" id="tabAnimal" role="tab" aria-selected="false" aria-controls="faceTabAnimal">🐾 동물 20</button>
         <button type="button" class="face-tab" id="tabCustom" role="tab" aria-selected="false" aria-controls="faceTabCustom">📷 내 그림</button>
-      </div>
-      <div class="parts-toggle-wrap hidden" id="partsToggleWrap">
-        <button type="button" class="mini-toggle" id="btnShowParts" aria-pressed="false" title="동물·내 그림 위에 눈·입을 다시 보여 주기">👀 눈·입 보이기</button>
       </div>
       <div class="face-tab-body" id="faceTabBasic" role="tabpanel" aria-labelledby="tabBasic">
         <div class="opt-grid cols-3" id="gridFace"></div>
@@ -685,7 +701,7 @@
   };
 
   function newSticker() { return { on: false, x: 0, y: 0, s: 1, r: 0 }; }
-  var state = { face: 0, faceMode: 'basic', animal: 0, showParts: false, color: 0, eyes: 0, mouth: 0, bubble: 'none', text: '', acc: [], emo: [], sel: null };
+  var state = { face: 0, faceMode: 'basic', animal: 0, color: 0, eyes: 0, mouth: 0, bubble: 'none', text: '', acc: [], emo: [], sel: null };
   var ai, ei;
   for (ai = 0; ai < ACCS.length; ai++) state.acc.push(newSticker());
   for (ei = 0; ei < EMOS.length; ei++) state.emo.push(newSticker());
@@ -1429,7 +1445,7 @@
     } else {
       drawBaseImage(gBase);
     }
-    if (state.faceMode === 'basic' || state.showParts) {
+    if (state.faceMode === 'basic') {
       drawEyes(gEyes, state.eyes);
       drawMouth(gMouth, state.mouth);
     }
@@ -1648,7 +1664,7 @@
       b.setAttribute('aria-pressed', 'false');
       b.title = c.name;
       b.addEventListener('click', function () {
-        if (state.faceMode !== 'basic') { state.faceMode = 'basic'; state.showParts = false; faceTab = 'basic'; }
+        if (state.faceMode !== 'basic') { state.faceMode = 'basic'; faceTab = 'basic'; }
         state.color = idx;
         refreshFaceThumbs();
         renderStage();
@@ -1792,8 +1808,6 @@
     faceEls.basic = document.getElementById('faceTabBasic');
     faceEls.animal = document.getElementById('faceTabAnimal');
     faceEls.custom = document.getElementById('faceTabCustom');
-    faceEls.partsWrap = document.getElementById('partsToggleWrap');
-    faceEls.showParts = document.getElementById('btnShowParts');
     faceEls.panelEyes = document.getElementById('panelEyes');
     faceEls.panelMouth = document.getElementById('panelMouth');
     faceEls.autoBg = document.getElementById('btnAutoBg');
@@ -1804,11 +1818,6 @@
     faceEls.customUploadLabel = document.getElementById('customUploadLabel');
     faceEls.customFile = document.getElementById('customFile');
     faceEls.customClear = document.getElementById('btnCustomClear');
-    faceEls.showParts.addEventListener('click', function () {
-      if (state.faceMode === 'basic') return;
-      state.showParts = !state.showParts;
-      renderStage(); syncFaceUI();
-    });
     faceEls.autoBg.addEventListener('click', toggleAutoBg);
     faceEls.customFile.addEventListener('change', function () {
       var f = faceEls.customFile.files && faceEls.customFile.files[0];
@@ -1888,20 +1897,20 @@
   /* ================= 얼굴 3탭 · 동물 20 · 내 그림 ================= */
   var customBusy = false;
   function selectBasicFace(idx) {
-    faceTab = 'basic'; state.faceMode = 'basic'; state.showParts = false;
+    faceTab = 'basic'; state.faceMode = 'basic';
     state.face = idx; state.sel = null;
     renderStage(); syncUI();
   }
   function selectAnimal(idx) {
     faceTab = 'animal'; state.faceMode = 'animal'; state.animal = idx;
-    state.showParts = false; state.sel = null;
+    state.sel = null;
     preloadAnimals();
     ensureAnimalData(idx).catch(function () { toast('동물 그림을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.'); });
     renderStage(); syncUI();
   }
   function setFaceTab(tab) {
     if (tab !== 'basic' && tab !== 'animal' && tab !== 'custom') tab = 'basic';
-    faceTab = tab; state.showParts = false; state.sel = null;
+    faceTab = tab; state.sel = null;
     if (tab === 'basic') {
       state.faceMode = 'basic';
     } else if (tab === 'animal') {
@@ -1926,12 +1935,8 @@
       bodyMap[t].classList.toggle('hidden', !active);
     }
     var nonBasic = state.faceMode !== 'basic';
-    faceEls.partsWrap.classList.toggle('hidden', !nonBasic);
-    faceEls.showParts.classList.toggle('active', !!state.showParts);
-    faceEls.showParts.setAttribute('aria-pressed', state.showParts ? 'true' : 'false');
-    var partsVisible = !nonBasic || !!state.showParts;
-    faceEls.panelEyes.classList.toggle('hidden', !partsVisible);
-    faceEls.panelMouth.classList.toggle('hidden', !partsVisible);
+    faceEls.panelEyes.classList.toggle('hidden', nonBasic);
+    faceEls.panelMouth.classList.toggle('hidden', nonBasic);
     setSel(ui.animal, state.faceMode === 'animal' ? state.animal : -1);
     setSel(ui.face, state.faceMode === 'basic' ? state.face : -1);
     faceEls.autoBg.classList.toggle('active', customAutoBg);
@@ -1968,7 +1973,7 @@
       var original = String(fr.result);
       processCustomDataUrl(original, file.name, customAutoBg).then(function (info) {
         customImg = info;
-        faceTab = 'custom'; state.faceMode = 'custom'; state.showParts = false; state.sel = null;
+        faceTab = 'custom'; state.faceMode = 'custom'; state.sel = null;
         setCustomBusy(false); faceEls.customFile.value = '';
         renderStage(); syncUI();
         toast(customImg.removed ? '📷 내 그림을 올렸어요! 바깥 흰 배경을 지웠어요.' : '📷 내 그림을 올렸어요!');
@@ -2007,7 +2012,7 @@
   }
   function clearCustomToBasic() {
     customImg = null;
-    faceTab = 'basic'; state.faceMode = 'basic'; state.showParts = false; state.sel = null;
+    faceTab = 'basic'; state.faceMode = 'basic'; state.sel = null;
     if (faceEls.customFile) faceEls.customFile.value = '';
     renderStage(); syncUI();
     toast('기본 얼굴로 돌아왔어요!');
@@ -2037,7 +2042,7 @@
     }
   }
   function randomizeBasic() {
-    faceTab = 'basic'; state.faceMode = 'basic'; state.showParts = false;
+    faceTab = 'basic'; state.faceMode = 'basic';
     state.face = rnd(FACES.length);
     state.color = rnd(FACE_COLORS.length);
     state.eyes = rnd(EYES.length);
@@ -2049,7 +2054,7 @@
     toast('🎲 기본 얼굴에서 랜덤으로 골랐어요!');
   }
   function randomizeAnimal() {
-    faceTab = 'animal'; state.faceMode = 'animal'; state.showParts = false;
+    faceTab = 'animal'; state.faceMode = 'animal';
     var n = ANIMALS.length, pick = rnd(n);
     if (n > 1 && pick === state.animal) pick = (pick + 1 + rnd(n - 1)) % n;
     state.animal = pick;
@@ -2067,7 +2072,7 @@
   function resetAll() {
     if (!confirm('기본으로 되돌리기(새로 그리기)를 할까요?\n고른 얼굴·파츠·소품·감정선, 올린 내 그림과 낙서가 모두 지워집니다.')) return;
     state.face = 0; state.color = 0; state.eyes = 0; state.mouth = 0;
-    state.faceMode = 'basic'; state.animal = 0; state.showParts = false; faceTab = 'basic';
+    state.faceMode = 'basic'; state.animal = 0; faceTab = 'basic';
     customImg = null;
     state.bubble = 'none'; state.text = '';
     state.sel = null;

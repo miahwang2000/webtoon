@@ -269,7 +269,7 @@
   <section class="fixed-top" aria-label="미리보기와 저장">
     <div class="stage-card">
       <div class="stage" id="stage">
-        <svg id="stageSvg" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="이모티콘 미리보기"></svg>
+        <svg id="stageSvg" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="이모티콘 미리보기"></svg>
         <canvas id="doodleCanvas" width="800" height="800" aria-label="낙서 그리기"></canvas>
       </div>
       <p class="stage-hint">✏️ 낙서 그리기 · ✋ 스티커 옮기기 모드에서 소품과 감정선을 끌어 옮길 수 있어요</p>
@@ -986,7 +986,11 @@
     var item = itemOf(type, idx), st = stOf(type, idx);
     var movable = (type === 'acc') || !!item.move;
     var attrs = { transform: stickerTransform(item, st) };
-    if (movable) attrs['data-sticker'] = type + ':' + idx;
+    if (movable) {
+      attrs['data-sticker'] = type + ':' + idx;
+      attrs['role'] = 'img';
+      attrs['aria-label'] = item.name + ' 스티커';
+    }
     var g = el('g', attrs, parent);
     if (movable) {
       el('rect', { x: item.box[0], y: item.box[1], width: item.box[2], height: item.box[3], fill: 'transparent', 'data-noexport': '1' }, g);

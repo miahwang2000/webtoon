@@ -174,7 +174,7 @@
   .custom-thumb{ flex:0 0 58px; width:58px; height:58px; border-radius:12px; border:2px solid var(--line); overflow:hidden; background:repeating-conic-gradient(#F6F0E2 0% 25%, #FCF9F2 0% 50%) 50% / 14px 14px; }
   .custom-thumb img{ width:100%; height:100%; object-fit:contain; display:block; }
   .custom-meta{ flex:1; min-width:0; display:flex; flex-direction:column; gap:5px; }
-  .custom-name{ font-size:12.5px; font-weight:800; color:var(--ink-soft); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .custom-name{ font-size:12.5px; font-weight:800; color:var(--ink-soft); line-height:1.25; word-break:break-word; }
   .custom-actions{ display:flex; flex-wrap:wrap; gap:5px; }
   .custom-actions .tbtn{ min-height:44px; padding:0 9px; font-size:12.5px; cursor:pointer; }
   .swatch-row{ display:flex; flex-wrap:wrap; gap:6px; }
@@ -264,6 +264,8 @@
   }
   @media (min-width: 940px){
     .animal-grid{ grid-template-columns:repeat(5,minmax(0,1fr)); }
+    .action-row{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+    .action-row > .btn, .action-row .btn-icon{ width:100%; min-width:0; }
   }
 
   /* ================= v2.2 아케이드 게임 UI 리스킨 ================= */
@@ -296,8 +298,7 @@
     background-size:26px 26px, 74px 74px, 100% 100%;
   }
   .gate-card{ background:#FFFFFF; border:4px solid #312E81; border-radius:28px; box-shadow:0 8px 0 rgba(30,27,75,.38), 0 18px 34px rgba(30,27,75,.24); padding:20px 22px 16px; }
-  .gate-card h1{ color:#1E1B4B; text-shadow:none; font-weight:900; }
-  .gate-card h1::first-letter{ color:#7C3AED; }
+  .gate-card h1{ color:#5B21B6; text-shadow:0 2px 0 #FDE047, 0 4px 0 rgba(30,27,75,.16); font-weight:900; font-size:25px; letter-spacing:-.03em; }
   .gate-card label{ color:#4C1D95; font-weight:900; }
   .gate-card select, .gate-card input{ background:#FAF8FF; border:2.5px solid #8B5CF6; color:#1E1B4B; font-weight:800; }
   .gate-card select:focus, .gate-card input:focus{ border-color:#EC4899; box-shadow:0 0 0 4px rgba(236,72,153,.18); }
@@ -352,7 +353,7 @@
   .upload-btn{ background:#F5F3FF; border:3px dashed #7C3AED; color:#5B21B6; box-shadow:0 4px 0 rgba(49,46,129,.18); font-weight:900; }
   .upload-btn:active{ transform:translateY(2px); box-shadow:0 2px 0 rgba(49,46,129,.18); }
   .custom-info{ background:#F5F3FF; border:2px solid #A78BFA; box-shadow:0 3px 0 rgba(49,46,129,.14); }
-  .custom-name{ color:#4C1D95; font-weight:800; }
+  .custom-name{ color:#4C1D95; font-weight:800; font-size:12px; }
   .custom-actions .tbtn{ background:#FFFFFF; box-shadow:0 3px 0 rgba(49,46,129,.18); }
 
   /* 스티커 조절 막대 */
@@ -1561,7 +1562,7 @@
     toastEl.textContent = msg;
     toastEl.classList.add('show');
     if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 1900);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 3000);
   }
 
   function makeOpt(opt) {
@@ -1941,7 +1942,7 @@
     if (customImg) {
       faceEls.customInfo.classList.remove('hidden');
       if (faceEls.customThumb.getAttribute('src') !== customImg.src) faceEls.customThumb.src = customImg.src;
-      var extra = customImg.removed ? ' · 바깥 흰 배경 지움' : ' · 원본 배경';
+      var extra = customImg.removed ? ' · 흰 배경 지움' : ' · 원본 배경';
       faceEls.customName.textContent = customImg.name + ' · ' + customImg.width + '×' + customImg.height + extra;
     } else {
       faceEls.customInfo.classList.add('hidden');

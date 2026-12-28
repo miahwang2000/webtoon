@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#FAF3E4">
 <title>나만의 이모티콘 만들기</title>
 <!--
@@ -29,31 +29,29 @@
     --sel-line:#FF8A65;
   }
   *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html,body{ margin:0; }
+  html,body{ margin:0; height:100vh; height:100dvh; overflow:hidden; }
   body{
-    min-height:100vh;
-    padding:12px 14px calc(24px + env(safe-area-inset-bottom, 0px));
     background-color:#FAF3E4;
     background-image:radial-gradient(#EEE2CB 1.1px, transparent 1.1px);
     background-size:20px 20px;
     color:var(--ink);
     font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic","Noto Sans CJK KR",system-ui,sans-serif;
-    overflow-x:hidden;
   }
   button{ font-family:inherit; color:inherit; }
+  .app{ height:100%; max-width:1180px; margin:0 auto; padding:12px 14px calc(10px + env(safe-area-inset-bottom, 0px)); display:flex; flex-direction:column; }
 
   /* ---------- top bar ---------- */
-  .topbar{ max-width:1180px; margin:0 auto 10px; display:flex; align-items:center; gap:10px 12px; flex-wrap:wrap; }
+  .topbar{ flex:0 0 auto; margin:0 0 10px; display:flex; align-items:center; gap:10px 12px; flex-wrap:wrap; }
   .back-link{ display:inline-flex; align-items:center; text-decoration:none; font-weight:700; font-size:14px; color:#7A4A34; background:#FFF8EE; border:2px solid #EAD3B8; border-radius:999px; padding:0 14px; min-height:44px; white-space:nowrap; }
   .titles{ flex:1 1 240px; min-width:0; }
   h1{ margin:0; font-size:clamp(20px, 3.2vw, 27px); font-weight:900; letter-spacing:-.02em; line-height:1.2; }
   h1 .hl{ background:linear-gradient(transparent 58%, #FFE38A 58%); border-radius:4px; padding:0 3px; }
   .subtitle{ margin:3px 0 0; font-size:13px; color:var(--ink-soft); }
 
-  .layout{ max-width:1180px; margin:0 auto; display:grid; grid-template-columns:372px minmax(0,1fr); gap:16px; align-items:start; }
-
-  /* ---------- preview column ---------- */
-  .preview-col{ position:sticky; top:10px; display:flex; flex-direction:column; gap:10px; min-width:0; }
+  /* ---------- split layout: fixed preview + independently scrolling controls ---------- */
+  .layout{ flex:1 1 auto; min-height:0; display:grid; grid-template-columns:372px minmax(0,1fr); gap:16px; }
+  .fixed-top{ min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding-bottom:4px; }
+  .scroll-pane{ min-width:0; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; padding:0 4px 14px 0; }
   .stage-card{ background:var(--card); border:1px solid var(--line); border-radius:20px; padding:8px 8px 4px; box-shadow:0 4px 10px rgba(51,48,42,.08); }
   .stage{
     position:relative;
@@ -68,7 +66,7 @@
   .stage canvas{ position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; cursor:crosshair; }
   .stage-hint{ margin:4px 0 3px; text-align:center; font-size:12px; color:var(--ink-soft); }
 
-  .tool-card{ background:var(--card); border:1px solid var(--line); border-radius:16px; padding:8px 10px; display:flex; flex-direction:column; gap:6px; box-shadow:0 2px 6px rgba(51,48,42,.05); }
+  .tool-card{ background:var(--card); border:1px solid var(--line); border-radius:16px; padding:8px 10px; margin-bottom:12px; display:flex; flex-direction:column; gap:6px; box-shadow:0 2px 6px rgba(51,48,42,.05); }
   .tool-row{ display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
   .dcol{ width:40px; height:40px; padding:4px; border:none; border-radius:50%; background:transparent; cursor:pointer; }
   .dcol > span{ display:block; width:100%; height:100%; border-radius:50%; border:2px solid rgba(59,50,44,.18); }
@@ -121,37 +119,54 @@
   #toast{ position:fixed; left:50%; bottom:22px; transform:translate(-50%, 16px); background:rgba(51,48,42,.92); color:#fff; font-size:14px; font-weight:700; padding:10px 18px; border-radius:999px; opacity:0; pointer-events:none; transition:opacity .18s, transform .18s; z-index:100; max-width:90vw; text-align:center; }
   #toast.show{ opacity:1; transform:translate(-50%, 0); }
 
-  /* ---------- tablet portrait & small screens ---------- */
+  /* ---------- phone & portrait tablet (<=939px): fixed top preview, scrolling bottom controls ---------- */
   @media (max-width: 939px){
-    .layout{ grid-template-columns:minmax(0,1fr); }
-    .preview-col{
-      position:sticky; top:0; z-index:20;
-      display:grid; grid-template-columns:minmax(0, 340px) minmax(0,1fr);
-      grid-template-areas:"stage tools" "stage actions";
-      gap:8px 10px; align-items:start;
-      background-color:#FAF3E4; padding:6px 0 8px;
-      box-shadow:0 10px 10px -10px rgba(51,48,42,.3);
+    .app{ max-width:none; padding:0; }
+    .topbar{ margin:0; padding:calc(8px + env(safe-area-inset-top, 0px)) 12px 4px; gap:8px; flex-wrap:nowrap; }
+    .back-link{ min-height:40px; padding:0 11px; font-size:13px; }
+    h1{ font-size:17.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .subtitle{ display:none; }
+    .layout{ display:flex; flex-direction:column; gap:0; }
+    .fixed-top{
+      flex:0 0 auto;
+      overflow:visible;
+      gap:6px;
+      padding:2px 12px 8px;
+      position:relative;
+      z-index:10;
+      box-shadow:0 10px 12px -10px rgba(51,48,42,.38);
     }
-    .stage-card{ grid-area:stage; }
-    .tool-card{ grid-area:tools; }
-    .action-row{ grid-area:actions; }
+    .stage-card{ padding:6px 6px 4px; border-radius:18px; }
+    .stage{ width:min(60vw, 34dvh, 300px); }
+    .stage-hint{ display:none; }
+    .action-row{ flex-direction:row; align-items:stretch; gap:6px; }
+    .btn-primary{ flex:1 1 auto; min-height:46px; font-size:14.5px; padding:2px 8px; }
+    .btn-primary small{ display:none; }
+    .action-sub{ display:flex; gap:6px; flex:0 0 auto; }
+    .action-sub .btn{ min-height:46px; font-size:13px; padding:4px 10px; }
+    .scroll-pane{ flex:1 1 auto; min-height:0; padding:10px 12px calc(26px + env(safe-area-inset-bottom, 0px)); }
+    .tool-card{ margin-bottom:10px; }
+    .panel{ margin-bottom:10px; }
   }
   @media (max-width: 559px){
-    .preview-col{ position:static; display:flex; flex-direction:column; align-items:stretch; gap:8px; padding:0; background:transparent; box-shadow:none; }
-    .stage-card{ position:sticky; top:0; z-index:30; border-radius:0 0 18px 18px; margin:0 -4px; box-shadow:0 6px 10px -8px rgba(51,48,42,.35); }
-    .stage-hint{ display:none; }
+    .topbar{ padding:calc(7px + env(safe-area-inset-top, 0px)) 10px 3px; }
+    h1{ font-size:16.5px; }
+    .fixed-top{ padding:2px 10px 7px; }
     .tool-row.colors{ display:grid; grid-template-columns:repeat(8, minmax(0,1fr)); gap:4px; }
     .tool-row.colors .dcol{ width:100%; height:auto; aspect-ratio:1 / 1; max-width:46px; justify-self:center; }
   }
   @media (max-width: 380px){
+    h1{ font-size:15.5px; }
     .opt-grid{ gap:5px; }
     .opt{ min-height:76px; padding:4px 2px 6px; }
     .opt-label{ font-size:11.5px; }
     .swatch{ width:40px; height:40px; }
+    .action-sub .btn{ font-size:12.5px; padding:4px 7px; }
   }
 </style>
 </head>
 <body>
+<div class="app">
 
 <header class="topbar">
   <a class="back-link" href="../">← 메인 메뉴</a>
@@ -162,7 +177,7 @@
 </header>
 
 <main class="layout">
-  <section class="preview-col" aria-label="미리보기와 도구">
+  <section class="fixed-top" aria-label="미리보기와 저장">
     <div class="stage-card">
       <div class="stage" id="stage">
         <svg id="stageSvg" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="이모티콘 미리보기"></svg>
@@ -171,6 +186,16 @@
       <p class="stage-hint">✏️ 그림 위에 손가락으로 낙서할 수 있어요</p>
     </div>
 
+    <div class="action-row">
+      <button type="button" class="btn btn-primary" id="btnSave">🖼 투명 PNG로 저장<small>512×512 · 투명 배경</small></button>
+      <div class="action-sub">
+        <button type="button" class="btn" id="btnRandom">🎲 랜덤 조합</button>
+        <button type="button" class="btn" id="btnReset">🧹 처음부터</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="scroll-pane">
     <div class="tool-card" aria-label="낙서 도구">
       <div class="tool-row colors" id="colorRow" role="group" aria-label="낙서 색"></div>
       <div class="tool-row" role="group" aria-label="낙서 굵기와 지우기">
@@ -183,16 +208,7 @@
       </div>
     </div>
 
-    <div class="action-row">
-      <button type="button" class="btn btn-primary" id="btnSave">🖼 투명 PNG로 저장<small>512×512 · 투명 배경</small></button>
-      <div class="action-sub">
-        <button type="button" class="btn" id="btnRandom">🎲 랜덤 조합</button>
-        <button type="button" class="btn" id="btnReset">🧹 처음부터</button>
-      </div>
-    </div>
-  </section>
-
-  <section class="controls">
+    <section class="controls">
     <section class="panel">
       <h2 class="panel-title">😊 얼굴 모양</h2>
       <div class="opt-grid cols-3" id="gridFace"></div>
@@ -230,8 +246,10 @@
       <a class="demo-btn" href="../emoji-demo/">💬 체험실에서 써 보기</a>
       <p class="demo-note">저장한 PNG를 체험실의 [+ 내 그림]으로 올려 볼 수 있어요!</p>
     </section>
-  </section>
+    </section>
+  </div>
 </main>
+</div>
 
 <div id="toast" role="status" aria-live="polite"></div>
 

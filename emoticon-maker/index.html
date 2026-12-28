@@ -140,6 +140,8 @@
     .preview-col{ position:static; display:flex; flex-direction:column; align-items:stretch; gap:8px; padding:0; background:transparent; box-shadow:none; }
     .stage-card{ position:sticky; top:0; z-index:30; border-radius:0 0 18px 18px; margin:0 -4px; box-shadow:0 6px 10px -8px rgba(51,48,42,.35); }
     .stage-hint{ display:none; }
+    .tool-row.colors{ display:grid; grid-template-columns:repeat(8, minmax(0,1fr)); gap:4px; }
+    .tool-row.colors .dcol{ width:100%; height:auto; aspect-ratio:1 / 1; max-width:46px; justify-self:center; }
   }
   @media (max-width: 380px){
     .opt-grid{ gap:5px; }
@@ -170,7 +172,7 @@
     </div>
 
     <div class="tool-card" aria-label="낙서 도구">
-      <div class="tool-row" id="colorRow" role="group" aria-label="낙서 색"></div>
+      <div class="tool-row colors" id="colorRow" role="group" aria-label="낙서 색"></div>
       <div class="tool-row" role="group" aria-label="낙서 굵기와 지우기">
         <button type="button" class="tbtn" id="size0" aria-label="가는 선"><span class="sz-dot"><span class="dot" style="width:5px;height:5px"></span></span>가는</button>
         <button type="button" class="tbtn" id="size1" aria-label="보통 선"><span class="sz-dot"><span class="dot" style="width:9px;height:9px"></span></span>보통</button>

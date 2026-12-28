@@ -6,7 +6,7 @@
 <title>열두 동물 픽셀아트</title>
 <script>window.__err=[];window.addEventListener('error',function(e){window.__err.push('error: '+(e.message||e.type)+' @'+(e.lineno||0));});window.addEventListener('unhandledrejection',function(e){window.__err.push('rejection: '+e.reason);});</script>
 <!--
-  열두 동물(12지신) 픽셀아트 — 저사양 7인치 태블릿용 경량판 (v5)
+  열두 동물(12지신) 픽셀아트 — 저사양 7인치 태블릿용 경량판 (v6)
   -----------------------------------------------------------
   - 이 파일 + game.html + guides/ + icons/ 폴더만 있으면 실행됩니다(외부 CDN 없음).
   - 왼쪽 도구 막대 · 오른쪽 팔레트 패널(접기/펼치기) · 팔레트 13색 + 무지개 색 고르기 · 메뉴 구성은
@@ -16,8 +16,11 @@
     (난이도를 바꾸려면 ⋯ → 새 작품으로 입장 화면에 돌아가요)
   - 아래 그림 막대(bottombar): pixelart-xmas-lite 와 같은 프레임 썸네일 + `➕ 그림 추가`(최대 12장).
     지금 그림 `그림 N/20칸 ✓` · 완성한 그림 수 `완성 M/6개` 를 보여 줍니다.
+  - v6: 새 작품(또는 그 난이도에 그림이 아직 없을 때)은 입장 직후 동물 고르기 창이 열려 첫 프레임부터 동물을 고릅니다.
+    프레임 썸네일을 누르면 그 그림으로 이동하고, 활성(주황 테두리) 프레임을 한 번 더 누르면 동물 바꾸기 창이 열립니다.
+    이미 칠한 칸이 있는 그림의 동물을 바꿀 때는 확인 창(그림 그대로 두고 바꾸기 / 그림 지우고 새로 그리기 / 취소)을 거칩니다.
   - 저장: localStorage (학교·반·이름별) 키 pzodiac_v1::{학교}::{반}::{이름}
-    frames["16"] / frames["26"] = [{ animal:"rat", px:[...] }, ...] · currentFrame · submitted
+    frames["16"] / frames["26"] = [{ animal:"rat", px:[...] }, ...] · currentFrame · submitted · chosen["16"|"26"] (동물 고르기를 마쳤는지)
     (예전 boards["16"] / boards["26"] 저장은 처음 열 때 frames 로 자동으로 이사합니다)
   - 제출: 20칸 이상 그린 그림이 6개 이상일 때만. 완성한 그림들을 한 장의 합성 PNG 그리드로 만들어
     Cloudinary unsigned upload (cloud_name: qmbonapf, upload_preset: stickman, folder: pixelart/class_{sn|sd|dh|sm}[_{A|B}] — CLOUDINARY_FOLDER_MAP)
@@ -120,6 +123,7 @@ input[type=text], select{
 .fthumb.active{ outline:3px solid var(--accent); outline-offset:1px; }
 .fthumb .tag{ position:absolute; left:50%; bottom:-3px; transform:translateX(-50%); font-size:9px; line-height:12px; padding:0 4px; border-radius:5px; background:rgba(255,255,255,.92); border:1px solid #cfc7b6; color:var(--ink); white-space:nowrap; pointer-events:none; font-weight:700; }
 .fthumb .del{ position:absolute; top:-9px; right:-9px; width:22px; height:22px; border-radius:50%; background:var(--danger); color:#fff; border:2px solid var(--line); font-size:11px; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+.fthumb .edit{ position:absolute; top:-9px; left:-9px; width:22px; height:22px; border-radius:50%; background:var(--accent); color:#fff; border:2px solid var(--line); font-size:11px; display:flex; align-items:center; justify-content:center; pointer-events:none; }
 #prog{ flex:0 0 158px; font-size:12px; font-weight:700; line-height:1.35; }
 #prog-sub{ font-size:11px; color:#6b6357; }
 #prog-sub.done{ color:#1d7a45; }
@@ -216,6 +220,18 @@ input[type=text], select{
     <div style="display:flex; gap:10px;">
       <button id="custom-confirm-cancel" style="flex:1;">취소</button>
       <button id="custom-confirm-ok" class="accent" style="flex:1;">확인</button>
+    </div>
+  </div>
+</div>
+
+<!-- 동물 바꾸기 확인 (이미 칠한 칸이 있는 그림일 때) -->
+<div class="modal-backdrop hidden" id="animal-change-modal">
+  <div class="modal-card" style="width:320px;">
+    <div id="animal-change-message" style="font-size:15px; line-height:1.6; margin-bottom:14px; white-space:pre-line;"></div>
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <button id="animal-change-keep" class="accent" style="width:100%;">그림 그대로 두고 바꾸기</button>
+      <button id="animal-change-clear" style="width:100%;">그림 지우고 새로 그리기</button>
+      <button id="animal-change-cancel" style="width:100%;">취소</button>
     </div>
   </div>
 </div>
@@ -354,6 +370,8 @@ const CLOUDINARY_UPLOAD_PRESET = "stickman";
 /* ===== 1. 상태 ===== */
 let project = null;        // { v:1, school, cls, name, frames:{"16":[{animal,px:[...256]}],"26":[{animal,px:[...676]}]}, currentFrame:{"16":0,"26":0}, submitted:{"16":false,"26":false}, updatedAt }
 let curFrame = 0;          // 지금 그리는 그림 번호
+let freshLevels = { 16:false, 26:false }; // 이번 입장에서 그 난이도에 그림을 새로 만들었는지(입장 직후 동물 고르기 창을 열기 위함)
+let animalChangeTarget = null;            // 동물 바꾸기 확인 창에서 고른 동물 id
 let entryLevel = 16;       // 입장 화면에서 고른 난이도 (16 | 26)
 let tool = "pencil";       // pencil | fill | eraser | pan
 let color = PALETTE[0];
@@ -423,16 +441,18 @@ function loadProject(school, cls, name){
   const legacyBoards = (p.boards && typeof p.boards === "object") ? p.boards : null;
   const legacySel = (p.sel && typeof p.sel === "object") ? p.sel : {};
   if(!p.frames || typeof p.frames !== "object") p.frames = {};
+  if(!p.chosen || typeof p.chosen !== "object") p.chosen = {};
   LEVELS.forEach(lv=>{
     const grid = SIZES[lv].grid;
     let arr = Array.isArray(p.frames[lv]) ? p.frames[lv] : null;
+    let fresh = false; // 저장된 그림이 없어서 방금 첫 빈 프레임을 만든 경우
     if(!arr || !arr.length){
       arr = [];
       const lb = legacyBoards ? legacyBoards[lv] : null;
       if(lb && typeof lb === "object"){
         ANIMALS.forEach(a=>{ if(hasFilled(lb[a.id])) arr.push({ animal:a.id, px: normalizePx(lb[a.id], grid) }); });
       }
-      if(!arr.length) arr.push({ animal: validAnimal(legacySel[lv] || "rat"), px: emptyPx(grid) });
+      if(!arr.length){ arr.push({ animal: validAnimal(legacySel[lv] || "rat"), px: emptyPx(grid) }); fresh = true; }
     }
     arr = arr.slice(0, MAX_FRAMES).map(f=>{
       f = f || {};
@@ -440,6 +460,10 @@ function loadProject(school, cls, name){
     });
     if(!arr.length) arr.push({ animal:"rat", px: emptyPx(grid) });
     p.frames[lv] = arr;
+    // 이 난이도에서 아직 동물을 한 번도 고르지 않았는지 — chosen[lv] === false 이면 입장 직후 동물 고르기 창을 연다
+    if(fresh) p.chosen[lv] = false;
+    else if(typeof p.chosen[lv] !== "boolean") p.chosen[lv] = true; // 예전 저장은 이미 고른 것으로 본다
+    freshLevels[lv] = (p.chosen[lv] === false);
   });
   if(!p.currentFrame || typeof p.currentFrame !== "object") p.currentFrame = {};
   LEVELS.forEach(lv=>{
@@ -531,6 +555,8 @@ function enterApp(school, cls, name, startLevel){
   updateLevelUI();
   updateUI();
   scheduleSave();
+  // 새 작품(또는 이 난이도에 저장된 그림이 없는 첫 입장)이면 첫 프레임부터 동물을 직접 고른다
+  if(freshLevels[level]) openGuidePicker();
 }
 
 /* ===== 5. 그림 프레임 (아래 막대) · 동물 고르기 ===== */
@@ -546,16 +572,25 @@ function renderFrames(){
   const arr = userFrames();
   arr.forEach((f, i)=>{
     const a = animalById(f.animal);
-    const b = document.createElement("button"); b.type = "button"; b.className = "fthumb" + (i === curFrame ? " active" : "");
-    b.title = `${a.name} 그림`; b.setAttribute("aria-label", `${i + 1}번 그림 · ${a.name}`);
+    const active = i === curFrame;
+    const b = document.createElement("button"); b.type = "button"; b.className = "fthumb" + (active ? " active" : "");
+    b.title = active ? `${a.name} 그림 · 한 번 더 누르면 동물 바꾸기` : `${a.name} 그림 · 누르면 이 그림으로 이동`;
+    b.setAttribute("aria-label", active ? `${i + 1}번 그림 · ${a.name} · 누르면 동물 바꾸기` : `${i + 1}번 그림 · ${a.name}`);
     const c = document.createElement("canvas"); c.width = GRID; c.height = GRID; paintThumb(c, f.px); b.appendChild(c); thumbs[i] = c;
     const tg = document.createElement("span"); tg.className = "tag"; tg.textContent = a.name; b.appendChild(tg);
+    if(active){ // 지금 그림: 한 번 더 누르면 동물을 바꿀 수 있어요 (표시용)
+      const ed = document.createElement("span"); ed.className = "edit"; ed.textContent = "✎"; ed.title = "동물 바꾸기";
+      b.appendChild(ed);
+    }
     if(arr.length > 1){
       const d = document.createElement("span"); d.className = "del"; d.textContent = "✕"; d.title = "이 그림 삭제";
       d.addEventListener("click", (e)=>{ e.stopPropagation(); askDeleteFrame(i); });
       b.appendChild(d);
     }
-    b.addEventListener("click", ()=>{ if(i !== curFrame) switchFrame(i); });
+    b.addEventListener("click", ()=>{
+      if(i !== curFrame) switchFrame(i);      // 다른 그림 → 그 그림으로 이동 (활성화)
+      else openGuidePicker();                  // 지금 그림을 한 번 더 누르면 동물 바꾸기
+    });
     list.appendChild(b);
   });
   const addBtn = $("frame-add-btn");
@@ -587,13 +622,50 @@ function askDeleteFrame(i){
     loadGuide(); layout(); renderFrames(); updateUI(); scheduleSave();
   });
 }
-function selectAnimal(id){
+function applyAnimal(id){
   const f = frame(); id = validAnimal(id);
   if(!f || f.animal === id) return;
   flushSave();
   f.animal = id;
   loadGuide(); renderFrames(); updateUI(); scheduleSave();
+  refreshGuideSel();
 }
+function selectAnimal(id){
+  const f = frame(); id = validAnimal(id);
+  if(!f || f.animal === id) return;
+  if(filledCount(f.px) > 0){ askAnimalChange(id); return; } // 이미 그린 그림 → 확인 창
+  applyAnimal(id);                                           // 빈 그림 → 바로 바꿈
+}
+function josaRo(name){
+  const ch = String(name || "").slice(-1), c = ch.charCodeAt(0);
+  const jong = (c >= 0xAC00 && c <= 0xD7A3) ? ((c - 0xAC00) % 28) : 0; // 받침 (0=없음, 8=ㄹ)
+  return (jong !== 0 && jong !== 8) ? "으로" : "로"; // 용·뱀·양·닭 → 으로, 쥐·소·말·토끼 → 로
+}
+function askAnimalChange(id){
+  const f = frame(); id = validAnimal(id);
+  if(!f || f.animal === id) return;
+  const from = animalById(f.animal).name, to = animalById(id).name, n = filledCount(f.px);
+  animalChangeTarget = id;
+  $("animal-change-message").textContent = `이 그림에는 이미 칠한 칸이 ${n}칸 있어요.\n동물을 「${from}」에서 「${to}」${josaRo(to)} 바꿀까요?`;
+  $("animal-change-modal").classList.remove("hidden");
+}
+function closeAnimalChangeModal(){ animalChangeTarget = null; $("animal-change-modal").classList.add("hidden"); }
+$("animal-change-keep").addEventListener("click", ()=>{
+  const id = animalChangeTarget; if(!project || !id){ closeAnimalChangeModal(); return; }
+  closeAnimalChangeModal();
+  applyAnimal(id); closeGuidePicker();
+  showToast(`동물을 ${animalById(id).name}${josaRo(animalById(id).name)} 바꿨어요. 그린 그림은 그대로예요`, 3000);
+});
+$("animal-change-clear").addEventListener("click", ()=>{
+  const id = animalChangeTarget; if(!project || !id){ closeAnimalChangeModal(); return; }
+  closeAnimalChangeModal();
+  pushHistory();                              // 칠한 칸은 되돌리기로 살릴 수 있게
+  frame().animal = validAnimal(id);
+  frame().px = emptyPx(GRID);
+  loadGuide(); drawAll(); renderFrames(); updateUI(); scheduleSave(); closeGuidePicker();
+  showToast(`동물을 ${animalById(id).name}${josaRo(animalById(id).name)} 바꾸고 그림을 비웠어요. ↩️ 되돌리기로 칠한 칸을 살릴 수 있어요`, 3400);
+});
+$("animal-change-cancel").addEventListener("click", closeAnimalChangeModal);
 $("frame-add-btn").addEventListener("click", ()=>{
   if(!project) return;
   const arr = userFrames();
@@ -894,29 +966,40 @@ function refreshGuideUsed(){
     if(!show && u) u.remove();
   });
 }
+function refreshGuideSel(){
+  if(!project) return;
+  const cur = frame().animal;
+  document.querySelectorAll("#guide-grid .gtile").forEach(t=> t.classList.toggle("sel", t.dataset.id === cur));
+  refreshGuideUsed();
+}
 function renderGuideGrid(){
   const grid = $("guide-grid"); grid.innerHTML = "";
   ANIMALS.forEach(a=>{
     const t = document.createElement("button"); t.type = "button"; t.dataset.id = a.id;
     t.className = "gtile" + (a.id === frame().animal ? " sel" : "");
     t.innerHTML = `<img src="${guideSrc(a.id)}" alt="${a.name}" draggable="false"><div class="nm">${a.name}</div>`;
-    t.addEventListener("click", ()=>{
-      selectAnimal(a.id);
-      grid.querySelectorAll(".gtile").forEach(x=> x.classList.toggle("sel", x === t));
-      refreshGuideUsed();
-    });
+    t.addEventListener("click", ()=> selectAnimal(a.id));
     grid.appendChild(t);
   });
   refreshGuideUsed();
 }
 function openGuidePicker(){
   if(!project) return;
-  $("guide-title").textContent = "어떤 동물을 그릴까요?";
   updateLevelUI();
+  $("guide-title").textContent = "어떤 동물을 그릴까요?";
+  const gs = $("guide-sub");
+  if(gs) gs.textContent = `${curFrame + 1}번 그림 · ${SIZES[level].label} ${level}×${level}칸 · 12동물`;
   renderGuideGrid();
   $("guide-modal").classList.remove("hidden");
 }
-$("guide-close").onclick = ()=> $("guide-modal").classList.add("hidden");
+function closeGuidePicker(){
+  closeAnimalChangeModal();
+  $("guide-modal").classList.add("hidden");
+  // 이 난이도는 동물을 고른 것으로 표시 → 다음 입장부터는 저절로 창이 열리지 않는다
+  if(project && project.chosen && project.chosen[level] === false){ project.chosen[level] = true; scheduleSave(); }
+}
+$("guide-close").onclick = closeGuidePicker;
+$("guide-modal").addEventListener("click", (e)=>{ if(e.target.id === "guide-modal") closeGuidePicker(); });
 $("guide-pick-btn").onclick = openGuidePicker;
 $("guide-toggle-btn").onclick = ()=>{
   guideOn = !guideOn; updateTools(); drawBg();

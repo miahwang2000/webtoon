@@ -1,4 +1,4 @@
-# 나만의 이모티콘 만들기 (학생용 파츠 조합 이모티콘 메이커 v2.8)
+# 나만의 이모티콘 만들기 (학생용 파츠 조합 이모티콘 메이커 v2.9)
 
 - 주소: <https://miahwang2000.github.io/webtoon/emoticon-maker/>
 - 3분 수박게임: <https://miahwang2000.github.io/webtoon/emoticon-maker/game.html>
@@ -51,11 +51,12 @@
 - 업로드 후에는 썸네일·파일 이름·크기·`흰 배경 지움` 표시와 **`🔄 다시 올리기`**, **`🗑 지우기 (기본 얼굴로 돌아가기)`** 버튼이 깔끔하게 나타납니다. 지우면 `기본 12` 탭의 기본 얼굴로 돌아갑니다.
 - 업로드 이미지는 최대 변 640px로 줄여 처리하고 DataURL(PNG)로 보관합니다. 저장·제출 캔버스(`renderPngCanvas`)에서도 동일하게 합성됩니다.
 
-## 상단 고정 버튼 줄 — 학생용 5버튼 (v2.5)
+## 상단 고정 버튼 줄 — 학생용 6버튼 (v2.9)
 
-미리보기 바로 아래 한 줄: **`[📤 제출] [✋ 옮기기] [💾] [🎮] [😊]`** (모바일 360·390px에서 겹침·줄바꿈 0). 맨 위 스위치 `const STUDENT_MODE = true;` 가 켜져 있는 동안 **`🎲 랜덤` 버튼은 숨김(`display:none`)** 이고, `false` 로 바꾸면 아래 표의 6버튼 구성이 그대로 돌아옵니다.
+미리보기 바로 아래 한 줄: **`[📤 제출] [✋ 옮기기] [💾] [🎮] [🎲] [😊]`** (모바일 360·390px에서 겹침·줄바꿈 0). 맨 위 스위치 `const STUDENT_MODE = true;` 는 그대로이고, **`🎲 랜덤` 버튼 표시는 별도 한 줄 스위치 `const SHOW_RANDOM_BTN = true;`** 가 조절합니다 — `false` 로 바꾸면 `body.no-random`이 붙어 `#btnRandom`이 숨겨지고 예전의 5버튼 구성(`[📤 제출] [✋ 옮기기] [💾] [🎮] [😊]`)으로 돌아갑니다.
 
-- 학생용(5버튼) 모바일 배치: 390px에서 `제출`·`옮기기`가 같은 폭(약 111px) + 아이콘 버튼 3개 44px. 360px에서도 같은 폭(약 98px) 한 줄. 넓은 화면(≥940px)은 `제출`이 첫 줄 전체를 쓰고 그 아래 2열×2줄(`옮기기`·`💾` / `🎮`·`😊`).
+- 학생용(6버튼) 모바일 배치: 아이콘 버튼 4개 각 44px + `제출`·`옮기기`가 남는 폭을 같은 폭으로 나눕니다. 390px에서 약 85px씩, 360px에서 약 75px씩 한 줄. 넓은 화면(≥940px)은 `제출`이 첫 줄 전체, 그 아래 2열(`옮기기`·`💾` / `🎮`·`🎲`) + `😊`가 한 줄 전체.
+- `SHOW_RANDOM_BTN = false`(5버튼)일 때는 390px에서 `제출`·`옮기기` 약 111px, 360px 약 98px, 넓은 화면 2열×2줄 (`옮기기`·`💾` / `🎮`·`😊`).
 
 | 버튼 | 모바일 표시 | 넓은 화면(≥940px) | 기본 색(무채색) | 선택·누름 순간 색 |
 | --- | --- | --- | --- | --- |
@@ -63,12 +64,12 @@
 | 옮기기 | `✋ 옮기기` | `✋ 스티커 옮기기` | 무채색 — 흰→연회색 `#F1F5F9`, 테두리 `#94A3B8`, 립 `#CBD5E1`, 글자 `#334155` | ON 시 **핫핑크** `#EC4899` / 립 `#BE185D` · 흰 글자 (누를 때도 핑크) |
 | 저장 | 💾 코드 SVG 아이콘 | `💾 PNG 저장` | 무채색 (아이콘도 슬레이트 `#334155`/`#CBD5E1`) | 누를 때 에메랄드 `#10B981` / 립 `#047857` |
 | 게임 | 🎮 코드 SVG 아이콘 | `🎮 미니게임` | 무채색 | 누를 때 퍼플 `#8B5CF6` / 립 `#5B21B6` — 누르면 내 이모티콘을 들고 `game.html`(3분 수박게임)로 이동 |
-| 랜덤 | 🎲 아이콘만 — **`STUDENT_MODE = true`면 숨김** | `🎲 랜덤 조합` | 무채색 | 누를 때 옐로우 `#FACC15` / 립 `#CA8A04` · 진남색 글자 |
+| 랜덤 | 🎲 아이콘만 — **`SHOW_RANDOM_BTN = true`면 보임(기본), `false`면 숨김** | `🎲 랜덤 조합` | 무채색 | 누를 때 옐로우 `#FACC15` / 립 `#CA8A04` · 진남색 글자 |
 | 새로 그리기 | 노란 웃는 얼굴 SVG | `😊 새로 그리기` | 무채색 | 누를 때 스카이 `#38BDF8` / 립 `#0284C7` |
 
 - **v2.2.1 색상 정리**: 상단 버튼 중 **`📤 제출`만 유채색**을 유지하고 나머지 4개(일반인 공개용 5개)는 평소에 무채색(`#FFFFFF`→`#F1F5F9`, 테두리 `#94A3B8`, 하단 3D 립 `#CBD5E1`, 글자·아이콘 `#334155`)입니다. `✋ 옮기기`가 켜져 있는지 0.1초에 구분되도록 ON 상태만 핫핑크로 칠하고, 나머지 버튼도 누르는 순간(`:active`)에만 각자 색이 들어옵니다. 3D 입체감(`box-shadow:0 5px 0`)은 그대로입니다.
 
-- **랜덤** (`STUDENT_MODE = false`일 때만 보임): `기본 12` 탭에서는 기본 얼굴 12·얼굴색·눈·입·부끄러움(60%)을, `동물 20` 탭에서는 동물 20 중 하나와 눈·입·부끄러움(60%)을 무작위로 고릅니다. 다른 소품·감정선·말풍선·문구·낙서는 그대로 둡니다. (`내 그림` 탭에서 누르면 기본 12 랜덤으로 돌아갑니다.)
+- **랜덤** (`SHOW_RANDOM_BTN = true`일 때 보임, v2.9): `기본 12` 탭에서는 기본 얼굴 12·얼굴색·눈·입을, `동물 20` 탭에서는 동물 20 중 하나(직전 동물과 다르게)를 무작위로 고르고, **두 경우 모두 소품 2개(서로 다른 2종) + 감정 효과선 1개 + 말풍선 1개(없음 아님)**를 새로 채웁니다 — v2.8 학생용 필수 항목을 1탭에 통과합니다. 소품·감정선은 기본 위치·크기·기울기(1×·0°)로 되돌리고, 문구·낙서·올린 내 그림은 그대로 둡니다. (`내 그림` 탭에서 누르면 기본 12 랜덤으로 돌아갑니다.) **6번 칸의 직접 그리기·내 그림은 랜덤이 대신 채우지 않습니다.**
 
 ## v2.2 아케이드 게임 UI 리스킨 (100% 순수 CSS)
 
@@ -136,8 +137,8 @@
 
 ## v2.5: 학생용 최종 마감 (`STUDENT_MODE = true`)
 
-- **한 줄 스위치**: 스크립트 맨 위 `const STUDENT_MODE = true;`. `false`로 바꾸면 🎲 랜덤 버튼이 다시 보이고 아래 완성 조건도 v2.4 완화 판정으로 즉시 돌아갑니다.
-- **`🎲 랜덤` 버튼 숨김**: `STUDENT_MODE === true`이면 `#btnRandom`을 `display:none` 처리하고 `body.student-mode`가 상단을 **5버튼**(`[📤 제출] [✋ 옮기기] [💾] [🎮] [😊]`) 한 줄로 균형 배치합니다.
+- **한 줄 스위치**: 스크립트 맨 위 `const STUDENT_MODE = true;`. `false`로 바꾸면 아래 완성 조건이 v2.4 완화 판정으로 즉시 돌아갑니다.
+- **`🎲 랜덤` 버튼 표시**: v2.9부터 `const SHOW_RANDOM_BTN = true;` 한 줄로 조절합니다(STUDENT_MODE와 분리). `false`면 `body.no-random`으로 `#btnRandom`을 숨기고 상단을 **5버튼**(`[📤 제출] [✋ 옮기기] [💾] [🎮] [😊]`)으로 균형 배치합니다. `body.student-mode`는 모바일에서 `제출`·`옮기기`를 같은 폭으로 나누는 역할입니다.
 - **한 칸 완성(`edited`) 필수 조건 (v2.8 기준)**:
   - 자유(제외): **얼굴**(기본 12 · 동물 20 · 내 그림), **문구**(그리고 1~5번 칸의 낙서). 동물 필수 조건은 두지 않습니다.
   - **필수**: **소품 2개 이상** · **감정 효과선** 1개 이상 · **말풍선** 1개 이상(`없음`이 아닐 것).
@@ -164,6 +165,14 @@
 - **저사양 성능 점검**: `backdrop-filter`·`@keyframes`/`animation`·`filter` 0건, 정지 배경·`box-shadow: none` 유지, 동물 20 WebP `loading="lazy" decoding="async"` 유지. 낙서 `pointermove`마다 `getBoundingClientRect()`를 다시 부르던 부분을 낙서 시작 시 1회 캐시로 바꾸고, 이미 선택된 스티커를 다시 잡을 때 불필요한 전체 미리보기 SVG 재생성을 건너뛰게 했습니다. 이벤트 리스너는 모두 초기화 때 1회만 연결됩니다(중복 0).
 - **최초 구현(같은 v2.6 커밋 이력)**: 위 3요소는 v2.6 배포 시 사용자 추가 지시로 함께 반영.
 
+## v2.9: 🎲 랜덤 버튼 다시 보이기 — `SHOW_RANDOM_BTN = true` (2026-12-29)
+
+- 스크립트 맨 위 `const SHOW_RANDOM_BTN = true;` 한 줄로 🎲 랜덤 버튼만 따로 켜고 끕니다. `STUDENT_MODE`·`MIN_ACC_STUDENT = 2`·v2.8 필수 조건(소품 2↑ · 감정선 1↑ · 말풍선 1↑ · 6번 칸 낙서/내 그림)은 **그대로**입니다. `SHOW_RANDOM_BTN = false`로 바꾸면 `body.no-random`이 붙어 `#btnRandom`이 `display:none`이 되고 예전 5버튼 레이아웃으로 돌아갑니다.
+- **🎲 랜덤 1탭 결과**: 기본 12 탭이면 기본 얼굴 12·얼굴색·눈·입 랜덤, 동물 20 탭이면 동물 20 중 직전과 다른 하나 랜덤 + **소품 24종 중 서로 다른 2종** + **감정 효과선 10종 중 1종** + **말풍선(둥근·외침·구름 중 1종, `없음` 제외)**. 소품·감정선 스티커는 위치·크기·기울기를 기본값으로 되돌리고, 말풍선 문구·낙서·올린 내 그림은 건드리지 않습니다.
+- 그래서 1~5번 칸은 랜덤을 한 번 누르면 `slotComplete`가 `true`가 되어 다음 칸 잠금이 바로 열립니다. 6번 칸은 랜덤 뒤에도 `직접 그리기·내 그림`이 남습니다.
+- 검증 훅에 `getShowRandomBtn()`, `randomize()`를 추가했습니다.
+- `window.__maker` 훅으로는 `getUnlockedIndex()`·`getSlots()[i].missing`·`getState()`의 `acc`/`emo`/`bubble`을 확인합니다.
+
 ## 화면·기기 대응
 
 - 넓은 화면(940px~): 왼쪽 미리보기·상단 6버튼(라벨 포함 2열×3줄) 고정 + 오른쪽 도구·파츠 패널 독립 스크롤(좌·우 분할). 넓은 화면에서는 라벨이 모두 보입니다.
@@ -176,11 +185,12 @@
 - 레이어 순서(무대): 얼굴/Base 이미지 → 눈 → 입 → 소품(`gAcc`) → 감정 효과선(`gEmo`) → 말풍선 → 선택 테두리(`gSel`, `data-noexport`).
 - 기본 얼굴 12종은 `FACES` 배열(`id, name`), 동물 20종은 `ANIMALS` 배열(`file, name, src`), 동물 이미지 캐시는 `animalCache`/`animalPreloads`에 있습니다. 새 얼굴은 `drawFace`에 branch를 추가합니다.
 - `prepareExportImage(clone)`가 동물 WebP DataURL 또는 내 그림 DataURL을 클론의 `<image href>`에 넣어 저장·제출에 포함합니다.
-- 검증용 `window.__err`(오류 수집 배열)와 `window.__maker` 훅: `getState`, `getProfile`, `cloudFolder`, `getFaceTab`, `getCustomInfo`(이름·크기·autoBg removed·cleared·total), `getAnimalStatus`, `waitAnimals`, `selectAnimal`, `selectBasicFace`, `setFaceTab`, `buildSubmitForm`, `getSlots`(v2.5: `complete`·`partial`·`missing` 포함, v2.8: `ownArt`·`accNeed` 추가), `getEditedCount`, `getStudentMode`, `getDrawSize`, `getAccCount`, `getUnlockedIndex`(v2.6), `getMissingGuidance`, `getSubmitted`, `switchSlot`, `flushSnapshot`, `buildSheetCanvas`, `buildCustoms128`, `simulateStroke`, `renderPngCanvas`, `pngDataUrl`.
+- 검증용 `window.__err`(오류 수집 배열)와 `window.__maker` 훅: `getState`, `getProfile`, `cloudFolder`, `getFaceTab`, `getCustomInfo`(이름·크기·autoBg removed·cleared·total), `getAnimalStatus`, `waitAnimals`, `selectAnimal`, `selectBasicFace`, `setFaceTab`, `buildSubmitForm`, `getSlots`(v2.5: `complete`·`partial`·`missing` 포함, v2.8: `ownArt`·`accNeed` 추가), `getEditedCount`, `getStudentMode`, `getShowRandomBtn`(v2.9), `randomize`(v2.9), `getDrawSize`, `getAccCount`, `getUnlockedIndex`(v2.6), `getMissingGuidance`, `getSubmitted`, `switchSlot`, `flushSnapshot`, `buildSheetCanvas`, `buildCustoms128`, `simulateStroke`, `renderPngCanvas`, `pngDataUrl`.
 - 학생 화면 문구에는 `이모티콘`만 씁니다(`이모지` 0건). `../emoji-demo/` 링크는 유지합니다.
 
 ## 변경 이력
 
+- 2026-12-29: **v2.9 🎲 랜덤 버튼 다시 보이기(`index.html`)** — `const SHOW_RANDOM_BTN = true;` 한 줄 스위치를 `STUDENT_MODE`와 분리해 추가(숨김 CSS는 `body.no-random #btnRandom`), 상단 6버튼 `[📤 제출][✋ 옮기기][💾][🎮][🎲][😊]` 한 줄 유지. `randomize()`가 소품 서로 다른 2종 + 감정 효과선 1종 + 말풍선 1종(`없음` 제외)을 새로 채워 v2.8 필수 항목을 1탭에 통과(1~5번 칸은 누르자마자 다음 칸 잠금 해제, 6번 칸의 낙서·내 그림은 그대로 필요). 기존 `randomBlush`(부끄러움 60%)는 감정선 1종 랜덤으로 대체.
 - 2026-12-29: **v2.9 수박게임 난이도 대폭 상향·안내 카드 삭제(`game.html`)** — 위쪽 11단계 안내 카드(`.legend-card`) 삭제, 여백 정리(앱 좌우 4px · HUD/아래 줄 6px · `fitCanvas` 여유 제거)로 게임판 확대(390×844: 366×549 → 382×573). `N_RADII = [16, 22, 29, 36, 44, 52, 60, 68, 76, 84, 92]`, 드롭 1~4단계 가중치 `[32, 30, 24, 14]`, `N_TOP = 105`, `N_SPAWN_Y = 46`, `N_MAX = 36` 유지. 위험선 판정에서 속도 조건(`|vy|<90`)을 빼고 '위험선 위 1.4초'만 보도록 바꿔 쌓이면 반드시 게임 오버 — 중앙 `x=160` 고정 0.45초 연타 16.5~21.2초, 벽 쪽 `x=60` 고정 동일, 무작위 `x=30~290` 0.5초 드롭 65~151초(중앙값 93초) 모두 위험선 초과로 종료, `11+11` 소멸 `+1,000점` 유지.
 - 2026-12-29: **v2.8 소품 24종·소품 2개 필수·굵은 낙서·6번 직접 그리기** — 소품 10종(`halo`·`horns`·`ribbon`·`bandaid`·`trophy`·`flame`·`flower`·`note`·`gift`·`gamepad`) 추가, `MIN_ACC_STUDENT = 2`로 토스트에 현재 개수 표시, `DRAW_SIZE = 18`, 6번 칸은 낙서 1획 이상 또는 내 그림 업로드까지 있어야 완성(전용 토스트), 동물 필수 조건 없음. 저사양 최적화: 낙서 pointermove의 `getBoundingClientRect` 반복 호출 제거·이미 선택된 스티커 재선택 시 전체 SVG 재생성 생략.
 - 2026-12-29: **v2.6 학생용 순차 프레임 잠금** — `maxUnlockedSlot()`(가장 앞쪽 미완성 칸 인덱스, 모두 완성 시 5), 잠긴 칸은 회색 점선 + `🔒` + `aria-disabled`, 잠긴 칸 클릭 시 이동 차단 + `먼저 …` 부족 항목 토스트, 필수 3항목을 채우면 다음 칸 즉시 해제, `window.__maker.getUnlockedIndex()` 추가. **추가 지시 반영**: `미완` 글자 배지(`.slot-miss`) 삭제, 선택 칸 3px 핫핑크 테두리 + `★` 별 배지, 슬롯바 오른쪽 끝 `🗑` 현재 칸 비우기(확인창 `"N번 칸의 그림을 처음부터 비울까요?"` → 토스트 `"N번 칸을 비웠어요!"`, 뒷 칸 데이터 보존).

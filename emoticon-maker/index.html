@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#FAF3E4">
 <title>나만의 이모티콘 만들기</title>
 <!--
-  학생용 파츠 조합 이모티콘 메이커 v2.8 (단일 HTML + 같은 origin 동물 20 WebP + game.html)
+  학생용 파츠 조합 이모티콘 메이커 v2.9 (단일 HTML + 같은 origin 동물 20 WebP + game.html)
   -----------------------------------------------------------
   - 외부 CDN·폰트는 쓰지 않고 CSS / JS / SVG는 이 파일 안에 있습니다. 동물 얼굴 20종은 animals/*.webp (같은 origin).
   - 저사양 7인치 안드로이드 태블릿을 기준으로 큼직한 터치 영역과 단순한 렌더링을 씁니다.
@@ -14,7 +14,7 @@
     상단 배지(🏫)를 누르면 다시 대문으로 돌아가 수정합니다.
   - v2.4: 초미니 6프레임 슬롯 1줄(미리보기 바로 위, 44px) — 칸마다 얼굴·파츠·소품 좌표·낙서·내 그림을 독립 저장.
     😊 초기화는 현재 칸만 되돌립니다.
-  - v2.5: 맨 위 const STUDENT_MODE = true 스위치로 학생용 최종 마감 — 🎲 랜덤 버튼 숨김(상단 5버튼),
+  - v2.5: 맨 위 const STUDENT_MODE = true 스위치로 학생용 최종 마감 — 🎲 랜덤 버튼 숨김(상단 5버튼, v2.9부터는 SHOW_RANDOM_BTN 스위치가 따로 조절),
     한 칸 완성(edited)은 "소품 ≥1 + 감정 효과선 ≥1 + 말풍선(없음 아님)"을 모두 채워야 인정(얼굴·낙서는 자유).
     (v2.8에서 소품 ≥2, 6번 칸은 직접 낙서 1획 이상 또는 내 그림 업로드까지 추가)
     덜 채운 칸은 썸네일 + 점선 호박 테두리로 보이고 n/6에서 빠지며(글자 배지 없음), 제출·🎮을 누르면 부족한 항목을 토스트로 알려 줍니다.
@@ -29,6 +29,9 @@
   - v2.8: 수업 현장 피드백 — 소품 10종 추가(14→24종), 학생용 필수 소품 2개 이상(빠진 개수 표시),
     낙서 굵기 18px, 6번 칸은 필수 3항목에 더해 직접 낙서 1회 이상 또는 내 그림 업로드가 있어야 완성.
     동물 필수 조건은 두지 않습니다. 낙서 pointermove의 getBoundingClientRect 반복 호출은 시작 시 캐시로 제거.
+  - v2.9: 🎲 랜덤 버튼을 STUDENT_MODE와 분리된 한 줄 스위치 const SHOW_RANDOM_BTN = true 로 다시 표시(상단 6버튼).
+    한 번 누르면 서로 다른 소품 2종 + 감정 효과선 1개 + 말풍선 1개(없음 아님)를 채워 v2.8 필수 항목을 1탭에 통과합니다.
+    (6번 칸의 직접 그리기·내 그림은 랜덤이 채우지 않습니다.) SHOW_RANDOM_BTN을 false로 바꾸면 예전처럼 5버튼으로 숨겨집니다.
   - 제출: 6칸을 3×2 합본 투명 PNG 시트(1536×1024, 칸당 512×512) 1장으로 합성해 Cloudinary
     unsigned upload(cloud_name qmbonapf, preset stickman)로 선생님 클라우드의 emoticon/class_{sn|sd|dh|sm}[_{A|B}] 폴더에
     public_id {이름}_{YYYYMMDD}(중복 시 _2, _3…)로 저장. 6/6 완성 전에는 제출·게임 모두 잠김.
@@ -482,14 +485,16 @@
   .slot-del{ flex:0 0 44px; width:44px; height:44px; padding:0; margin-left:auto; border-radius:12px; border:2px solid #FCA5A5; background:#FFF1F2; color:#B91C1C; font-size:18px; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center; box-shadow:0 3px 0 #FECDD3; }
   .slot-del:active{ transform:translateY(2px); box-shadow:0 1px 0 #FECDD3; }
   .slot-del.empty{ opacity:.5; }
-  /* 🎲 랜덤 숨김 + 남은 5버튼 한 줄 균형: 모바일은 제출·옮기기 같은 폭 / 넓은 화면(≥940px)은 제출이 첫 줄 전체 */
-  body.student-mode #btnRandom{ display:none !important; }
+  /* v2.9: 🎲 랜덤 숨김은 SHOW_RANDOM_BTN=false(body.no-random)일 때만 — STUDENT_MODE와 분리
+     남은 버튼 한 줄 균형: 모바일은 제출·옮기기 같은 폭 / 넓은 화면(≥940px)은 제출이 첫 줄 전체 */
+  body.no-random #btnRandom{ display:none !important; }
   @media (max-width: 939px){
     body.student-mode .action-row > .btn-primary,
     body.student-mode .action-row > .btn-move{ flex:1 1 0; }
   }
   @media (min-width: 940px){
     body.student-mode .action-row > .btn-primary{ grid-column:1 / -1; }
+    body.student-mode:not(.no-random) .action-row > #btnReset{ grid-column:1 / -1; }
   }
 
   @media (max-width: 380px){
@@ -671,10 +676,15 @@
   'use strict';
 
   /* ===== v2.5 학생용 최종 마감 스위치 (한 줄 분기) =====
-     true  → 학생용: 🎲 랜덤 버튼 숨김 + 한 칸 완성 조건 "소품 ≥2 · 감정 효과선 ≥1 · 말풍선(없음 아님)"
+     true  → 학생용: 한 칸 완성 조건 "소품 ≥2 · 감정 효과선 ≥1 · 말풍선(없음 아님)"
              + v2.8: 6번 칸은 '직접 낙서 1획 이상 또는 내 그림 업로드'까지 있어야 완성 (얼굴·동물·문구는 자유)
-     false → 일반인 공개용: 🎲 랜덤 버튼 노출 + 기존 완화 완성 조건(기본 상태와 하나라도 달라지면 완성)으로 즉시 복원 */
+     false → 일반인 공개용: 기존 완화 완성 조건(기본 상태와 하나라도 달라지면 완성)으로 즉시 복원
+     (🎲 랜덤 버튼 표시는 v2.9부터 아래 SHOW_RANDOM_BTN 스위치가 따로 조절합니다.) */
   const STUDENT_MODE = true;
+  /* ===== v2.9: 🎲 랜덤 버튼 표시 스위치 (STUDENT_MODE와 분리) =====
+     true  → 상단 6버튼 [📤 제출][✋ 옮기기][💾][🎮][🎲][😊], 랜덤 1탭에 소품 2개(서로 다른 2종)+감정선 1개+말풍선 1개
+     false → 🎲 버튼 숨김(상단 5버튼) — 이 한 줄만 바꾸면 v2.9 이전과 똑같이 돌아갑니다. */
+  const SHOW_RANDOM_BTN = true;
   var MIN_ACC_STUDENT = 2;   // v2.8: 학생용 한 칸 필수 소품 수 (소품 2개 이상)
   var OWN_ART_MISSING = '직접 그리기·내 그림';
 
@@ -2246,13 +2256,20 @@
   /* ================= actions ================= */
   function rnd(n) { return Math.floor(Math.random() * n); }
 
-  function randomBlush() {
-    for (var e = 0; e < EMOS.length; e++) {
-      if (EMOS[e].id === 'blush') {
-        state.emo[e].on = Math.random() < 0.6;
-        if (!state.emo[e].on && state.sel && state.sel.type === 'emo' && state.sel.idx === e) state.sel = null;
-      }
-    }
+  /* v2.9: 랜덤 1탭으로 v2.8 학생용 필수 항목을 모두 채웁니다 — 서로 다른 소품 2종 + 감정 효과선 1개 + 말풍선 1개(없음 아님).
+     소품·감정선은 새 스티커로 되돌려 위치·크기·기울기도 기본값으로 맞춥니다.
+     (6번 칸의 직접 그리기·내 그림은 랜덤이 대신하지 않습니다.) */
+  function randomStickers() {
+    var i, n = ACCS.length, a1 = rnd(n), a2 = rnd(n - 1);
+    if (a2 >= a1) a2++;
+    for (i = 0; i < ACCS.length; i++) state.acc[i] = newSticker();
+    state.acc[a1].on = true;
+    state.acc[a2].on = true;
+    var e = rnd(EMOS.length);
+    for (i = 0; i < EMOS.length; i++) state.emo[i] = newSticker();
+    state.emo[e].on = true;
+    state.bubble = BUBBLES[1 + rnd(BUBBLES.length - 1)].id;   // 0번 '없음' 제외
+    state.sel = null;
   }
   function randomizeBasic() {
     faceTab = 'basic'; state.faceMode = 'basic';
@@ -2260,13 +2277,13 @@
     state.color = rnd(FACE_COLORS.length);
     state.eyes = rnd(EYES.length);
     state.mouth = rnd(MOUTHS.length);
-    randomBlush();
+    randomStickers();
     refreshFaceThumbs();
     slots[activeSlot].touched = true;
     renderStage();
     syncUI();
     markDirty();
-    toast('🎲 기본 얼굴에서 랜덤으로 골랐어요!');
+    toast('🎲 랜덤! 소품 2개·감정선·말풍선까지 채웠어요!');
   }
   function randomizeAnimal() {
     faceTab = 'animal'; state.faceMode = 'animal';
@@ -2275,12 +2292,12 @@
     state.animal = pick;
     state.eyes = rnd(EYES.length);
     state.mouth = rnd(MOUTHS.length);
-    randomBlush();
+    randomStickers();
     slots[activeSlot].touched = true;
     renderStage();
     syncUI();
     markDirty();
-    toast('🎲 동물 친구로 랜덤으로 골랐어요!');
+    toast('🎲 랜덤! 소품 2개·감정선·말풍선까지 채웠어요!');
   }
   function randomize() {
     if (faceTab === 'animal') randomizeAnimal(); else randomizeBasic();
@@ -3038,6 +3055,8 @@
     },
     getEditedCount: editedCount,
     getStudentMode: function () { return STUDENT_MODE; },
+    getShowRandomBtn: function () { return SHOW_RANDOM_BTN; },
+    randomize: randomize,
     getDrawSize: function () { return DRAW_SIZE; },
     getAccCount: function () { return ACCS.length; },
     getUnlockedIndex: function () { return maxUnlockedSlot(); },
@@ -3064,9 +3083,11 @@
   };
 
   /* ================= init ================= */
-  /* v2.5 학생용 최종 마감: 🎲 랜덤 버튼 숨김(display:none) + 5버튼 균형 레이아웃 클래스 */
-  if (STUDENT_MODE) {
-    document.body.classList.add('student-mode');
+  /* v2.5 학생용 최종 마감: body.student-mode(5버튼 균형 레이아웃 클래스)
+     v2.9: 🎲 랜덤 버튼은 STUDENT_MODE와 분리된 SHOW_RANDOM_BTN 스위치로만 숨김/표시 */
+  if (STUDENT_MODE) document.body.classList.add('student-mode');
+  if (!SHOW_RANDOM_BTN) {
+    document.body.classList.add('no-random');
     var randomBtn = document.getElementById('btnRandom');
     if (randomBtn) randomBtn.style.display = 'none';
   }

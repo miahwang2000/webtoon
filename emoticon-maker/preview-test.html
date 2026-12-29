@@ -42,7 +42,16 @@
   fr.addEventListener('load', function(){
     setTimeout(function(){ try { window.__h.enterGate(); } catch(e){} }, 350);
   });
-  fr.src = './index.html?v=' + v;
+  if (q.get('flag') === '0') {
+    // Read-only test of the one-line flag flipped to false (in-memory copy, repo untouched)
+    fetch('./index.html?v=' + v, { cache: 'no-store' }).then(function(r){ return r.text(); }).then(function(html){
+      var out = html.replace('const SHOW_RANDOM_BTN = true;', 'const SHOW_RANDOM_BTN = false;');
+      document.title = (out === html) ? 'FLAG_REPLACE_FAILED' : 'flag-off copy';
+      fr.srcdoc = out;
+    }).catch(function(err){ document.title = 'FLAG_FETCH_FAILED ' + err; });
+  } else {
+    fr.src = './index.html?v=' + v;
+  }
 })();
 </script>
 </body>

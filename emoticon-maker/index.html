@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#FAF3E4">
 <title>나만의 이모티콘 만들기</title>
 <!--
-  학생용 파츠 조합 이모티콘 메이커 v2.6 (단일 HTML + 같은 origin 동물 20 WebP + game.html)
+  학생용 파츠 조합 이모티콘 메이커 v2.8 (단일 HTML + 같은 origin 동물 20 WebP + game.html)
   -----------------------------------------------------------
   - 외부 CDN·폰트는 쓰지 않고 CSS / JS / SVG는 이 파일 안에 있습니다. 동물 얼굴 20종은 animals/*.webp (같은 origin).
   - 저사양 7인치 안드로이드 태블릿을 기준으로 큼직한 터치 영역과 단순한 렌더링을 씁니다.
@@ -16,6 +16,7 @@
     😊 초기화는 현재 칸만 되돌립니다.
   - v2.5: 맨 위 const STUDENT_MODE = true 스위치로 학생용 최종 마감 — 🎲 랜덤 버튼 숨김(상단 5버튼),
     한 칸 완성(edited)은 "소품 ≥1 + 감정 효과선 ≥1 + 말풍선(없음 아님)"을 모두 채워야 인정(얼굴·낙서는 자유).
+    (v2.8에서 소품 ≥2, 6번 칸은 직접 낙서 1획 이상 또는 내 그림 업로드까지 추가)
     덜 채운 칸은 썸네일 + 점선 호박 테두리로 보이고 n/6에서 빠지며(글자 배지 없음), 제출·🎮을 누르면 부족한 항목을 토스트로 알려 줍니다.
     STUDENT_MODE를 false로 바꾸면 🎲 랜덤 버튼과 기존 완화 완성 조건(기본 상태와 하나라도 다르면 완성)이 그대로 복원됩니다.
   - v2.6: 학생용(STUDENT_MODE) 순차 프레임 잠금 — maxUnlockedSlot()이 가장 앞쪽 미완성 칸의 인덱스(모두 완성 시 5).
@@ -25,6 +26,9 @@
     선택된 칸은 3px 핫핑크 테두리 + ★ 별 배지(오른쪽 위), 슬롯바 오른쪽 끝 🗑 버튼은 확인 후 지금 칸만 비웁니다(뒷 칸 데이터 보존).
     칸 안의 글자 배지는 두지 않습니다(미완은 점선 호박 테두리·토스트로만).
     STUDENT_MODE를 false로 바꾸면 모든 칸이 열린 기존 자유 이동 그대로입니다.
+  - v2.8: 수업 현장 피드백 — 소품 10종 추가(14→24종), 학생용 필수 소품 2개 이상(빠진 개수 표시),
+    낙서 굵기 18px, 6번 칸은 필수 3항목에 더해 직접 낙서 1회 이상 또는 내 그림 업로드가 있어야 완성.
+    동물 필수 조건은 두지 않습니다. 낙서 pointermove의 getBoundingClientRect 반복 호출은 시작 시 캐시로 제거.
   - 제출: 6칸을 3×2 합본 투명 PNG 시트(1536×1024, 칸당 512×512) 1장으로 합성해 Cloudinary
     unsigned upload(cloud_name qmbonapf, preset stickman)로 선생님 클라우드의 emoticon/class_{sn|sd|dh|sm}[_{A|B}] 폴더에
     public_id {이름}_{YYYYMMDD}(중복 시 _2, _3…)로 저장. 6/6 완성 전에는 제출·게임 모두 잠김.
@@ -667,9 +671,12 @@
   'use strict';
 
   /* ===== v2.5 학생용 최종 마감 스위치 (한 줄 분기) =====
-     true  → 학생용: 🎲 랜덤 버튼 숨김 + 한 칸 완성 조건 "소품 ≥1 · 감정 효과선 ≥1 · 말풍선(없음 아님)" (얼굴·낙서는 자유)
+     true  → 학생용: 🎲 랜덤 버튼 숨김 + 한 칸 완성 조건 "소품 ≥2 · 감정 효과선 ≥1 · 말풍선(없음 아님)"
+             + v2.8: 6번 칸은 '직접 낙서 1획 이상 또는 내 그림 업로드'까지 있어야 완성 (얼굴·동물·문구는 자유)
      false → 일반인 공개용: 🎲 랜덤 버튼 노출 + 기존 완화 완성 조건(기본 상태와 하나라도 달라지면 완성)으로 즉시 복원 */
   const STUDENT_MODE = true;
+  var MIN_ACC_STUDENT = 2;   // v2.8: 학생용 한 칸 필수 소품 수 (소품 2개 이상)
+  var OWN_ART_MISSING = '직접 그리기·내 그림';
 
   var NS = 'http://www.w3.org/2000/svg';
   var INK = '#3B322C';
@@ -744,9 +751,9 @@
     { name: '보라', v: '#8B6FC9' },
     { name: '분홍', v: '#FF7DA3' }
   ];
-  var DRAW_SIZE = 10;   // v2.4: 굵기 버튼 삭제 — 기존 ‘보통(중간)’ 굵기로 고정
+  var DRAW_SIZE = 18;   // v2.8: 굵기 버튼 없이 ‘굵게’ 고정 (내부 800×800 캔버스 기준, 512 저장 시 약 11.5px)
 
-  /* ===== 소품(스티커) 14종 · 감정 효과선 10종 — 여러 개 동시에 켜고 끄기, ✋ 모드에서 모두 이동·크기·회전 =====
+  /* ===== 소품(스티커) 24종 · 감정 효과선 10종 — 여러 개 동시에 켜고 끄기, ✋ 모드에서 모두 이동·크기·회전 =====
      box = [x, y, w, h] (얼굴 좌표 기준 좌표계) → 선택 테두리와 회전·확대의 중심, view = 썸네일 확대 범위(없으면 box)
      hits = 투명 터치 원 [cx,cy,r] · hitRects = 투명 터치 사각형 [x,y,w,h] · hitEllipses = 투명 터치 타원 [cx,cy,rx,ry] */
   var ACCS = [
@@ -763,7 +770,18 @@
     { id: 'bomb',     name: '폭탄',        box: [286, 208, 90, 136],  view: [278, 200, 106, 152] },
     { id: 'bolt',     name: '번개',        box: [53, 42, 88, 96],     view: [44, 34, 106, 112] },
     { id: 'poop',     name: '똥',          box: [62, 290, 76, 82],    view: [54, 284, 92, 94] },
-    { id: 'radioactive', name: '방사능 마크', box: [316, 40, 64, 64], view: [308, 32, 80, 80] }
+    { id: 'radioactive', name: '방사능 마크', box: [316, 40, 64, 64], view: [308, 32, 80, 80] },
+    /* v2.8 신규 소품 10종 */
+    { id: 'halo',     name: '천사 링',       box: [124, 4, 152, 52],    view: [116, 0, 168, 64] },
+    { id: 'horns',    name: '악마 뿔',       box: [98, 32, 204, 100],   view: [88, 24, 224, 116] },
+    { id: 'ribbon',   name: '리본',         box: [250, 88, 114, 78],   view: [242, 80, 130, 94] },
+    { id: 'bandaid',  name: '반창고',       box: [262, 202, 88, 88],   view: [254, 194, 104, 104] },
+    { id: 'trophy',   name: '트로피',       box: [290, 294, 110, 80],  view: [282, 286, 126, 96] },
+    { id: 'flame',    name: '불꽃',         box: [312, 140, 68, 108],  view: [304, 132, 84, 124] },
+    { id: 'flower',   name: '꽃',           box: [26, 66, 88, 100],    view: [18, 58, 104, 116] },
+    { id: 'note',     name: '음표',         box: [326, 108, 68, 94],   view: [318, 100, 84, 110] },
+    { id: 'gift',     name: '선물상자',     box: [144, 292, 100, 82],  view: [136, 284, 116, 98] },
+    { id: 'gamepad',  name: '게임기 컨트롤러', box: [18, 146, 86, 64], view: [10, 138, 102, 80] }
   ];
   var EMOS = [
     { id: 'anger',    name: '화난 빠직',   box: [290, 54, 64, 64],    view: [282, 46, 80, 80],    move: true, hits: [[322, 86, 30]] },
@@ -803,9 +821,9 @@
   }
   /* v2.4: 6프레임 슬롯 — 칸마다 얼굴·파츠·소품 좌표·낙서·내 그림을 따로 저장 */
   var SLOT_COUNT = 6;
-  function newSlot() { return { state: newState(), strokes: [], customImg: null, touched: false, thumb: '', png: '', dirty: false }; }
+  function newSlot(idx) { return { index: idx, state: newState(), strokes: [], customImg: null, touched: false, thumb: '', png: '', dirty: false }; }
   var slots = [], activeSlot = 0;
-  for (var sl0 = 0; sl0 < SLOT_COUNT; sl0++) slots.push(newSlot());
+  for (var sl0 = 0; sl0 < SLOT_COUNT; sl0++) slots.push(newSlot(sl0));
   var state = slots[0].state;
   var submitted = false;
   var profile = null;
@@ -1178,6 +1196,97 @@
         el('path', { d: 'M -3.75 -6.5 L -10 -17.32 A 20 20 0 0 1 10 -17.32 L 3.75 -6.5 A 7.5 7.5 0 0 0 -3.75 -6.5 Z', fill: '#2B2A33' }, rb);
       }
       el('circle', { cx: 348, cy: 72, r: 4.6, fill: '#2B2A33' }, g);
+    } else if (id === 'halo') {
+      // 천사 링: 머리 위 금빛 고리 + 반짝이
+      el('ellipse', { cx: 200, cy: 30, rx: 58, ry: 15, fill: 'none', stroke: INK, 'stroke-width': 16 }, g);
+      el('ellipse', { cx: 200, cy: 30, rx: 58, ry: 15, fill: 'none', stroke: '#FFD23F', 'stroke-width': 9.5 }, g);
+      el('path', { d: 'M 156 22 Q 200 7 244 22', fill: 'none', stroke: '#FFF6C2', 'stroke-width': 4, 'stroke-linecap': 'round' }, g);
+      el('path', { d: sparklePath(262, 14, 7), fill: '#FFF6C2', stroke: '#E3A400', 'stroke-width': 2.5, 'stroke-linejoin': 'round' }, g);
+      el('path', { d: sparklePath(132, 44, 4.5), fill: '#FFF6C2', stroke: '#E3A400', 'stroke-width': 2, 'stroke-linejoin': 'round' }, g);
+    } else if (id === 'horns') {
+      // 악마 뿔: 빨간 삐죽 뿔 한 쌍
+      el('path', { d: 'M 142 126 C 136 98 118 76 104 38 C 132 46 160 70 174 110 Z', fill: '#E8544E', stroke: INK, 'stroke-width': 5, 'stroke-linejoin': 'round' }, g);
+      el('path', { d: 'M 258 126 C 264 98 282 76 296 38 C 268 46 240 70 226 110 Z', fill: '#E8544E', stroke: INK, 'stroke-width': 5, 'stroke-linejoin': 'round' }, g);
+      el('path', { d: 'M 134 92 Q 128 72 118 56', fill: 'none', stroke: '#FF9E96', 'stroke-width': 4.5, 'stroke-linecap': 'round' }, g);
+      el('path', { d: 'M 266 92 Q 272 72 282 56', fill: 'none', stroke: '#FF9E96', 'stroke-width': 4.5, 'stroke-linecap': 'round' }, g);
+      el('path', { d: 'M 152 112 Q 148 92 138 78', fill: 'none', stroke: '#C9353C', 'stroke-width': 3, 'stroke-linecap': 'round', opacity: 0.7 }, g);
+      el('path', { d: 'M 248 112 Q 252 92 262 78', fill: 'none', stroke: '#C9353C', 'stroke-width': 3, 'stroke-linecap': 'round', opacity: 0.7 }, g);
+    } else if (id === 'ribbon') {
+      // 리본: 핑크 나비 리본 (머리 오른쪽 위)
+      el('path', { d: 'M 298 124 Q 288 144 276 160 L 292 152 L 300 162 Q 304 142 310 124 Z', fill: '#E8548E', stroke: INK, 'stroke-width': 5, 'stroke-linejoin': 'round' }, g);
+      el('path', { d: 'M 314 124 Q 324 144 336 160 L 320 152 L 312 162 Q 308 142 302 124 Z', fill: '#E8548E', stroke: INK, 'stroke-width': 5, 'stroke-linejoin': 'round' }, g);
+      el('path', { d: 'M 302 116 Q 276 88 260 102 Q 252 124 268 136 Q 288 136 302 120 Z', fill: '#FF7DA8', stroke: INK, 'stroke-width': 5, 'stroke-linejoin': 'round' }, g);
+      el('path', { d: 'M 310 116 Q 336 88 352 102 Q 360 124 344 136 Q 324 136 310 120 Z', fill: '#FF7DA8', stroke: INK, 'stroke-width': 5, 'stroke-linejoin': 'round' }, g);
+      el('path', { d: 'M 292 112 Q 274 102 268 112', fill: 'none', stroke: '#FFC2D9', 'stroke-width': 4, 'stroke-linecap': 'round' }, g);
+      el('path', { d: 'M 320 112 Q 338 102 344 112', fill: 'none', stroke: '#FFC2D9', 'stroke-width': 4, 'stroke-linecap': 'round' }, g);
+      el('rect', { x: 298, y: 104, width: 16, height: 20, rx: 7, fill: '#FF5B93', stroke: INK, 'stroke-width': 5 }, g);
+    } else if (id === 'bandaid') {
+      // 반창고: 살짝 엇갈린 베이지 반창고 두 개
+      var bangs = [38, -42], bk, bx, bdots;
+      for (bk = 0; bk < bangs.length; bk++) {
+        bx = el('g', { transform: 'translate(306 246) rotate(' + bangs[bk] + ')' }, g);
+        el('rect', { x: -40, y: -13, width: 80, height: 26, rx: 13, fill: '#FFE0B2', stroke: '#7A5A3A', 'stroke-width': 5 }, bx);
+        el('rect', { x: -14, y: -11, width: 28, height: 22, rx: 4, fill: '#FFC978' }, bx);
+        el('path', { d: 'M -34 0 H -18 M 18 0 H 34', fill: 'none', stroke: '#D9A86C', 'stroke-width': 3, 'stroke-linecap': 'round' }, bx);
+        for (bdots = 0; bdots < 3; bdots++) {
+          el('circle', { cx: -8 + bdots * 8, cy: -5, r: 1.7, fill: '#B88A5A' }, bx);
+          el('circle', { cx: -8 + bdots * 8, cy: 5, r: 1.7, fill: '#B88A5A' }, bx);
+        }
+      }
+    } else if (id === 'trophy') {
+      // 트로피: 금빛 컵 + 손잡이 + 별 + 받침
+      el('path', { d: 'M 318 314 Q 294 312 296 328 Q 302 342 322 336', fill: 'none', stroke: INK, 'stroke-width': 9, 'stroke-linecap': 'round' }, g);
+      el('path', { d: 'M 318 314 Q 294 312 296 328 Q 302 342 322 336', fill: 'none', stroke: '#FFD23F', 'stroke-width': 4.5, 'stroke-linecap': 'round' }, g);
+      el('path', { d: 'M 372 314 Q 396 312 394 328 Q 388 342 368 336', fill: 'none', stroke: INK, 'stroke-width': 9, 'stroke-linecap': 'round' }, g);
+      el('path', { d: 'M 372 314 Q 396 312 394 328 Q 388 342 368 336', fill: 'none', stroke: '#FFD23F', 'stroke-width': 4.5, 'stroke-linecap': 'round' }, g);
+      el('path', { d: 'M 316 302 H 374 V 320 Q 374 342 345 344 Q 316 342 316 320 Z', fill: '#FFD23F', stroke: INK, 'stroke-width': 5, 'stroke-linejoin': 'round' }, g);
+      el('path', { d: 'M 325 310 V 320', fill: 'none', stroke: '#FFF6C2', 'stroke-width': 4, 'stroke-linecap': 'round' }, g);
+      el('polygon', { points: starPath(345, 319, 5, 11, 5), fill: '#FFF6C2', stroke: '#E3A400', 'stroke-width': 2.5, 'stroke-linejoin': 'round' }, g);
+      el('rect', { x: 338, y: 342, width: 14, height: 14, fill: '#FFB703', stroke: INK, 'stroke-width': 4.5 }, g);
+      el('rect', { x: 322, y: 354, width: 46, height: 14, rx: 5, fill: '#FFB703', stroke: INK, 'stroke-width': 5 }, g);
+      el('path', { d: sparklePath(310, 300, 6), fill: '#FFF6C2', stroke: '#E3A400', 'stroke-width': 2, 'stroke-linejoin': 'round' }, g);
+    } else if (id === 'flame') {
+      // 불꽃: 주황 겉불꽃 + 노랑 속불꽃 + 크림 심지
+      el('path', { d: 'M 346 144 C 362 166 378 184 374 208 C 370 230 358 242 346 242 C 334 242 322 230 318 208 C 314 184 330 166 346 144 Z', fill: '#FF7A2F', stroke: INK, 'stroke-width': 5, 'stroke-linejoin': 'round' }, g);
+      el('path', { d: 'M 342 152 C 346 166 362 176 360 196 C 358 214 350 228 346 228 C 340 228 332 216 330 202 C 326 186 336 168 342 152 Z', fill: '#FFD23F' }, g);
+      el('path', { d: 'M 346 192 C 356 204 362 214 358 224 C 354 234 350 236 346 236 C 340 236 335 232 333 224 C 329 214 336 204 346 192 Z', fill: '#FFF6C2' }, g);
+      el('path', { d: 'M 324 200 Q 326 184 336 172', fill: 'none', stroke: '#FFC15A', 'stroke-width': 4, 'stroke-linecap': 'round' }, g);
+    } else if (id === 'flower') {
+      // 꽃: 분홍 꽃잎 5장 + 노란 꽃술 + 초록 줄기·잎
+      el('path', { d: 'M 78 136 Q 86 152 96 156', fill: 'none', stroke: '#4CAF70', 'stroke-width': 6, 'stroke-linecap': 'round' }, g);
+      el('path', { d: 'M 86 144 Q 104 142 106 158 Q 90 160 86 144 Z', fill: '#6BCB77', stroke: INK, 'stroke-width': 4.5, 'stroke-linejoin': 'round' }, g);
+      var fg = el('g', { transform: 'translate(66 108)' }, g);
+      var fangs = [-90, -18, 54, 126, 198], fk, fa, fx, fy;
+      for (fk = 0; fk < fangs.length; fk++) {
+        fa = fangs[fk] * Math.PI / 180; fx = +(Math.cos(fa) * 19).toFixed(1); fy = +(Math.sin(fa) * 19).toFixed(1);
+        el('circle', { cx: fx, cy: fy, r: 16, fill: '#FF9EC4', stroke: INK, 'stroke-width': 5 }, fg);
+      }
+      el('circle', { cx: 0, cy: 0, r: 14, fill: '#FFD23F', stroke: INK, 'stroke-width': 4.5 }, fg);
+      el('circle', { cx: -4, cy: -4, r: 3, fill: '#FFF6C2' }, fg);
+    } else if (id === 'note') {
+      // 음표: 보라색 8분음표 두 개
+      el('ellipse', { cx: 342, cy: 190, rx: 12, ry: 9, transform: 'rotate(-20 342 190)', fill: '#7C5CFF', stroke: INK, 'stroke-width': 4.5 }, g);
+      el('ellipse', { cx: 376, cy: 178, rx: 12, ry: 9, transform: 'rotate(-20 376 178)', fill: '#7C5CFF', stroke: INK, 'stroke-width': 4.5 }, g);
+      el('path', { d: 'M 353 186 L 353 134 M 387 174 L 387 122', fill: 'none', stroke: INK, 'stroke-width': 11, 'stroke-linecap': 'round' }, g);
+      el('path', { d: 'M 353 186 L 353 134 M 387 174 L 387 122', fill: 'none', stroke: '#7C5CFF', 'stroke-width': 5, 'stroke-linecap': 'round' }, g);
+      el('path', { d: 'M 353 138 L 387 126 L 387 112 L 353 124 Z', fill: '#7C5CFF', stroke: INK, 'stroke-width': 4.5, 'stroke-linejoin': 'round' }, g);
+    } else if (id === 'gift') {
+      // 선물상자: 핑크 상자 + 노란 리본 + 나비 매듭 (아래 가운데)
+      el('rect', { x: 156, y: 326, width: 76, height: 44, rx: 7, fill: '#FF6B9A', stroke: INK, 'stroke-width': 5 }, g);
+      el('rect', { x: 148, y: 314, width: 92, height: 20, rx: 7, fill: '#FF8FB3', stroke: INK, 'stroke-width': 5 }, g);
+      el('rect', { x: 187, y: 314, width: 14, height: 56, fill: '#FFD23F', stroke: INK, 'stroke-width': 4 }, g);
+      el('path', { d: 'M 194 314 Q 172 292 160 304 Q 158 318 194 316 Z', fill: '#FFD23F', stroke: INK, 'stroke-width': 4.5, 'stroke-linejoin': 'round' }, g);
+      el('path', { d: 'M 194 314 Q 216 292 228 304 Q 230 318 194 316 Z', fill: '#FFD23F', stroke: INK, 'stroke-width': 4.5, 'stroke-linejoin': 'round' }, g);
+      el('circle', { cx: 194, cy: 314, r: 7, fill: '#FFB703', stroke: INK, 'stroke-width': 4 }, g);
+      el('path', { d: 'M 164 356 Q 194 362 224 356', fill: 'none', stroke: '#E8547E', 'stroke-width': 3, 'stroke-linecap': 'round', opacity: 0.6 }, g);
+    } else if (id === 'gamepad') {
+      // 게임기 컨트롤러: 보라 패드 + 십자키 + 알록달록 버튼
+      el('path', { d: 'M 34 162 Q 36 150 48 150 H 76 Q 88 150 90 162 L 98 190 Q 101 204 88 204 Q 80 204 76 196 L 70 188 H 54 L 48 196 Q 44 204 36 204 Q 23 204 26 190 Z', fill: '#8B5CF6', stroke: INK, 'stroke-width': 5, 'stroke-linejoin': 'round' }, g);
+      el('path', { d: 'M 44 164 V 180 M 36 172 H 52', fill: 'none', stroke: '#FFFFFF', 'stroke-width': 5, 'stroke-linecap': 'round' }, g);
+      el('circle', { cx: 76, cy: 168, r: 4.8, fill: '#FFE066' }, g);
+      el('circle', { cx: 86, cy: 178, r: 4.8, fill: '#FF8FB3' }, g);
+      el('circle', { cx: 66, cy: 178, r: 4.8, fill: '#7BE0C2' }, g);
+      el('path', { d: 'M 38 158 Q 46 153 56 153', fill: 'none', stroke: '#C4B5FD', 'stroke-width': 3.5, 'stroke-linecap': 'round' }, g);
     }
   }
 
@@ -1645,7 +1754,7 @@
     var parts = t.getAttribute('data-sticker').split(':');
     var type = parts[0], idx = parseInt(parts[1], 10);
     var st = stOf(type, idx);
-    selectSticker(type, idx);
+    if (!(state.sel && state.sel.type === type && state.sel.idx === idx)) selectSticker(type, idx);
     drag = { type: type, idx: idx, pid: e.pointerId, sx: e.clientX, sy: e.clientY, ox: st.x, oy: st.y, k: stageScaleK() };
     try { stageSvg.setPointerCapture(e.pointerId); } catch (err) {}
     e.preventDefault();
@@ -1803,7 +1912,7 @@
       ui.mouth.push(b);
     });
 
-    // 소품(스티커) 14종 — 여러 개 동시에 켜고 끄기
+    // 소품(스티커) 24종 — 여러 개 동시에 켜고 끄기
     var gridAcc = document.getElementById('gridAcc');
     ACCS.forEach(function (item, idx) {
       var b = makeOpt({
@@ -2217,13 +2326,14 @@
   var dc = document.getElementById('doodleCanvas');
   var dctx = dc.getContext('2d');
   var DW = dc.width, DH = dc.height;
+  var doodleRectCache = null;   // v2.8: 낙서 시작 때만 캔버스 위치를 재고 pointermove에서는 재사용
   var strokes = slots[activeSlot].strokes;
   var cur = null;
   var activePid = null;
   var drawColorIdx = 0, eraserOn = false;
 
-  function canvasPos(e) {
-    var r = dc.getBoundingClientRect();
+  function canvasPos(e, rect) {
+    var r = rect || doodleRectCache || (doodleRectCache = dc.getBoundingClientRect());
     return { x: (e.clientX - r.left) * DW / (r.width || 1), y: (e.clientY - r.top) * DH / (r.height || 1) };
   }
   function styleStroke(s) {
@@ -2321,13 +2431,15 @@
     activePid = e.pointerId;
     try { dc.setPointerCapture(e.pointerId); } catch (err) {}
     e.preventDefault();
-    var p = canvasPos(e);
+    /* v2.8 성능: 낙서 시작 때만 캔버스 위치를 재고 pointermove에서는 캐시를 씁니다 */
+    doodleRectCache = dc.getBoundingClientRect();
+    var p = canvasPos(e, doodleRectCache);
     beginStroke(p.x, p.y);
   });
   dc.addEventListener('pointermove', function (e) {
     if (activePid === null || e.pointerId !== activePid) return;
     e.preventDefault();
-    var p = canvasPos(e);
+    var p = canvasPos(e, doodleRectCache);
     extendStroke(p.x, p.y);
   });
   function endStroke(e) {
@@ -2339,6 +2451,7 @@
   dc.addEventListener('pointerup', endStroke);
   dc.addEventListener('pointercancel', endStroke);
   dc.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  window.addEventListener('resize', function () { doodleRectCache = null; });
 
   function syncTools() {
     var i;
@@ -2446,19 +2559,32 @@
     for (i = 0; i < s.emo.length; i++) if (s.emo[i].on) return true;
     return false;
   }
-  /* v2.5 학생용: 한 칸에 빠진 필수 항목 — 소품 · 감정 효과선 · 말풍선(없음 아님). 얼굴·낙서는 자유 */
+  /* v2.8 학생용: 한 칸에 빠진 필수 항목 — 소품 2개 이상(현재 n/2) · 감정 효과선 · 말풍선(없음 아님) ·
+     (6번 칸만) 직접 그리기·내 그림. 얼굴·동물·문구·1~5번 낙서는 자유 — 동물 필수 조건은 두지 않습니다. */
+  function minAccNeeded() { return STUDENT_MODE ? MIN_ACC_STUDENT : 1; }
+  function slotHasOwnArt(sl) {
+    if (!sl) return false;
+    if (sl.customImg) return true;
+    var k;
+    if (sl.strokes) {
+      for (k = 0; k < sl.strokes.length; k++) if (!sl.strokes[k].erase) return true;
+    }
+    return false;
+  }
   function slotMissing(sl) {
-    var miss = [];
-    if (!sl) return ['소품', '감정 효과선', '말풍선'];
-    var s = sl.state, i, hasAcc = false, hasEmo = false;
-    for (i = 0; i < s.acc.length; i++) if (s.acc[i].on) { hasAcc = true; break; }
+    var needAcc = minAccNeeded();
+    if (!sl) return ['소품 ' + needAcc + '개 이상 (현재 0/' + needAcc + ')', '감정 효과선', '말풍선'];
+    var s = sl.state, i, accCount = 0, hasEmo = false;
+    for (i = 0; i < s.acc.length; i++) if (s.acc[i].on) accCount++;
     for (i = 0; i < s.emo.length; i++) if (s.emo[i].on) { hasEmo = true; break; }
-    if (!hasAcc) miss.push('소품');
+    var miss = [];
+    if (accCount < needAcc) miss.push('소품 ' + needAcc + '개 이상 (현재 ' + accCount + '/' + needAcc + ')');
     if (!hasEmo) miss.push('감정 효과선');
     if (!s.bubble || s.bubble === 'none') miss.push('말풍선');
+    if (STUDENT_MODE && sl.index === SLOT_COUNT - 1 && !slotHasOwnArt(sl)) miss.push(OWN_ART_MISSING);
     return miss;
   }
-  /* 한 칸 완성 판정 — STUDENT_MODE면 필수 3항목 모두 ≥1, 아니면 기존 완화 판정 */
+  /* 한 칸 완성 판정 — STUDENT_MODE면 필수 항목 모두 충족(소품 2↑·감정선 1↑·말풍선·6번 칸 직접 그리기/내 그림), 아니면 기존 완화 판정 */
   function slotComplete(sl) {
     if (!sl) return false;
     if (STUDENT_MODE) return slotMissing(sl).length === 0;
@@ -2472,14 +2598,20 @@
     for (var i = 0; i < SLOT_COUNT; i++) if (slotEdited(slots[i])) n++;
     return n;
   }
-  /* v2.6: 한 칸(idx)의 안내 문장. lead=true면 '먼저 '를 붙여 잠긴 칸 클릭 토스트로 씁니다 */
+  /* v2.6/v2.8: 한 칸(idx)의 안내 문장. lead=true면 '먼저 '를 붙여 잠긴 칸 클릭 토스트로 씁니다.
+     기본 항목이 먼저고, 6번 칸의 기본 항목을 다 채웠는데 직접 그리기·내 그림만 빠졌으면 전용 문장을 보여 줍니다. */
   function slotGuidanceMessage(idx, lead) {
     var sl = slots[idx];
     if (slotComplete(sl)) return '';
-    var miss = slotMissing(sl);
+    var miss = slotMissing(sl), base = [], needOwnArt = false, i;
+    for (i = 0; i < miss.length; i++) {
+      if (miss[i] === OWN_ART_MISSING) needOwnArt = true; else base.push(miss[i]);
+    }
     var pre = lead ? '먼저 ' : '';
-    if (slotTouched(sl)) return pre + (idx + 1) + '번 칸에 ' + miss.join(', ') + '을 하나씩 더 골라 주세요!';
-    return pre + (idx + 1) + '번 칸이 아직 비어 있어요! 소품, 감정 효과선, 말풍선을 하나씩 골라 주세요!';
+    if (!slotTouched(sl)) return pre + (idx + 1) + '번 칸이 아직 비어 있어요! ' + base.join(', ') + '을 골라 주세요!';
+    if (base.length) return pre + (idx + 1) + '번 칸에 ' + base.join(', ') + '을 더 골라 주세요!';
+    if (needOwnArt) return '6번 칸은 직접 낙서를 그리거나 내 그림을 올려야 완성돼요!';
+    return '';
   }
   /* 제출·🎮을 눌렀을 때: 지금 칸 → 1번부터 차례로, 처음 미완인 칸의 부족한 항목을 정확히 안내.
      v2.6: 인덱스를 넘기면 그 칸 하나만 '먼저 …' 문장으로 안내(잠긴 칸 클릭 시) */
@@ -2900,12 +3032,14 @@
         var sl = slots[i], s = sl.state, aOn = 0, eOn = 0, k;
         for (k = 0; k < s.acc.length; k++) if (s.acc[k].on) aOn++;
         for (k = 0; k < s.emo.length; k++) if (s.emo[k].on) eOn++;
-        out.push({ index: i + 1, active: i === activeSlot, locked: STUDENT_MODE && i > maxUnlockedSlot(), edited: slotEdited(sl), complete: slotComplete(sl), partial: slotPartial(sl), missing: slotMissing(sl), hasThumb: !!sl.thumb, thumbLen: sl.thumb.length, hasPng: !!sl.png, pngLen: sl.png.length, strokes: sl.strokes.length, faceMode: s.faceMode, face: s.face, animal: s.animal, color: s.color, eyes: s.eyes, mouth: s.mouth, bubble: s.bubble, text: s.text, accOn: aOn, emoOn: eOn, hasCustomImg: !!sl.customImg, touched: sl.touched, dirty: sl.dirty });
+        out.push({ index: i + 1, active: i === activeSlot, locked: STUDENT_MODE && i > maxUnlockedSlot(), edited: slotEdited(sl), complete: slotComplete(sl), partial: slotPartial(sl), missing: slotMissing(sl), hasThumb: !!sl.thumb, thumbLen: sl.thumb.length, hasPng: !!sl.png, pngLen: sl.png.length, strokes: sl.strokes.length, ownArt: slotHasOwnArt(sl), accNeed: minAccNeeded(), faceMode: s.faceMode, face: s.face, animal: s.animal, color: s.color, eyes: s.eyes, mouth: s.mouth, bubble: s.bubble, text: s.text, accOn: aOn, emoOn: eOn, hasCustomImg: !!sl.customImg, touched: sl.touched, dirty: sl.dirty });
       }
       return out;
     },
     getEditedCount: editedCount,
     getStudentMode: function () { return STUDENT_MODE; },
+    getDrawSize: function () { return DRAW_SIZE; },
+    getAccCount: function () { return ACCS.length; },
     getUnlockedIndex: function () { return maxUnlockedSlot(); },
     clearActiveSlot: clearActiveSlot,
     getMissingGuidance: missingGuidance,

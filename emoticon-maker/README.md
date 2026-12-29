@@ -1,6 +1,7 @@
 # 나만의 이모티콘 만들기 (학생용 파츠 조합 이모티콘 메이커 v2.9)
 
 - 주소: <https://miahwang2000.github.io/webtoon/emoticon-maker/>
+- **현재 배포 상태(2026-12-29)**: `const SHOW_RANDOM_BTN = false;` — 🎲 랜덤 버튼 숨김(상단 5버튼 `[📤 제출] [✋ 옮기기] [💾] [🎮] [😊]`). 다시 보이려면 같은 줄을 `true`로만 바꿉니다.
 - 3분 수박게임: <https://miahwang2000.github.io/webtoon/emoticon-maker/game.html>
 - 파일: `index.html` 단일 파일(CSS·JS·SVG 내장) + `game.html`(3분 수박게임) + `animals/*.webp` 20장(총 338.3 KB) + `samples/*.webp` 5장(총 62.8 KB, 256×256 투명, 같은 origin)
 - 대상: 초등 방과후 수업 학생 — 저사양 7인치 안드로이드 태블릿에서 쓰도록 만든 가벼운 체험 앱

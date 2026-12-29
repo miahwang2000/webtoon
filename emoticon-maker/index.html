@@ -6,14 +6,18 @@
 <meta name="theme-color" content="#FAF3E4">
 <title>나만의 이모티콘 만들기</title>
 <!--
-  학생용 파츠 조합 이모티콘 메이커 v2.4 (단일 HTML + 같은 origin 동물 20 WebP + game.html)
+  학생용 파츠 조합 이모티콘 메이커 v2.5 (단일 HTML + 같은 origin 동물 20 WebP + game.html)
   -----------------------------------------------------------
   - 외부 CDN·폰트는 쓰지 않고 CSS / JS / SVG는 이 파일 안에 있습니다. 동물 얼굴 20종은 animals/*.webp (같은 origin).
   - 저사양 7인치 안드로이드 태블릿을 기준으로 큼직한 터치 영역과 단순한 렌더링을 씁니다.
   - 대문(입장) 화면: 학교·반·이름 입력 → localStorage(emoticon_maker_v2_profile)에 기억,
     상단 배지(🏫)를 누르면 다시 대문으로 돌아가 수정합니다.
   - v2.4: 초미니 6프레임 슬롯 1줄(미리보기 바로 위, 44px) — 칸마다 얼굴·파츠·소품 좌표·낙서·내 그림을 독립 저장.
-    기본 상태 그대로인 칸은 edited=false, 실제로 바꾸면 edited=true. 😊 초기화는 현재 칸만 되돌립니다.
+    😊 초기화는 현재 칸만 되돌립니다.
+  - v2.5: 맨 위 const STUDENT_MODE = true 스위치로 학생용 최종 마감 — 🎲 랜덤 버튼 숨김(상단 5버튼),
+    한 칸 완성(edited)은 "소품 ≥1 + 감정 효과선 ≥1 + 말풍선(없음 아님)"을 모두 채워야 인정(얼굴·낙서는 자유).
+    덜 채운 칸은 썸네일 + '미완' 배지로 보이고 n/6에서 빠지며, 제출·🎮을 누르면 부족한 항목을 토스트로 알려 줍니다.
+    STUDENT_MODE를 false로 바꾸면 🎲 랜덤 버튼과 기존 완화 완성 조건(기본 상태와 하나라도 다르면 완성)이 그대로 복원됩니다.
   - 제출: 6칸을 3×2 합본 투명 PNG 시트(1536×1024, 칸당 512×512) 1장으로 합성해 Cloudinary
     unsigned upload(cloud_name qmbonapf, preset stickman)로 선생님 클라우드의 emoticon/class_{sn|sd|dh|sm}[_{A|B}] 폴더에
     public_id {이름}_{YYYYMMDD}(중복 시 _2, _3…)로 저장. 6/6 완성 전에는 제출·게임 모두 잠김.
@@ -442,6 +446,24 @@
   #btnGame.unlocked:active svg path:nth-of-type(2){ fill:none; stroke:#EC4899; }
   #btnGame.unlocked:active svg circle{ fill:#EC4899; }
 
+  /* ================= v2.5: 학생용 최종 마감 (STUDENT_MODE = true → body.student-mode) ================= */
+  /* 미완 칸: 부분 썸네일 + 점선 호박색 테두리 + 작은 '미완' 배지 (edited 아님 → n/6에서 제외) */
+  .slot-btn.partial{ border-style:dashed; border-color:#F59E0B; background:#FFFBEB; }
+  .slot-btn.partial .slot-thumb{ opacity:.72; }
+  .slot-btn.partial .slot-num{ background:#B45309; color:#FFFFFF; border-radius:5px; padding:0 3px; }
+  .slot-btn.partial.selected{ border-style:solid; border-color:#EC4899; background:#FDF2F8; }
+  .slot-miss{ position:absolute; right:1px; bottom:1px; z-index:3; padding:1px 2px; border-radius:4px; background:#D97706; color:#FFFFFF; border:1px solid #FFFFFF; font-size:8px; font-weight:900; line-height:1.05; letter-spacing:-.03em; pointer-events:none; }
+  .slot-miss[hidden]{ display:none !important; }
+  /* 🎲 랜덤 숨김 + 남은 5버튼 한 줄 균형: 모바일은 제출·옮기기 같은 폭 / 넓은 화면(≥940px)은 제출이 첫 줄 전체 */
+  body.student-mode #btnRandom{ display:none !important; }
+  @media (max-width: 939px){
+    body.student-mode .action-row > .btn-primary,
+    body.student-mode .action-row > .btn-move{ flex:1 1 0; }
+  }
+  @media (min-width: 940px){
+    body.student-mode .action-row > .btn-primary{ grid-column:1 / -1; }
+  }
+
   @media (max-width: 380px){
     .slot-bar{ gap:3px; }
     .doodle-actions{ gap:4px; }
@@ -619,6 +641,11 @@
 <script>
 (function () {
   'use strict';
+
+  /* ===== v2.5 학생용 최종 마감 스위치 (한 줄 분기) =====
+     true  → 학생용: 🎲 랜덤 버튼 숨김 + 한 칸 완성 조건 "소품 ≥1 · 감정 효과선 ≥1 · 말풍선(없음 아님)" (얼굴·낙서는 자유)
+     false → 일반인 공개용: 🎲 랜덤 버튼 노출 + 기존 완화 완성 조건(기본 상태와 하나라도 달라지면 완성)으로 즉시 복원 */
+  const STUDENT_MODE = true;
 
   var NS = 'http://www.w3.org/2000/svg';
   var INK = '#3B322C';
@@ -2367,7 +2394,8 @@
   var snapChain = Promise.resolve();
   var switching = false;
 
-  function slotEdited(sl) {
+  /* v2.4 완화 판정: 기본 상태와 뭔가 달라졌으면 true (얼굴·낙서·내 그림 포함) */
+  function slotTouched(sl) {
     if (!sl) return false;
     if (sl.touched) return true;
     if (sl.strokes && sl.strokes.length) return true;
@@ -2380,10 +2408,44 @@
     for (i = 0; i < s.emo.length; i++) if (s.emo[i].on) return true;
     return false;
   }
+  /* v2.5 학생용: 한 칸에 빠진 필수 항목 — 소품 · 감정 효과선 · 말풍선(없음 아님). 얼굴·낙서는 자유 */
+  function slotMissing(sl) {
+    var miss = [];
+    if (!sl) return ['소품', '감정 효과선', '말풍선'];
+    var s = sl.state, i, hasAcc = false, hasEmo = false;
+    for (i = 0; i < s.acc.length; i++) if (s.acc[i].on) { hasAcc = true; break; }
+    for (i = 0; i < s.emo.length; i++) if (s.emo[i].on) { hasEmo = true; break; }
+    if (!hasAcc) miss.push('소품');
+    if (!hasEmo) miss.push('감정 효과선');
+    if (!s.bubble || s.bubble === 'none') miss.push('말풍선');
+    return miss;
+  }
+  /* 한 칸 완성 판정 — STUDENT_MODE면 필수 3항목 모두 ≥1, 아니면 기존 완화 판정 */
+  function slotComplete(sl) {
+    if (!sl) return false;
+    if (STUDENT_MODE) return slotMissing(sl).length === 0;
+    return slotTouched(sl);
+  }
+  /* 학생용: 뭔가 만들었지만 아직 필수 항목이 모자란 칸 (썸네일 + '미완' 배지로만 보이고 n/6에서 제외) */
+  function slotPartial(sl) { return STUDENT_MODE && !slotComplete(sl) && slotTouched(sl); }
+  function slotEdited(sl) { return slotComplete(sl); }
   function editedCount() {
     var n = 0;
     for (var i = 0; i < SLOT_COUNT; i++) if (slotEdited(slots[i])) n++;
     return n;
+  }
+  /* 제출·🎮을 눌렀을 때: 지금 칸 → 1번부터 차례로, 처음 미완인 칸의 부족한 항목을 정확히 안내 */
+  function missingGuidance() {
+    var order = [activeSlot], i;
+    for (i = 0; i < SLOT_COUNT; i++) if (i !== activeSlot) order.push(i);
+    for (i = 0; i < order.length; i++) {
+      var idx = order[i], sl = slots[idx];
+      if (slotComplete(sl)) continue;
+      var miss = slotMissing(sl);
+      if (slotTouched(sl)) return (idx + 1) + '번 칸에 ' + miss.join(', ') + '을 하나씩 더 골라 주세요!';
+      return (idx + 1) + '번 칸이 아직 비어 있어요! 소품, 감정 효과선, 말풍선을 하나씩 골라 주세요!';
+    }
+    return '';
   }
   function buildSlotBar() {
     var bar = document.getElementById('slotBar');
@@ -2395,10 +2457,11 @@
         var num = document.createElement('span'); num.className = 'slot-num'; num.textContent = String(idx + 1);
         var plus = document.createElement('span'); plus.className = 'slot-plus'; plus.textContent = '+'; plus.setAttribute('aria-hidden', 'true');
         var im = document.createElement('img'); im.className = 'slot-thumb'; im.alt = ''; im.draggable = false; im.hidden = true;
-        b.appendChild(num); b.appendChild(plus); b.appendChild(im);
+        var ms = document.createElement('span'); ms.className = 'slot-miss'; ms.textContent = '미완'; ms.setAttribute('aria-hidden', 'true'); ms.hidden = true;
+        b.appendChild(num); b.appendChild(plus); b.appendChild(im); b.appendChild(ms);
         b.addEventListener('click', function () { switchSlot(idx); });
         bar.appendChild(b);
-        slotBtns.push({ btn: b, num: num, plus: plus, img: im });
+        slotBtns.push({ btn: b, num: num, plus: plus, img: im, miss: ms });
       })(i);
     }
   }
@@ -2406,17 +2469,20 @@
     for (var i = 0; i < SLOT_COUNT; i++) {
       var sl = slots[i], e = slotBtns[i];
       if (!e) continue;
-      var ed = slotEdited(sl), sel = (i === activeSlot);
+      var ed = slotComplete(sl), part = slotPartial(sl), sel = (i === activeSlot);
       e.btn.classList.toggle('edited', ed);
+      e.btn.classList.toggle('partial', part);
       e.btn.classList.toggle('selected', sel);
       e.btn.setAttribute('aria-pressed', sel ? 'true' : 'false');
-      e.btn.setAttribute('aria-label', (i + 1) + '번 칸' + (sel ? ' (지금 선택)' : '') + (ed ? ' — 만든 이모티콘' : ' — 비어 있음'));
-      if (ed && sl.thumb) {
+      var stTxt = ed ? ' — 만든 이모티콘' : (part ? ' — 아직 모자라요 (' + slotMissing(sl).join(', ') + ' 필요)' : ' — 비어 있음');
+      e.btn.setAttribute('aria-label', (i + 1) + '번 칸' + (sel ? ' (지금 선택)' : '') + stTxt);
+      if ((ed || part) && sl.thumb) {
         if (e.img.getAttribute('src') !== sl.thumb) e.img.src = sl.thumb;
         e.img.hidden = false; e.plus.hidden = true;
       } else {
         e.img.hidden = true; e.img.removeAttribute('src'); e.plus.hidden = false;
       }
+      if (e.miss) e.miss.hidden = !(part && sl.thumb);
     }
   }
   function updateGameButton() {
@@ -2444,11 +2510,11 @@
   function snapshotActive() {
     var idx = activeSlot;
     var sl = slots[idx];
-    if (!slotEdited(sl)) { sl.dirty = false; sl.thumb = ''; sl.png = ''; updateSlotBar(); return Promise.resolve(); }
+    if (!slotTouched(sl)) { sl.dirty = false; sl.thumb = ''; sl.png = ''; updateSlotBar(); return Promise.resolve(); }
     if (!sl.dirty && sl.png && sl.thumb) return Promise.resolve();
     snapChain = snapChain.catch(function () {}).then(function () {
       if (activeSlot !== idx) return;
-      if (!slotEdited(sl)) { sl.dirty = false; sl.thumb = ''; sl.png = ''; updateSlotBar(); return; }
+      if (!slotTouched(sl)) { sl.dirty = false; sl.thumb = ''; sl.png = ''; updateSlotBar(); return; }
       if (!sl.dirty && sl.png && sl.thumb) return;
       return buildExportCanvas().then(function (c) {
         if (activeSlot !== idx) return;
@@ -2541,7 +2607,10 @@
   function openGame() {
     var btn = document.getElementById('btnGame');
     var n = editedCount();
-    if (n < SLOT_COUNT) { toast('이모티콘 6개를 다 만들고 제출하면 게임이 열려요! (' + n + '/' + SLOT_COUNT + ')'); return; }
+    if (n < SLOT_COUNT) {
+      if (STUDENT_MODE) { var guide = missingGuidance(); if (guide) { toast(guide); return; } }
+      toast('이모티콘 6개를 다 만들고 제출하면 게임이 열려요! (' + n + '/' + SLOT_COUNT + ')'); return;
+    }
     if (!submitted) { toast('📤 제출 버튼을 눌러야 게임이 열려요!'); return; }
     if (btn && btn.disabled) return;
     if (btn) btn.disabled = true;
@@ -2700,7 +2769,10 @@
     var btn = ui.submit;
     if (!btn || btn.disabled) return;
     var n = editedCount();
-    if (n < SLOT_COUNT) { toast('6개를 다 만들어야 제출할 수 있어요! (' + n + '/' + SLOT_COUNT + ')'); return; }
+    if (n < SLOT_COUNT) {
+      if (STUDENT_MODE) { var guide = missingGuidance(); if (guide) { toast(guide); return; } }
+      toast('6개를 다 만들어야 제출할 수 있어요! (' + n + '/' + SLOT_COUNT + ')'); return;
+    }
     var oldHtml = btn.innerHTML;
     btn.disabled = true;
     btn.textContent = '⏳ 제출 중…';
@@ -2752,11 +2824,13 @@
         var sl = slots[i], s = sl.state, aOn = 0, eOn = 0, k;
         for (k = 0; k < s.acc.length; k++) if (s.acc[k].on) aOn++;
         for (k = 0; k < s.emo.length; k++) if (s.emo[k].on) eOn++;
-        out.push({ index: i + 1, active: i === activeSlot, edited: slotEdited(sl), hasThumb: !!sl.thumb, thumbLen: sl.thumb.length, hasPng: !!sl.png, pngLen: sl.png.length, strokes: sl.strokes.length, faceMode: s.faceMode, face: s.face, animal: s.animal, color: s.color, eyes: s.eyes, mouth: s.mouth, bubble: s.bubble, text: s.text, accOn: aOn, emoOn: eOn, hasCustomImg: !!sl.customImg, touched: sl.touched, dirty: sl.dirty });
+        out.push({ index: i + 1, active: i === activeSlot, edited: slotEdited(sl), complete: slotComplete(sl), partial: slotPartial(sl), missing: slotMissing(sl), hasThumb: !!sl.thumb, thumbLen: sl.thumb.length, hasPng: !!sl.png, pngLen: sl.png.length, strokes: sl.strokes.length, faceMode: s.faceMode, face: s.face, animal: s.animal, color: s.color, eyes: s.eyes, mouth: s.mouth, bubble: s.bubble, text: s.text, accOn: aOn, emoOn: eOn, hasCustomImg: !!sl.customImg, touched: sl.touched, dirty: sl.dirty });
       }
       return out;
     },
     getEditedCount: editedCount,
+    getStudentMode: function () { return STUDENT_MODE; },
+    getMissingGuidance: missingGuidance,
     getSubmitted: function () { return !!submitted; },
     switchSlot: switchSlot,
     flushSnapshot: flushSnapshot,
@@ -2778,6 +2852,12 @@
   };
 
   /* ================= init ================= */
+  /* v2.5 학생용 최종 마감: 🎲 랜덤 버튼 숨김(display:none) + 5버튼 균형 레이아웃 클래스 */
+  if (STUDENT_MODE) {
+    document.body.classList.add('student-mode');
+    var randomBtn = document.getElementById('btnRandom');
+    if (randomBtn) randomBtn.style.display = 'none';
+  }
   profile = readProfile();
   fillGate();
   drawGateArt();

@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#FAF3E4">
 <title>나만의 이모티콘 만들기</title>
 <!--
-  학생용 파츠 조합 이모티콘 메이커 v2.2.1 (단일 HTML + 같은 origin 동물 20 WebP)
+  학생용 파츠 조합 이모티콘 메이커 v2.3 (단일 HTML + 같은 origin 동물 20 WebP + game.html)
   -----------------------------------------------------------
   - 외부 CDN·폰트는 쓰지 않고 CSS / JS / SVG는 이 파일 안에 있습니다. 동물 얼굴 20종은 animals/*.webp (같은 origin).
   - 저사양 7인치 안드로이드 태블릿을 기준으로 큼직한 터치 영역과 단순한 렌더링을 씁니다.
@@ -17,6 +17,8 @@
   - 파츠를 추가하려면 아래 스크립트의 FACES / EYES / MOUTHS / ACCS / EMOS / BUBBLES 배열과
     drawFace / drawEyes / drawMouth / drawAcc / drawEmo / drawBubble 함수에 추가하면 됩니다.
   - 학생 화면 문구에는 '이모티콘'만 씁니다.
+  - 🎮 버튼 → 현재 캔버스를 128×128 투명 PNG(DataURL)로 축소해 sessionStorage·localStorage(em_game_custom_v1)에
+    학생 정보·faceMode·animalId 와 함께 저장한 뒤 ./game.html (3분 제한 6단계 합치기 수박게임)로 이동합니다.
 -->
 <script>window.__err=[];window.addEventListener('error',function(e){window.__err.push('error: '+(e.message||e.type)+' @'+(e.lineno||0));});window.addEventListener('unhandledrejection',function(e){window.__err.push('rejection: '+e.reason);});</script>
 <style>
@@ -475,7 +477,7 @@
       <button type="button" class="btn btn-primary" id="btnSubmit"><span class="bp-line">📤 <span class="only-wide">선생님께 </span>제출</span></button>
       <button type="button" class="btn btn-move" id="btnMoveTop" aria-pressed="false" title="스티커 옮기기 — 소품·감정선을 끌어 옮겨요"><span class="bp-line">✋ <span class="only-wide">스티커 </span>옮기기</span></button>
       <button type="button" class="btn btn-icon" id="btnSave" aria-label="PNG 저장" title="PNG 저장"><svg class="ico ico-save" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 3.5h12.3L20.5 7.7V20a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 20V5A1.5 1.5 0 0 1 4 3.5Z" fill="#8EC5FF" stroke="#3B322C" stroke-width="1.8" stroke-linejoin="round"/><rect x="6.2" y="14" width="11.6" height="6" rx="1" fill="#FFFDF8" stroke="#3B322C" stroke-width="1.5"/><rect x="6.5" y="5.5" width="8.6" height="6" rx="0.9" fill="#FFFDF8" stroke="#3B322C" stroke-width="1.5"/><rect x="12.6" y="7" width="1.2" height="3.2" rx="0.6" fill="#3B322C"/></svg><span class="only-wide">PNG 저장</span></button>
-      <button type="button" class="btn btn-icon" id="btnGame" aria-label="미니게임(준비중)" title="미니게임(준비중)"><svg class="ico ico-game" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.2 7.5h9.6c2.5 0 3.8 1.7 4.3 4.2l1 5.1c.4 2.1-.5 3.7-2.2 3.7-1.2 0-1.9-.6-2.7-1.7l-1.1-1.5H8l-1.1 1.5c-.8 1.1-1.5 1.7-2.7 1.7-1.7 0-2.6-1.6-2.2-3.7l1-5.1c.5-2.5 1.8-4.2 4.2-4.2Z" fill="#B79CFF" stroke="#3B322C" stroke-width="1.8" stroke-linejoin="round"/><path d="M7.8 10.2v4.6M5.5 12.5h4.6" fill="none" stroke="#FFFDF8" stroke-width="1.8" stroke-linecap="round"/><circle cx="15.7" cy="11.3" r="1.15" fill="#FFFDF8"/><circle cx="18.1" cy="13.7" r="1.15" fill="#FFFDF8"/></svg><span class="only-wide">미니게임</span></button>
+      <button type="button" class="btn btn-icon" id="btnGame" aria-label="3분 수박게임" title="3분 수박게임 — 내 이모티콘으로 놀기"><svg class="ico ico-game" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.2 7.5h9.6c2.5 0 3.8 1.7 4.3 4.2l1 5.1c.4 2.1-.5 3.7-2.2 3.7-1.2 0-1.9-.6-2.7-1.7l-1.1-1.5H8l-1.1 1.5c-.8 1.1-1.5 1.7-2.7 1.7-1.7 0-2.6-1.6-2.2-3.7l1-5.1c.5-2.5 1.8-4.2 4.2-4.2Z" fill="#B79CFF" stroke="#3B322C" stroke-width="1.8" stroke-linejoin="round"/><path d="M7.8 10.2v4.6M5.5 12.5h4.6" fill="none" stroke="#FFFDF8" stroke-width="1.8" stroke-linecap="round"/><circle cx="15.7" cy="11.3" r="1.15" fill="#FFFDF8"/><circle cx="18.1" cy="13.7" r="1.15" fill="#FFFDF8"/></svg><span class="only-wide">미니게임</span></button>
       <button type="button" class="btn btn-icon" id="btnRandom" aria-label="랜덤 조합" title="랜덤 조합">🎲<span class="only-wide">랜덤 조합</span></button>
       <button type="button" class="btn btn-icon" id="btnReset" aria-label="기본으로 되돌리기(새로 그리기)" title="기본으로 되돌리기(새로 그리기)"><svg class="ico ico-face" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.4" fill="#FFE38A" stroke="#3B322C" stroke-width="1.9"/><ellipse cx="8.9" cy="10.4" rx="1.3" ry="1.7" fill="#3B322C"/><ellipse cx="15.1" cy="10.4" rx="1.3" ry="1.7" fill="#3B322C"/><circle cx="8.4" cy="9.8" r="0.5" fill="#FFFFFF"/><circle cx="14.6" cy="9.8" r="0.5" fill="#FFFFFF"/><path d="M 8.2 14.4 Q 12 17.8 15.8 14.4" fill="none" stroke="#3B322C" stroke-width="1.8" stroke-linecap="round"/><ellipse cx="6.5" cy="13.4" rx="1.7" ry="1" fill="#FF7D93" opacity="0.6"/><ellipse cx="17.5" cy="13.4" rx="1.7" ry="1" fill="#FF7D93" opacity="0.6"/></svg><span class="only-wide">새로 그리기</span></button>
     </div>
@@ -688,6 +690,8 @@
 
   /* ===== 대문(입장) · 제출(Cloudinary unsigned) 설정 ===== */
   var PROFILE_KEY = 'emoticon_maker_v2_profile';
+  var GAME_KEY = 'em_game_custom_v1';   // game.html 과 공유하는 내 이모티콘 저장 키 (sessionStorage + localStorage)
+  var GAME_IMAGE_SIZE = 128;           // 게임으로 넘기는 내 이모티콘 PNG 한 변(px, 투명 배경)
   var CLOUDINARY_URL = 'https://api.cloudinary.com/v1_1/qmbonapf/image/upload';
   var CLOUDINARY_UPLOAD_PRESET = 'stickman';
   /* 제출 폴더 — 영문 통일: emoticon/class_{sn|sd|dh|sm}[_{A|B}] (pixelart/ 폴더 규칙과 동일) */
@@ -1797,7 +1801,7 @@
     document.getElementById('btnSave').addEventListener('click', savePng);
     document.getElementById('btnRandom').addEventListener('click', randomize);
     document.getElementById('btnReset').addEventListener('click', resetAll);
-    document.getElementById('btnGame').addEventListener('click', function () { toast('3분 게임은 다음 업데이트에서 열려요!'); });
+    document.getElementById('btnGame').addEventListener('click', openGame);
 
     faceEls.tabBasic = document.getElementById('tabBasic');
     faceEls.tabAnimal = document.getElementById('tabAnimal');
@@ -2300,6 +2304,47 @@
     });
   }
 
+  /* ================= 3분 수박게임(game.html) 연결 ================= */
+  function canvasToGameDataUrl(c) {
+    var g = document.createElement('canvas');
+    g.width = GAME_IMAGE_SIZE; g.height = GAME_IMAGE_SIZE;
+    var x = g.getContext('2d');
+    x.clearRect(0, 0, GAME_IMAGE_SIZE, GAME_IMAGE_SIZE);
+    x.imageSmoothingEnabled = true;
+    if ('imageSmoothingQuality' in x) x.imageSmoothingQuality = 'high';
+    x.drawImage(c, 0, 0, GAME_IMAGE_SIZE, GAME_IMAGE_SIZE);
+    return g.toDataURL('image/png');
+  }
+  function makeGamePayload() {
+    return buildExportCanvas().then(function (c) {
+      var p = profile || readProfile() || {};
+      return {
+        v: 1,
+        custom: canvasToGameDataUrl(c),
+        faceMode: state.faceMode,
+        animalId: state.faceMode === 'animal' ? ANIMALS[state.animal].file : '',
+        animalName: state.faceMode === 'animal' ? ANIMALS[state.animal].name : '',
+        profile: { school: p.school || '', cls: p.cls || '', name: p.name || '' },
+        savedAt: Date.now()
+      };
+    });
+  }
+  function openGame() {
+    var btn = document.getElementById('btnGame');
+    if (btn && btn.disabled) return;
+    if (btn) btn.disabled = true;
+    makeGamePayload().then(function (payload) {
+      var str = JSON.stringify(payload);
+      try { sessionStorage.setItem(GAME_KEY, str); } catch (e) {}
+      try { localStorage.setItem(GAME_KEY, str); } catch (e) {}
+      location.href = './game.html';
+    }).catch(function (err) {
+      window.__err.push('game: ' + ((err && err.message) || err));
+      if (btn) btn.disabled = false;
+      toast('게임을 준비하지 못했어요. 한 번 더 눌러 주세요.');
+    });
+  }
+
   /* ================= 대문(입장) 화면 ================= */
   var gateEl = document.getElementById('gate');
   var inSchool = document.getElementById('inSchool');
@@ -2469,6 +2514,7 @@
       return strokes.length;
     },
     renderPngCanvas: buildExportCanvas,
+    makeGamePayload: makeGamePayload,
     pngDataUrl: function () {
       return buildExportCanvas().then(function (c) { return c.toDataURL('image/png'); });
     }

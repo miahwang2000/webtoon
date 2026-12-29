@@ -389,7 +389,7 @@ function renderBadge(i, im){
 }
 function buildMarbles(){
   for(var i = 0; i < TIER_COUNT; i++){
-    try{ marbles[i] = renderBadge(i, faceImgs[i]); }catch(e){ marbles[i] = null; window.__err.push('badge: ' + ((e && e.message) || e)); }
+    try{ marbles[i] = faceImgs[i] ? renderBadge(i, faceImgs[i]) : null; }catch(e){ marbles[i] = null; window.__err.push('badge: ' + ((e && e.message) || e)); }
   }
 }
 function drawFallbackBall(g, idx, x, y, size){
@@ -863,13 +863,23 @@ function renderLegend(){
   }
 }
 
+var IMAGE_WAIT_MS = 6000;   // 느린 교실 와이파이 방어: 이 시간이 지나면 불러온 그림만으로 먼저 시작
 function loadAllImages(){
   var jobs = [];
   for(var i = 0; i < TIER_COUNT; i++){
     (function(idx){
       var t = tiers[idx];
       if(!t.src){ jobs.push(Promise.resolve(null)); return; }
-      jobs.push(loadImage(t.src).then(function(im){ faceImgs[idx] = im; return im; }).catch(function(err){
+      jobs.push(loadImage(t.src).then(function(im){
+        faceImgs[idx] = im;
+        if(spritesReady){
+          // 시작 후 늦게 도착한 그림은 그 단계 구슬·안내 줄·다음 미리보기를 바로 바꿔 끼움
+          try{ marbles[idx] = renderBadge(idx, im); }catch(e){}
+          renderLegend();
+          if(normal.next === idx) updateNextPreview();
+        }
+        return im;
+      }).catch(function(err){
         window.__err.push(String((err && err.message) || err));
         return null;
       }));
@@ -884,18 +894,24 @@ window.__game = {
     return tiers.map(function(t, i){ return { tier: i + 1, name: t.name, custom: !!t.custom, file: t.file || '', src: t.custom ? 'data-url' : t.src }; });
   },
   state: function(){
+    var loaded = 0; for(var i = 0; i < TIER_COUNT; i++) if(faceImgs[i]) loaded++;
     return { score: score, playCount: playCount, running: running, gameOver: gameOver, timeLeftMs: timeLeftMs,
-             bestTier: bestTier + 1, finalMerges: finalMerges, bodies: normal.bodies.length, customKind: customKind, ready: spritesReady };
+             bestTier: bestTier + 1, finalMerges: finalMerges, bodies: normal.bodies.length, customKind: customKind, ready: spritesReady, loaded: loaded };
   }
 };
 
-loadAllImages().then(function(){
+var started = false;
+function beginOnce(){
+  if(started) return;
+  started = true;
   buildMarbles();
   spritesReady = true;
   renderLegend();
   fitCanvas();
   startPlay();
-});
+}
+var waitTimer = new Promise(function(resolve){ setTimeout(resolve, IMAGE_WAIT_MS); });
+Promise.race([loadAllImages(), waitTimer]).then(beginOnce);
 
 })();
 </script>

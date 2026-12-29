@@ -1,4 +1,4 @@
-# 나만의 이모티콘 만들기 (학생용 파츠 조합 이모티콘 메이커 v2.5)
+# 나만의 이모티콘 만들기 (학생용 파츠 조합 이모티콘 메이커 v2.6)
 
 - 주소: <https://miahwang2000.github.io/webtoon/emoticon-maker/>
 - 3분 수박게임: <https://miahwang2000.github.io/webtoon/emoticon-maker/game.html>
@@ -145,6 +145,12 @@
 - **부족한 항목 안내 토스트**: `📤 제출` 또는 `🎮`을 눌렀을 때 미완 칸이 있으면 지금 선택 중인 칸(완성이면 1번부터 첫 미완 칸)이 빠뜨린 항목을 정확히 알려 줍니다 — 예: `"1번 칸에 소품, 말풍선을 하나씩 더 골라 주세요!"`, 빈 칸이면 `"2번 칸이 아직 비어 있어요! 소품, 감정 효과선, 말풍선을 하나씩 골라 주세요!"`.
 - 6/6 모두 필수 조건을 채우면 `📤 제출`(3×2 합본 `1536×1024` 투명 PNG 업로드) → 성공 시 `🎮` 열림은 v2.4와 같습니다.
 
+## v2.6: 학생용 순차 프레임 잠금 (`STUDENT_MODE = true`일 때만)
+
+- **`maxUnlockedSlot()`** = 가장 앞쪽 미완성 칸의 인덱스(모두 완성 시 5). `i <= unlockedIndex`는 열림(완성한 앞 칸은 언제든 재수정), `i > unlockedIndex`는 **잠김**.
+- 잠긴 칸은 연한 회색 점선 + `🔒` + `aria-disabled="true"`(썸네일·`+`·`미완` 숨김), 열린 마지막 칸만 `+` 또는 `미완` 배지 + 썸네일. 잠긴 칸을 누르면 칸을 바꾸지 않고 `missingGuidance(firstIncompleteIndex)` 토스트만: `"먼저 1번 칸이 아직 비어 있어요! 소품, 감정 효과선, 말풍선을 하나씩 골라 주세요!"` / `"먼저 1번 칸에 감정 효과선, 말풍선을 하나씩 더 골라 주세요!"`.
+- 현재 칸의 필수 3항목(소품 ≥1 · 감정 효과선 ≥1 · 말풍선)을 다 채우는 순간 `updateSlotBar()`가 다음 칸 잠금을 즉시 해제합니다. `window.__maker.getUnlockedIndex()`·`getSlots()[i].locked`로 확인. `STUDENT_MODE = false`면 모든 칸이 열린 기존 자유 이동 그대로.
+
 ## 화면·기기 대응
 
 - 넓은 화면(940px~): 왼쪽 미리보기·상단 6버튼(라벨 포함 2열×3줄) 고정 + 오른쪽 도구·파츠 패널 독립 스크롤(좌·우 분할). 넓은 화면에서는 라벨이 모두 보입니다.
@@ -157,11 +163,12 @@
 - 레이어 순서(무대): 얼굴/Base 이미지 → 눈 → 입 → 소품(`gAcc`) → 감정 효과선(`gEmo`) → 말풍선 → 선택 테두리(`gSel`, `data-noexport`).
 - 기본 얼굴 12종은 `FACES` 배열(`id, name`), 동물 20종은 `ANIMALS` 배열(`file, name, src`), 동물 이미지 캐시는 `animalCache`/`animalPreloads`에 있습니다. 새 얼굴은 `drawFace`에 branch를 추가합니다.
 - `prepareExportImage(clone)`가 동물 WebP DataURL 또는 내 그림 DataURL을 클론의 `<image href>`에 넣어 저장·제출에 포함합니다.
-- 검증용 `window.__err`(오류 수집 배열)와 `window.__maker` 훅: `getState`, `getProfile`, `cloudFolder`, `getFaceTab`, `getCustomInfo`(이름·크기·autoBg removed·cleared·total), `getAnimalStatus`, `waitAnimals`, `selectAnimal`, `selectBasicFace`, `setFaceTab`, `buildSubmitForm`, `getSlots`(v2.5: `complete`·`partial`·`missing` 포함), `getEditedCount`, `getStudentMode`, `getMissingGuidance`, `getSubmitted`, `switchSlot`, `flushSnapshot`, `buildSheetCanvas`, `buildCustoms128`, `simulateStroke`, `renderPngCanvas`, `pngDataUrl`.
+- 검증용 `window.__err`(오류 수집 배열)와 `window.__maker` 훅: `getState`, `getProfile`, `cloudFolder`, `getFaceTab`, `getCustomInfo`(이름·크기·autoBg removed·cleared·total), `getAnimalStatus`, `waitAnimals`, `selectAnimal`, `selectBasicFace`, `setFaceTab`, `buildSubmitForm`, `getSlots`(v2.5: `complete`·`partial`·`missing` 포함), `getEditedCount`, `getStudentMode`, `getUnlockedIndex`(v2.6), `getMissingGuidance`, `getSubmitted`, `switchSlot`, `flushSnapshot`, `buildSheetCanvas`, `buildCustoms128`, `simulateStroke`, `renderPngCanvas`, `pngDataUrl`.
 - 학생 화면 문구에는 `이모티콘`만 씁니다(`이모지` 0건). `../emoji-demo/` 링크는 유지합니다.
 
 ## 변경 이력
 
+- 2026-12-29: **v2.6 학생용 순차 프레임 잠금** — `maxUnlockedSlot()`(가장 앞쪽 미완성 칸 인덱스, 모두 완성 시 5), 잠긴 칸은 회색 점선 + `🔒` + `aria-disabled`, 잠긴 칸 클릭 시 이동 차단 + `먼저 …` 부족 항목 토스트, 필수 3항목을 채우면 다음 칸 즉시 해제, `window.__maker.getUnlockedIndex()` 추가.
 - 2026-12-29: **v2.5 학생용 최종 마감** — `const STUDENT_MODE = true;` 한 줄 스위치 추가, 학생용에서 `🎲 랜덤` 버튼 숨김+상단 5버튼 균형 배치, 한 칸 완성 조건을 **소품 ≥1 · 감정 효과선 ≥1 · 말풍선(없음 아님)** 필수로 강화(얼굴·낙서 자유), 미완 칸은 썸네일+`미완` 배지로 보이고 `n/6`에서 제외, `📤 제출`·`🎮` 클릭 시 부족한 항목 안내 토스트.
 - 2026-12-28: v1 최초 제작·배포
 - 2026-12-28: v1.1 모바일·태블릿(939px 이하) `100dvh` 상·하 고정 분할

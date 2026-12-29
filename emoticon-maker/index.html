@@ -6,19 +6,22 @@
 <meta name="theme-color" content="#FAF3E4">
 <title>나만의 이모티콘 만들기</title>
 <!--
-  학생용 파츠 조합 이모티콘 메이커 v2.3 (단일 HTML + 같은 origin 동물 20 WebP + game.html)
+  학생용 파츠 조합 이모티콘 메이커 v2.4 (단일 HTML + 같은 origin 동물 20 WebP + game.html)
   -----------------------------------------------------------
   - 외부 CDN·폰트는 쓰지 않고 CSS / JS / SVG는 이 파일 안에 있습니다. 동물 얼굴 20종은 animals/*.webp (같은 origin).
   - 저사양 7인치 안드로이드 태블릿을 기준으로 큼직한 터치 영역과 단순한 렌더링을 씁니다.
   - 대문(입장) 화면: 학교·반·이름 입력 → localStorage(emoticon_maker_v2_profile)에 기억,
     상단 배지(🏫)를 누르면 다시 대문으로 돌아가 수정합니다.
-  - 제출: 512×512 투명 PNG를 Cloudinary unsigned upload(cloud_name qmbonapf, preset stickman)로
-    선생님 클라우드의 emoticon/class_{sn|sd|dh|sm}[_{A|B}] 폴더에 public_id {이름}_{YYYYMMDD}(중복 시 _2, _3…)로 저장.
+  - v2.4: 초미니 6프레임 슬롯 1줄(미리보기 바로 위, 44px) — 칸마다 얼굴·파츠·소품 좌표·낙서·내 그림을 독립 저장.
+    기본 상태 그대로인 칸은 edited=false, 실제로 바꾸면 edited=true. 😊 초기화는 현재 칸만 되돌립니다.
+  - 제출: 6칸을 3×2 합본 투명 PNG 시트(1536×1024, 칸당 512×512) 1장으로 합성해 Cloudinary
+    unsigned upload(cloud_name qmbonapf, preset stickman)로 선생님 클라우드의 emoticon/class_{sn|sd|dh|sm}[_{A|B}] 폴더에
+    public_id {이름}_{YYYYMMDD}(중복 시 _2, _3…)로 저장. 6/6 완성 전에는 제출·게임 모두 잠김.
+  - 🎮 버튼: 6/6 완성 + 제출 성공(submitted) 후에만 열림. 6칸을 각각 128×128 투명 PNG DataURL 배열(customs)
+    로 sessionStorage·localStorage(em_game_custom_v2)에 저장하고 ./game.html (3분 제한 6단계 합치기 수박게임)로 이동합니다.
   - 파츠를 추가하려면 아래 스크립트의 FACES / EYES / MOUTHS / ACCS / EMOS / BUBBLES 배열과
     drawFace / drawEyes / drawMouth / drawAcc / drawEmo / drawBubble 함수에 추가하면 됩니다.
   - 학생 화면 문구에는 '이모티콘'만 씁니다.
-  - 🎮 버튼 → 현재 캔버스를 128×128 투명 PNG(DataURL)로 축소해 sessionStorage·localStorage(em_game_custom_v1)에
-    학생 정보·faceMode·animalId 와 함께 저장한 뒤 ./game.html (3분 제한 6단계 합치기 수박게임)로 이동합니다.
 -->
 <script>window.__err=[];window.addEventListener('error',function(e){window.__err.push('error: '+(e.message||e.type)+' @'+(e.lineno||0));});window.addEventListener('unhandledrejection',function(e){window.__err.push('rejection: '+e.reason);});</script>
 <style>
@@ -406,6 +409,44 @@
   .scroll-pane::-webkit-scrollbar{ width:10px; }
   .scroll-pane::-webkit-scrollbar-thumb{ background:#8B5CF6; border-radius:99px; border:2px solid #E0E7FF; }
   .scroll-pane::-webkit-scrollbar-track{ background:rgba(255,255,255,.3); }
+
+  /* ================= v2.4: 초미니 6프레임 슬롯 1줄 · 낙서 패널 다이어트 · 🎮 잠금 ================= */
+  .slot-bar{ flex:0 0 auto; display:flex; gap:4px; height:44px; width:100%; }
+  .slot-btn{ position:relative; flex:1 1 0; min-width:0; height:44px; padding:0; border-radius:12px; border:2px dashed #7C3AED; background:#F5F3FF; cursor:pointer; overflow:hidden; display:flex; align-items:center; justify-content:center; }
+  .slot-btn:active{ transform:translateY(2px); }
+  .slot-btn.edited{ border-style:solid; border-color:#8B5CF6; background:#FFFFFF; }
+  .slot-btn.selected{ border-color:#EC4899; border-style:solid; box-shadow:0 0 0 2px rgba(236,72,153,.32); background:#FDF2F8; }
+  .slot-num{ position:absolute; top:1px; left:4px; z-index:2; font-size:10px; line-height:1.15; font-weight:900; color:#5B21B6; font-variant-numeric:tabular-nums; }
+  .slot-btn.edited .slot-num{ background:#312E81; color:#FFFFFF; border-radius:5px; padding:0 3px; }
+  .slot-plus{ font-size:21px; font-weight:900; line-height:1; color:#7C3AED; pointer-events:none; }
+  .slot-thumb{ width:36px; height:36px; object-fit:contain; display:block; pointer-events:none; }
+  .slot-thumb[hidden], .slot-plus[hidden], .game-badge[hidden]{ display:none !important; }
+
+  /* 낙서 패널 2줄 다이어트: [색 8] / [지우개][되돌리기][전체 지우기] */
+  .doodle-tools{ gap:5px; }
+  .doodle-actions{ flex-wrap:nowrap; gap:5px; }
+  .doodle-actions .tbtn{ flex:1 1 auto; min-width:0; min-height:42px; padding:0 7px; font-size:13px; white-space:nowrap; gap:3px; justify-content:center; }
+  .doodle-actions .tbtn .ico-eraser{ width:18px; height:18px; }
+
+  /* 🎮 잠금(무채색 + n/6 배지) / 해제(보라→핑크 강조) */
+  #btnGame{ position:relative; }
+  #btnGame.locked{ opacity:.86; }
+  #btnGame.locked .ico-game{ width:19px; height:19px; transform:translate(-3px,-4px); }
+  .game-badge{ position:absolute; right:2px; bottom:2px; min-width:0; padding:1px 3px; border-radius:5px; background:#312E81; color:#FFFFFF; border:1.5px solid #FFFFFF; font-size:9px; font-weight:900; line-height:1.15; letter-spacing:-.02em; font-variant-numeric:tabular-nums; pointer-events:none; }
+  #btnGame.unlocked{ background:linear-gradient(180deg,#A78BFA 0%,#EC4899 100%); color:#FFFFFF; border-color:#4C1D95; box-shadow:0 5px 0 #BE185D; text-shadow:0 1px 0 rgba(76,29,149,.45); }
+  #btnGame.unlocked svg path:nth-of-type(1){ fill:#FFFFFF; stroke:#4C1D95; }
+  #btnGame.unlocked svg path:nth-of-type(2){ fill:none; stroke:#EC4899; }
+  #btnGame.unlocked svg circle{ fill:#EC4899; }
+  #btnGame.unlocked:active{ transform:translateY(2px); box-shadow:0 3px 0 #BE185D; background:linear-gradient(180deg,#A78BFA 0%,#EC4899 100%); }
+  #btnGame.unlocked:active svg path:nth-of-type(1){ fill:#FFFFFF; stroke:#4C1D95; }
+  #btnGame.unlocked:active svg path:nth-of-type(2){ fill:none; stroke:#EC4899; }
+  #btnGame.unlocked:active svg circle{ fill:#EC4899; }
+
+  @media (max-width: 380px){
+    .slot-bar{ gap:3px; }
+    .doodle-actions{ gap:4px; }
+    .doodle-actions .tbtn{ padding:0 4px; font-size:12px; }
+  }
 </style>
 </head>
 <body>
@@ -450,6 +491,7 @@
 
 <main class="layout">
   <section class="fixed-top" aria-label="미리보기와 저장">
+    <div class="slot-bar" id="slotBar" role="group" aria-label="이모티콘 6칸"></div>
     <div class="stage-card">
       <div class="stage" id="stage">
         <svg id="stageSvg" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="이모티콘 미리보기"></svg>
@@ -477,7 +519,7 @@
       <button type="button" class="btn btn-primary" id="btnSubmit"><span class="bp-line">📤 <span class="only-wide">선생님께 </span>제출</span></button>
       <button type="button" class="btn btn-move" id="btnMoveTop" aria-pressed="false" title="스티커 옮기기 — 소품·감정선을 끌어 옮겨요"><span class="bp-line">✋ <span class="only-wide">스티커 </span>옮기기</span></button>
       <button type="button" class="btn btn-icon" id="btnSave" aria-label="PNG 저장" title="PNG 저장"><svg class="ico ico-save" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 3.5h12.3L20.5 7.7V20a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 20V5A1.5 1.5 0 0 1 4 3.5Z" fill="#8EC5FF" stroke="#3B322C" stroke-width="1.8" stroke-linejoin="round"/><rect x="6.2" y="14" width="11.6" height="6" rx="1" fill="#FFFDF8" stroke="#3B322C" stroke-width="1.5"/><rect x="6.5" y="5.5" width="8.6" height="6" rx="0.9" fill="#FFFDF8" stroke="#3B322C" stroke-width="1.5"/><rect x="12.6" y="7" width="1.2" height="3.2" rx="0.6" fill="#3B322C"/></svg><span class="only-wide">PNG 저장</span></button>
-      <button type="button" class="btn btn-icon" id="btnGame" aria-label="3분 수박게임" title="3분 수박게임 — 내 이모티콘으로 놀기"><svg class="ico ico-game" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.2 7.5h9.6c2.5 0 3.8 1.7 4.3 4.2l1 5.1c.4 2.1-.5 3.7-2.2 3.7-1.2 0-1.9-.6-2.7-1.7l-1.1-1.5H8l-1.1 1.5c-.8 1.1-1.5 1.7-2.7 1.7-1.7 0-2.6-1.6-2.2-3.7l1-5.1c.5-2.5 1.8-4.2 4.2-4.2Z" fill="#B79CFF" stroke="#3B322C" stroke-width="1.8" stroke-linejoin="round"/><path d="M7.8 10.2v4.6M5.5 12.5h4.6" fill="none" stroke="#FFFDF8" stroke-width="1.8" stroke-linecap="round"/><circle cx="15.7" cy="11.3" r="1.15" fill="#FFFDF8"/><circle cx="18.1" cy="13.7" r="1.15" fill="#FFFDF8"/></svg><span class="only-wide">미니게임</span></button>
+      <button type="button" class="btn btn-icon" id="btnGame" aria-label="3분 수박게임" title="3분 수박게임 — 내 이모티콘으로 놀기"><svg class="ico ico-game" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.2 7.5h9.6c2.5 0 3.8 1.7 4.3 4.2l1 5.1c.4 2.1-.5 3.7-2.2 3.7-1.2 0-1.9-.6-2.7-1.7l-1.1-1.5H8l-1.1 1.5c-.8 1.1-1.5 1.7-2.7 1.7-1.7 0-2.6-1.6-2.2-3.7l1-5.1c.5-2.5 1.8-4.2 4.2-4.2Z" fill="#B79CFF" stroke="#3B322C" stroke-width="1.8" stroke-linejoin="round"/><path d="M7.8 10.2v4.6M5.5 12.5h4.6" fill="none" stroke="#FFFDF8" stroke-width="1.8" stroke-linecap="round"/><circle cx="15.7" cy="11.3" r="1.15" fill="#FFFDF8"/><circle cx="18.1" cy="13.7" r="1.15" fill="#FFFDF8"/></svg><span class="only-wide">미니게임</span><span class="game-badge" id="gameBadge" aria-hidden="true">0/6</span></button>
       <button type="button" class="btn btn-icon" id="btnRandom" aria-label="랜덤 조합" title="랜덤 조합">🎲<span class="only-wide">랜덤 조합</span></button>
       <button type="button" class="btn btn-icon" id="btnReset" aria-label="기본으로 되돌리기(새로 그리기)" title="기본으로 되돌리기(새로 그리기)"><svg class="ico ico-face" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.4" fill="#FFE38A" stroke="#3B322C" stroke-width="1.9"/><ellipse cx="8.9" cy="10.4" rx="1.3" ry="1.7" fill="#3B322C"/><ellipse cx="15.1" cy="10.4" rx="1.3" ry="1.7" fill="#3B322C"/><circle cx="8.4" cy="9.8" r="0.5" fill="#FFFFFF"/><circle cx="14.6" cy="9.8" r="0.5" fill="#FFFFFF"/><path d="M 8.2 14.4 Q 12 17.8 15.8 14.4" fill="none" stroke="#3B322C" stroke-width="1.8" stroke-linecap="round"/><ellipse cx="6.5" cy="13.4" rx="1.7" ry="1" fill="#FF7D93" opacity="0.6"/><ellipse cx="17.5" cy="13.4" rx="1.7" ry="1" fill="#FF7D93" opacity="0.6"/></svg><span class="only-wide">새로 그리기</span></button>
     </div>
@@ -491,13 +533,10 @@
       </div>
       <div class="doodle-tools" id="doodleTools">
       <div class="tool-row colors" id="colorRow" role="group" aria-label="낙서 색"></div>
-      <div class="tool-row" role="group" aria-label="낙서 굵기와 지우기">
-        <button type="button" class="tbtn" id="size0" aria-label="가는 선"><span class="sz-dot"><span class="dot" style="width:5px;height:5px"></span></span>가는</button>
-        <button type="button" class="tbtn" id="size1" aria-label="보통 선"><span class="sz-dot"><span class="dot" style="width:9px;height:9px"></span></span>보통</button>
-        <button type="button" class="tbtn" id="size2" aria-label="굵은 선"><span class="sz-dot"><span class="dot" style="width:14px;height:14px"></span></span>굵은</button>
+      <div class="tool-row doodle-actions" role="group" aria-label="낙서 지우개와 되돌리기">
         <button type="button" class="tbtn" id="btnEraser" aria-pressed="false" aria-label="낙서 지우개 (문질러서 지우기)" title="낙서 지우개 — 손가락으로 문질러 낙서를 지워요"><svg class="ico ico-eraser" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g transform="rotate(-35 12 12)"><rect x="3" y="7.8" width="18" height="8.4" rx="2.2" fill="#FFB3C7" stroke="#3B322C" stroke-width="1.7"/><path d="M 13.2 7.8 H 18.8 A 2.2 2.2 0 0 1 21 10 V 14 A 2.2 2.2 0 0 1 18.8 16.2 H 13.2 Z" fill="#E9E4DE" stroke="#3B322C" stroke-width="1.7" stroke-linejoin="round"/><line x1="13.2" y1="8.1" x2="13.2" y2="15.9" stroke="#3B322C" stroke-width="1.3"/><line x1="5.4" y1="10.5" x2="10.4" y2="10.5" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round" opacity="0.85"/></g></svg>지우개</button>
         <button type="button" class="tbtn" id="btnUndo" disabled>↩ 되돌리기</button>
-        <button type="button" class="tbtn" id="btnClearDoodle" aria-label="낙서 전체 지우기" title="낙서를 한 번에 모두 지워요 (파츠는 그대로)">🗑 낙서 전체 지우기</button>
+        <button type="button" class="tbtn" id="btnClearDoodle" aria-label="전체 지우기" title="낙서를 한 번에 모두 지워요 (파츠는 그대로)">🗑 전체 지우기</button>
       </div>
       </div>
     </div>
@@ -654,7 +693,7 @@
     { name: '보라', v: '#8B6FC9' },
     { name: '분홍', v: '#FF7DA3' }
   ];
-  var DRAW_SIZES = [5, 10, 18];
+  var DRAW_SIZE = 10;   // v2.4: 굵기 버튼 삭제 — 기존 ‘보통(중간)’ 굵기로 고정
 
   /* ===== 소품(스티커) 14종 · 감정 효과선 10종 — 여러 개 동시에 켜고 끄기, ✋ 모드에서 모두 이동·크기·회전 =====
      box = [x, y, w, h] (얼굴 좌표 기준 좌표계) → 선택 테두리와 회전·확대의 중심, view = 썸네일 확대 범위(없으면 box)
@@ -690,7 +729,7 @@
 
   /* ===== 대문(입장) · 제출(Cloudinary unsigned) 설정 ===== */
   var PROFILE_KEY = 'emoticon_maker_v2_profile';
-  var GAME_KEY = 'em_game_custom_v1';   // game.html 과 공유하는 내 이모티콘 저장 키 (sessionStorage + localStorage)
+  var GAME_KEY = 'em_game_custom_v2';   // game.html 과 공유하는 6장 배열 저장 키 (sessionStorage + localStorage)
   var GAME_IMAGE_SIZE = 128;           // 게임으로 넘기는 내 이모티콘 PNG 한 변(px, 투명 배경)
   var CLOUDINARY_URL = 'https://api.cloudinary.com/v1_1/qmbonapf/image/upload';
   var CLOUDINARY_UPLOAD_PRESET = 'stickman';
@@ -705,10 +744,19 @@
   };
 
   function newSticker() { return { on: false, x: 0, y: 0, s: 1, r: 0 }; }
-  var state = { face: 0, faceMode: 'basic', animal: 0, color: 0, eyes: 0, mouth: 0, bubble: 'none', text: '', acc: [], emo: [], sel: null };
-  var ai, ei;
-  for (ai = 0; ai < ACCS.length; ai++) state.acc.push(newSticker());
-  for (ei = 0; ei < EMOS.length; ei++) state.emo.push(newSticker());
+  function newState() {
+    var st = { face: 0, faceMode: 'basic', animal: 0, color: 0, eyes: 0, mouth: 0, bubble: 'none', text: '', acc: [], emo: [], sel: null };
+    for (var i = 0; i < ACCS.length; i++) st.acc.push(newSticker());
+    for (var j = 0; j < EMOS.length; j++) st.emo.push(newSticker());
+    return st;
+  }
+  /* v2.4: 6프레임 슬롯 — 칸마다 얼굴·파츠·소품 좌표·낙서·내 그림을 따로 저장 */
+  var SLOT_COUNT = 6;
+  function newSlot() { return { state: newState(), strokes: [], customImg: null, touched: false, thumb: '', png: '', dirty: false }; }
+  var slots = [], activeSlot = 0;
+  for (var sl0 = 0; sl0 < SLOT_COUNT; sl0++) slots.push(newSlot());
+  var state = slots[0].state;
+  var submitted = false;
   var profile = null;
   var mode = 'draw';        // 'draw' 낙서 그리기 | 'move' 스티커 옮기기
   var FACE_T = 'translate(200 236) scale(0.9) translate(-200 -200)';
@@ -1480,6 +1528,7 @@
     }
     renderStage();
     syncUI();
+    markDirty();
   }
   function updateStickerBar() {
     var bar = ui.stickerBar;
@@ -1506,6 +1555,7 @@
     fn(st);
     renderStage();
     syncUI();
+    markDirty();
   }
   function syncModeButtons() {
     var isMove = mode === 'move';
@@ -1565,6 +1615,7 @@
     if (!drag) return;
     if (e && e.pointerId !== undefined && e.pointerId !== drag.pid) return;
     drag = null;
+    markDirty();
   }
   stageSvg.addEventListener('pointerup', endDrag);
   stageSvg.addEventListener('pointercancel', endDrag);
@@ -1673,6 +1724,7 @@
         refreshFaceThumbs();
         renderStage();
         syncUI();
+        markDirty();
       });
       gridFaceColor.appendChild(b);
       ui.faceColor.push(b);
@@ -1683,7 +1735,7 @@
         label: name,
         viewBox: '128 160 152 88',
         draw: function (s) { drawEyes(s, idx); },
-        onClick: function () { state.eyes = idx; renderStage(); syncUI(); }
+        onClick: function () { state.eyes = idx; renderStage(); syncUI(); markDirty(); }
       });
       gridEyes.appendChild(b);
       ui.eyes.push(b);
@@ -1694,7 +1746,7 @@
         label: name,
         viewBox: '160 224 80 64',
         draw: function (s) { drawMouth(s, idx); },
-        onClick: function () { state.mouth = idx; renderStage(); syncUI(); }
+        onClick: function () { state.mouth = idx; renderStage(); syncUI(); markDirty(); }
       });
       gridMouth.appendChild(b);
       ui.mouth.push(b);
@@ -1737,6 +1789,7 @@
           state.bubble = bb.id;
           renderStage();
           syncUI();
+          markDirty();
         }
       });
       gridBubble.appendChild(b);
@@ -1781,14 +1834,6 @@
       colorRow.appendChild(b);
       ui.dcols.push(b);
     });
-
-    for (i = 0; i < 3; i++) {
-      (function (idx) {
-        var b = document.getElementById('size' + idx);
-        b.addEventListener('click', function () { drawSizeIdx = idx; syncTools(); });
-        ui.sizes.push(b);
-      })(i);
-    }
 
     ui.eraser = document.getElementById('btnEraser');
     ui.undo = document.getElementById('btnUndo');
@@ -1860,7 +1905,7 @@
     ui.sbDel.addEventListener('click', function () {
       var s = state.sel; if (!s) return;
       stOf(s.type, s.idx).on = false; state.sel = null;
-      renderStage(); syncUI();
+      renderStage(); syncUI(); markDirty();
     });
   }
 
@@ -1903,14 +1948,14 @@
   function selectBasicFace(idx) {
     faceTab = 'basic'; state.faceMode = 'basic';
     state.face = idx; state.sel = null;
-    renderStage(); syncUI();
+    renderStage(); syncUI(); markDirty();
   }
   function selectAnimal(idx) {
     faceTab = 'animal'; state.faceMode = 'animal'; state.animal = idx;
     state.sel = null;
     preloadAnimals();
     ensureAnimalData(idx).catch(function () { toast('동물 그림을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.'); });
-    renderStage(); syncUI();
+    renderStage(); syncUI(); markDirty();
   }
   function setFaceTab(tab) {
     if (tab !== 'basic' && tab !== 'animal' && tab !== 'custom') tab = 'basic';
@@ -1925,7 +1970,7 @@
     } else if (tab === 'custom') {
       state.faceMode = customImg ? 'custom' : 'basic';
     }
-    renderStage(); syncUI();
+    renderStage(); syncUI(); markDirty();
   }
   function syncFaceUI() {
     if (!faceEls.tabBasic) return;
@@ -1977,9 +2022,10 @@
       var original = String(fr.result);
       processCustomDataUrl(original, file.name, customAutoBg).then(function (info) {
         customImg = info;
+        slots[activeSlot].customImg = info;
         faceTab = 'custom'; state.faceMode = 'custom'; state.sel = null;
         setCustomBusy(false); faceEls.customFile.value = '';
-        renderStage(); syncUI();
+        renderStage(); syncUI(); markDirty();
         toast(customImg.removed ? '📷 내 그림을 올렸어요! 바깥 흰 배경을 지웠어요.' : '📷 내 그림을 올렸어요!');
       }).catch(function (err) {
         window.__err.push('custom: ' + ((err && err.message) || err));
@@ -2005,8 +2051,9 @@
     setCustomBusy(true, '⏳ 그림을 다시 준비하고 있어요…');
     processCustomDataUrl(customImg.original, customImg.name, customAutoBg).then(function (info) {
       customImg = info;
+      slots[activeSlot].customImg = info;
       if (state.faceMode === 'custom') { /* same image, updated */ }
-      setCustomBusy(false); renderStage(); syncUI();
+      setCustomBusy(false); renderStage(); syncUI(); markDirty();
       toast(customAutoBg ? '🧹 바깥 흰 배경을 지웠어요!' : '원래 그림 그대로 돌아왔어요!');
     }).catch(function (err) {
       window.__err.push('custom: ' + ((err && err.message) || err));
@@ -2016,9 +2063,10 @@
   }
   function clearCustomToBasic() {
     customImg = null;
+    slots[activeSlot].customImg = null;
     faceTab = 'basic'; state.faceMode = 'basic'; state.sel = null;
     if (faceEls.customFile) faceEls.customFile.value = '';
-    renderStage(); syncUI();
+    renderStage(); syncUI(); markDirty();
     toast('기본 얼굴로 돌아왔어요!');
   }
 
@@ -2028,6 +2076,7 @@
     updateCount();
     renderStage();
     syncUI();
+    markDirty();
   }
   function updateCount() {
     var n = Array.from(state.text || '').length;
@@ -2053,8 +2102,10 @@
     state.mouth = rnd(MOUTHS.length);
     randomBlush();
     refreshFaceThumbs();
+    slots[activeSlot].touched = true;
     renderStage();
     syncUI();
+    markDirty();
     toast('🎲 기본 얼굴에서 랜덤으로 골랐어요!');
   }
   function randomizeAnimal() {
@@ -2065,8 +2116,10 @@
     state.eyes = rnd(EYES.length);
     state.mouth = rnd(MOUTHS.length);
     randomBlush();
+    slots[activeSlot].touched = true;
     renderStage();
     syncUI();
+    markDirty();
     toast('🎲 동물 친구로 랜덤으로 골랐어요!');
   }
   function randomize() {
@@ -2074,34 +2127,36 @@
   }
 
   function resetAll() {
-    if (!confirm('기본으로 되돌리기(새로 그리기)를 할까요?\n고른 얼굴·파츠·소품·감정선, 올린 내 그림과 낙서가 모두 지워집니다.')) return;
-    state.face = 0; state.color = 0; state.eyes = 0; state.mouth = 0;
-    state.faceMode = 'basic'; state.animal = 0; faceTab = 'basic';
-    customImg = null;
-    state.bubble = 'none'; state.text = '';
-    state.sel = null;
-    for (ai = 0; ai < state.acc.length; ai++) state.acc[ai] = newSticker();
-    for (ei = 0; ei < state.emo.length; ei++) state.emo[ei] = newSticker();
+    if (!confirm('이 칸을 처음 상태로 되돌릴까요?\n고른 얼굴·파츠·소품·감정선, 올린 내 그림과 낙서가 모두 지워집니다.')) return;
+    var sl = slots[activeSlot];
+    state = newState(); sl.state = state;
+    sl.strokes.length = 0;
+    sl.customImg = null; customImg = null;
+    sl.touched = false; sl.dirty = false; sl.thumb = ''; sl.png = '';
+    faceTab = 'basic';
     textInput.value = '';
-    strokes = []; cur = null; activePid = null;
-    drawColorIdx = 0; drawSizeIdx = 1; eraserOn = false;
+    cur = null; activePid = null;
+    drawColorIdx = 0; eraserOn = false;
     if (faceEls.customFile) faceEls.customFile.value = '';
     redrawDoodle();
     refreshFaceThumbs();
     renderStage();
     syncUI();
     syncTools();
-    toast('기본 상태로 돌아왔어요!');
+    updateUndo();
+    updateSlotBar();
+    updateGameButton();
+    toast('이 칸을 기본 상태로 되돌렸어요!');
   }
 
   /* ================= doodle layer ================= */
   var dc = document.getElementById('doodleCanvas');
   var dctx = dc.getContext('2d');
   var DW = dc.width, DH = dc.height;
-  var strokes = [];
+  var strokes = slots[activeSlot].strokes;
   var cur = null;
   var activePid = null;
-  var drawColorIdx = 0, drawSizeIdx = 1, eraserOn = false;
+  var drawColorIdx = 0, eraserOn = false;
 
   function canvasPos(e) {
     var r = dc.getBoundingClientRect();
@@ -2152,18 +2207,20 @@
     strokes.pop();
     redrawDoodle();
     updateUndo();
+    markDirty();
   }
   function clearDoodle() {
     if (!strokes.length) return;
     if (!confirm('낙서를 모두 지울까요? (파츠는 그대로 남아요)')) return;
-    strokes = [];
+    strokes.length = 0;
     redrawDoodle();
     updateUndo();
+    markDirty();
   }
 
   function beginStroke(x, y) {
     if (cur) return;
-    var size = DRAW_SIZES[drawSizeIdx];
+    var size = DRAW_SIZE;
     cur = {
       color: DRAW_COLORS[drawColorIdx].v,
       size: eraserOn ? Math.max(size * 2.2, 20) : size,
@@ -2191,6 +2248,7 @@
     if (!cur) return;
     cur = null;
     redrawDoodle();
+    markDirty();
   }
 
   dc.addEventListener('pointerdown', function (e) {
@@ -2226,7 +2284,6 @@
       ui.dcols[i].classList.toggle('muted', eraserOn);
       ui.dcols[i].setAttribute('aria-pressed', on ? 'true' : 'false');
     }
-    for (i = 0; i < ui.sizes.length; i++) ui.sizes[i].classList.toggle('active', i === drawSizeIdx);
     if (ui.eraser) {
       ui.eraser.classList.toggle('active', eraserOn);
       ui.eraser.setAttribute('aria-pressed', eraserOn ? 'true' : 'false');
@@ -2304,26 +2361,178 @@
     });
   }
 
-  /* ================= 3분 수박게임(game.html) 연결 ================= */
-  function canvasToGameDataUrl(c) {
-    var g = document.createElement('canvas');
-    g.width = GAME_IMAGE_SIZE; g.height = GAME_IMAGE_SIZE;
-    var x = g.getContext('2d');
-    x.clearRect(0, 0, GAME_IMAGE_SIZE, GAME_IMAGE_SIZE);
-    x.imageSmoothingEnabled = true;
-    if ('imageSmoothingQuality' in x) x.imageSmoothingQuality = 'high';
-    x.drawImage(c, 0, 0, GAME_IMAGE_SIZE, GAME_IMAGE_SIZE);
-    return g.toDataURL('image/png');
+  /* ================= v2.4: 6프레임 슬롯 · 썸네일 스냅샷 · 칸 전환 ================= */
+  var slotBtns = [];
+  var thumbTimer = null;
+  var snapChain = Promise.resolve();
+  var switching = false;
+
+  function slotEdited(sl) {
+    if (!sl) return false;
+    if (sl.touched) return true;
+    if (sl.strokes && sl.strokes.length) return true;
+    if (sl.customImg) return true;
+    var s = sl.state;
+    if (s.faceMode !== 'basic' || s.face !== 0 || s.color !== 0 || s.eyes !== 0 || s.mouth !== 0) return true;
+    if (s.bubble !== 'none' || String(s.text || '').trim() !== '') return true;
+    var i;
+    for (i = 0; i < s.acc.length; i++) if (s.acc[i].on) return true;
+    for (i = 0; i < s.emo.length; i++) if (s.emo[i].on) return true;
+    return false;
+  }
+  function editedCount() {
+    var n = 0;
+    for (var i = 0; i < SLOT_COUNT; i++) if (slotEdited(slots[i])) n++;
+    return n;
+  }
+  function buildSlotBar() {
+    var bar = document.getElementById('slotBar');
+    if (!bar) return;
+    for (var i = 0; i < SLOT_COUNT; i++) {
+      (function (idx) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'slot-btn'; b.setAttribute('data-slot', String(idx));
+        var num = document.createElement('span'); num.className = 'slot-num'; num.textContent = String(idx + 1);
+        var plus = document.createElement('span'); plus.className = 'slot-plus'; plus.textContent = '+'; plus.setAttribute('aria-hidden', 'true');
+        var im = document.createElement('img'); im.className = 'slot-thumb'; im.alt = ''; im.draggable = false; im.hidden = true;
+        b.appendChild(num); b.appendChild(plus); b.appendChild(im);
+        b.addEventListener('click', function () { switchSlot(idx); });
+        bar.appendChild(b);
+        slotBtns.push({ btn: b, num: num, plus: plus, img: im });
+      })(i);
+    }
+  }
+  function updateSlotBar() {
+    for (var i = 0; i < SLOT_COUNT; i++) {
+      var sl = slots[i], e = slotBtns[i];
+      if (!e) continue;
+      var ed = slotEdited(sl), sel = (i === activeSlot);
+      e.btn.classList.toggle('edited', ed);
+      e.btn.classList.toggle('selected', sel);
+      e.btn.setAttribute('aria-pressed', sel ? 'true' : 'false');
+      e.btn.setAttribute('aria-label', (i + 1) + '번 칸' + (sel ? ' (지금 선택)' : '') + (ed ? ' — 만든 이모티콘' : ' — 비어 있음'));
+      if (ed && sl.thumb) {
+        if (e.img.getAttribute('src') !== sl.thumb) e.img.src = sl.thumb;
+        e.img.hidden = false; e.plus.hidden = true;
+      } else {
+        e.img.hidden = true; e.img.removeAttribute('src'); e.plus.hidden = false;
+      }
+    }
+  }
+  function updateGameButton() {
+    var btn = document.getElementById('btnGame'), badge = document.getElementById('gameBadge');
+    if (!btn) return;
+    var n = editedCount();
+    var unlocked = !!submitted;
+    btn.classList.toggle('unlocked', unlocked);
+    btn.classList.toggle('locked', !unlocked);
+    if (badge) { badge.hidden = unlocked; badge.textContent = n + '/' + SLOT_COUNT; }
+    btn.setAttribute('aria-label', unlocked ? '3분 수박게임 — 내 그림 6개로 놀기' : '3분 수박게임 잠김 (' + n + '/' + SLOT_COUNT + ')');
+    btn.title = unlocked ? '3분 수박게임 — 내 이모티콘 6개로 놀기' : '이모티콘 6개 완성하고 제출하면 열려요 (' + n + '/' + SLOT_COUNT + ')';
+  }
+  function markDirty() {
+    var sl = slots[activeSlot];
+    sl.dirty = true;
+    updateSlotBar();
+    updateGameButton();
+    if (thumbTimer) clearTimeout(thumbTimer);
+    thumbTimer = setTimeout(function () {
+      thumbTimer = null;
+      if (!switching) snapshotActive().catch(function () {});
+    }, 220);
+  }
+  function snapshotActive() {
+    var idx = activeSlot;
+    var sl = slots[idx];
+    if (!slotEdited(sl)) { sl.dirty = false; sl.thumb = ''; sl.png = ''; updateSlotBar(); return Promise.resolve(); }
+    if (!sl.dirty && sl.png && sl.thumb) return Promise.resolve();
+    snapChain = snapChain.catch(function () {}).then(function () {
+      if (activeSlot !== idx) return;
+      if (!slotEdited(sl)) { sl.dirty = false; sl.thumb = ''; sl.png = ''; updateSlotBar(); return; }
+      if (!sl.dirty && sl.png && sl.thumb) return;
+      return buildExportCanvas().then(function (c) {
+        if (activeSlot !== idx) return;
+        var t = document.createElement('canvas'); t.width = 64; t.height = 64;
+        var tx = t.getContext('2d'); tx.clearRect(0, 0, 64, 64);
+        tx.imageSmoothingEnabled = true; if ('imageSmoothingQuality' in tx) tx.imageSmoothingQuality = 'high';
+        tx.drawImage(c, 0, 0, 64, 64);
+        sl.thumb = t.toDataURL('image/png');
+        sl.png = c.toDataURL('image/png');
+        sl.dirty = false;
+        updateSlotBar();
+      });
+    });
+    return snapChain;
+  }
+  function flushSnapshot() {
+    if (thumbTimer) { clearTimeout(thumbTimer); thumbTimer = null; }
+    return snapshotActive().catch(function (err) {
+      window.__err.push('snapshot: ' + ((err && err.message) || err));
+    });
+  }
+  function switchSlot(idx) {
+    if (idx === activeSlot || idx < 0 || idx >= SLOT_COUNT || switching) return;
+    switching = true;
+    flushSnapshot().then(function () {
+      if (state) state.sel = null;
+      activeSlot = idx;
+      var sl = slots[idx];
+      state = sl.state;
+      customImg = sl.customImg;
+      strokes = sl.strokes;
+      state.sel = null;
+      textInput.value = state.text || '';
+      faceTab = state.faceMode === 'animal' ? 'animal' : (state.faceMode === 'custom' ? 'custom' : 'basic');
+      cur = null; activePid = null;
+      if (faceEls.customFile) faceEls.customFile.value = '';
+      redrawDoodle(); refreshFaceThumbs(); renderStage(); syncUI(); syncTools(); updateUndo(); updateCount();
+      updateSlotBar(); updateGameButton();
+      switching = false;
+    }).catch(function (err) {
+      switching = false;
+      window.__err.push('slot: ' + ((err && err.message) || err));
+      toast('칸을 바꾸지 못했어요. 한 번 더 눌러 주세요.');
+    });
+  }
+
+  /* ================= 🎮 3분 수박게임(game.html) 연결 — v2.4: 내 그림 6장 ================= */
+  function loadDataUrlImage(url) {
+    return new Promise(function (resolve, reject) {
+      var im = new Image();
+      im.onload = function () { resolve(im); };
+      im.onerror = function () { reject(new Error('data image load failed')); };
+      im.src = url;
+    });
+  }
+  function buildCustoms128() {
+    return flushSnapshot().then(function () {
+      var jobs = [];
+      for (var i = 0; i < SLOT_COUNT; i++) {
+        (function (idx) {
+          jobs.push(new Promise(function (resolve, reject) {
+            var sl = slots[idx];
+            if (!sl.png) { reject(new Error('slot png missing ' + idx)); return; }
+            loadDataUrlImage(sl.png).then(function (im) {
+              var g = document.createElement('canvas');
+              g.width = GAME_IMAGE_SIZE; g.height = GAME_IMAGE_SIZE;
+              var x = g.getContext('2d');
+              x.clearRect(0, 0, GAME_IMAGE_SIZE, GAME_IMAGE_SIZE);
+              x.imageSmoothingEnabled = true; if ('imageSmoothingQuality' in x) x.imageSmoothingQuality = 'high';
+              x.drawImage(im, 0, 0, GAME_IMAGE_SIZE, GAME_IMAGE_SIZE);
+              resolve(g.toDataURL('image/png'));
+            }).catch(reject);
+          }));
+        })(i);
+      }
+      return Promise.all(jobs);
+    });
   }
   function makeGamePayload() {
-    return buildExportCanvas().then(function (c) {
+    return buildCustoms128().then(function (customs) {
       var p = profile || readProfile() || {};
       return {
-        v: 1,
-        custom: canvasToGameDataUrl(c),
-        faceMode: state.faceMode,
-        animalId: state.faceMode === 'animal' ? ANIMALS[state.animal].file : '',
-        animalName: state.faceMode === 'animal' ? ANIMALS[state.animal].name : '',
+        v: 2,
+        customs: customs,
         profile: { school: p.school || '', cls: p.cls || '', name: p.name || '' },
         savedAt: Date.now()
       };
@@ -2331,6 +2540,9 @@
   }
   function openGame() {
     var btn = document.getElementById('btnGame');
+    var n = editedCount();
+    if (n < SLOT_COUNT) { toast('이모티콘 6개를 다 만들고 제출하면 게임이 열려요! (' + n + '/' + SLOT_COUNT + ')'); return; }
+    if (!submitted) { toast('📤 제출 버튼을 눌러야 게임이 열려요!'); return; }
     if (btn && btn.disabled) return;
     if (btn) btn.disabled = true;
     makeGamePayload().then(function (payload) {
@@ -2440,21 +2652,46 @@
   function markSubmitted(meta) {
     try { localStorage.setItem(meta.key, String(meta.n + 1)); } catch (e) {}
   }
+  /* 6칸을 3×2 합본(1536×1024, 칸당 512×512) 투명 PNG 캔버스로 합칩니다. */
+  function buildSheetCanvas() {
+    return flushSnapshot().then(function () {
+      if (editedCount() < SLOT_COUNT) throw new Error('need 6 slots');
+      var sheet = document.createElement('canvas');
+      sheet.width = 1536; sheet.height = 1024;
+      var sx = sheet.getContext('2d');
+      sx.clearRect(0, 0, 1536, 1024);
+      sx.imageSmoothingEnabled = true; if ('imageSmoothingQuality' in sx) sx.imageSmoothingQuality = 'high';
+      var seq = Promise.resolve();
+      for (var i = 0; i < SLOT_COUNT; i++) {
+        (function (idx) {
+          seq = seq.then(function () {
+            var sl = slots[idx];
+            if (!sl.png) throw new Error('slot png missing ' + idx);
+            return loadDataUrlImage(sl.png).then(function (im) {
+              sx.drawImage(im, (idx % 3) * 512, Math.floor(idx / 3) * 512, 512, 512);
+            });
+          });
+        })(i);
+      }
+      return seq.then(function () { return sheet; });
+    });
+  }
   function buildSubmitForm() {
     if (!profile || !profile.school || !profile.name) return Promise.reject(new Error('no profile'));
-    return buildExportCanvas().then(function (c) {
+    return buildSheetCanvas().then(function (c) {
       return new Promise(function (resolve, reject) {
-        canvasToPngBlob(c, function (blob) { if (blob) resolve(blob); else reject(new Error('blob')); });
+        canvasToPngBlob(c, function (blob) { if (blob) resolve({ blob: blob, canvas: c }); else reject(new Error('blob')); });
       });
-    }).then(function (blob) {
+    }).then(function (res) {
       var pid = nextPublicId();
       var f = new FormData();
-      f.append('file', blob, pid.id + '.png');
+      f.append('file', res.blob, pid.id + '.png');
       f.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
       f.append('folder', cloudFolder());
       f.append('public_id', pid.id);
       f.append('context', 'student=' + ctxVal(profile.name) + '|school=' + ctxVal(profile.school) + '|className=' + ctxVal(profile.cls) + '|kind=emoticon');
       f.__meta = pid;
+      f.__sheet = { width: res.canvas.width, height: res.canvas.height };
       return f;
     });
   }
@@ -2462,6 +2699,8 @@
     if (!profile || !profile.school || !profile.name) { openGate('학교와 이름을 먼저 입력해 주세요!'); return; }
     var btn = ui.submit;
     if (!btn || btn.disabled) return;
+    var n = editedCount();
+    if (n < SLOT_COUNT) { toast('6개를 다 만들어야 제출할 수 있어요! (' + n + '/' + SLOT_COUNT + ')'); return; }
     var oldHtml = btn.innerHTML;
     btn.disabled = true;
     btn.textContent = '⏳ 제출 중…';
@@ -2471,7 +2710,9 @@
         return r.json();
       }).then(function () {
         markSubmitted(f.__meta);
-        toast('🎉 선생님께 제출 완료!');
+        submitted = true;
+        updateGameButton();
+        toast('🎉 제출 완료! 이제 3분 게임이 열렸어요!');
       });
     }).catch(function (err) {
       window.__err.push('submit: ' + ((err && err.message) || err));
@@ -2505,6 +2746,22 @@
     selectBasicFace: selectBasicFace,
     setFaceTab: setFaceTab,
     buildSubmitForm: buildSubmitForm,
+    getSlots: function () {
+      var out = [];
+      for (var i = 0; i < SLOT_COUNT; i++) {
+        var sl = slots[i], s = sl.state, aOn = 0, eOn = 0, k;
+        for (k = 0; k < s.acc.length; k++) if (s.acc[k].on) aOn++;
+        for (k = 0; k < s.emo.length; k++) if (s.emo[k].on) eOn++;
+        out.push({ index: i + 1, active: i === activeSlot, edited: slotEdited(sl), hasThumb: !!sl.thumb, thumbLen: sl.thumb.length, hasPng: !!sl.png, pngLen: sl.png.length, strokes: sl.strokes.length, faceMode: s.faceMode, face: s.face, animal: s.animal, color: s.color, eyes: s.eyes, mouth: s.mouth, bubble: s.bubble, text: s.text, accOn: aOn, emoOn: eOn, hasCustomImg: !!sl.customImg, touched: sl.touched, dirty: sl.dirty });
+      }
+      return out;
+    },
+    getEditedCount: editedCount,
+    getSubmitted: function () { return !!submitted; },
+    switchSlot: switchSlot,
+    flushSnapshot: flushSnapshot,
+    buildSheetCanvas: buildSheetCanvas,
+    buildCustoms128: buildCustoms128,
     strokesCount: function () { return strokes.length; },
     simulateStroke: function (points) {
       if (!points || !points.length) return strokes.length;
@@ -2525,6 +2782,9 @@
   fillGate();
   drawGateArt();
   buildUI();
+  buildSlotBar();
+  updateSlotBar();
+  updateGameButton();
   syncModeButtons();
   renderStage();
   syncUI();

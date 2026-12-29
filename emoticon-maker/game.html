@@ -7,15 +7,15 @@
 <title>내 이모티콘 수박게임 (3분) · 나만의 이모티콘 만들기</title>
 <script>window.__err=[];window.addEventListener('error',function(e){window.__err.push('error: '+(e.message||e.type)+' @'+(e.lineno||0));});window.addEventListener('unhandledrejection',function(e){window.__err.push('rejection: '+e.reason);});</script>
 <!--
-  내 이모티콘 수박게임 (3분 제한 · 6단계 합치기) — emoticon-maker v2.3 / game.html
+  내 이모티콘 수박게임 (3분 제한 · 6단계 합치기) — emoticon-maker v2.4 / game.html
   -----------------------------------------------------------
   - 순수 Canvas 2D (논리 해상도 320×480), 외부 CDN·외부 폰트 없음. 고정 타임스텝(1/60) + rAF, 화면 그리기는 ~30fps.
   - 저사양 7인치 안드로이드 태블릿 기준: backdrop-filter 0 · @keyframes/animation 0 · filter 0 · 움직이는 CSS 배경 0.
-  - index.html 의 🎮 버튼이 sessionStorage + localStorage(em_game_custom_v1)에 넣고 오는 값:
-      custom(내 이모티콘 128×128 투명 PNG DataURL) · faceMode · animalId · profile(학교/반/이름)
-  - 6단계 구성: 1단계 = ⭐ 내 이모티콘, 2~6단계 = animals/*.webp 기본 동물 얼굴 5종(중복 없음).
-      학생이 현재 고른 동물(animalId)은 풀에서 빼고 5종을 채웁니다.
-      저장된 내 이모티콘이 없으면(직접 game.html 주소로 들어온 경우) 기본 동물 6종으로 정상 실행됩니다.
+  - index.html 의 🎮 버튼(6개 완성 + 📤 제출 성공 후에만 열림)이 sessionStorage + localStorage(em_game_custom_v2)에 넣고 오는 값:
+      v:2 · customs(내 이모티콘 128×128 투명 PNG DataURL 6장 배열) · profile(학교/반/이름)
+  - 6단계 구성(v2.4): customs 6장이 모두 있으면 1~6단계 전부 = 학생이 그린 내 그림 1~6.
+      저장값이 없거나 형식이 다르면(직접 game.html 주소로 들어온 경우·예전 em_game_custom_v1 값) 오류 없이 기본 동물 6종으로
+      안전 폴백! (기본 동물 6종: 고양이·강아지·곰·판다·카피바라·사막여우)
   - 규칙: 같은 그림 2개가 닿으면 다음 단계로 합쳐짐(1→2→…→6). 6단계 + 6단계 = 반짝 톡! 소멸 + 보너스 +1,000점.
       새로 떨어지는 그림은 1~3단계(1단계 50% · 2단계 32% · 3단계 18%). 최대 36개(저사양 프레임 방어).
   - 시간 제한: 한 판 3분(180초) 03:00 → 00:00 카운트다운(30초 이하 주황, 10초 이하 빨강).
@@ -77,6 +77,7 @@ button{ font-family:inherit; color:inherit; }
 }
 .lg-name{ font-size:10px; font-weight:900; color:#1E1B4B; line-height:1.15; text-align:center; word-break:keep-all; max-width:100%; }
 .lg-item.mine .lg-name{ color:#92400E; background:#FEF3C7; border:1.5px solid #F59E0B; border-radius:6px; padding:0 3px; white-space:nowrap; }
+.legend-card.all-custom .lg-name{ font-size:9px; letter-spacing:-.02em; }
 .lg-arrow{ flex:0 0 auto; align-self:center; margin-top:-8px; font-size:15px; font-weight:900; color:#8B5CF6; line-height:1; }
 .legend-tip{ margin-top:3px; text-align:center; font-size:10.5px; font-weight:800; color:var(--ink-soft); word-break:keep-all; }
 .legend-tip b{ color:var(--orange-d); }
@@ -192,7 +193,7 @@ var GAME_TIME_LIMIT = 180;      // 한 판 3분(180초)
 var TIME_WARN_SEC = 30;         // 30초 이하 주황
 var TIME_DANGER_SEC = 10;       // 10초 이하 빨강
 var MAX_PLAY_COUNT = 2;         // 한 번 방문에 최대 2판
-var GAME_KEY = 'em_game_custom_v1';
+var GAME_KEY = 'em_game_custom_v2';   // v2.4: index.html 이 6칸을 128×128 DataURL 배열로 저장 (예전 em_game_custom_v1 은 읽지 않음)
 var PROFILE_KEY = 'emoticon_maker_v2_profile';
 var TAIL = Math.PI * 2;
 
@@ -216,37 +217,37 @@ function readSavedGame(){
   if(!raw) return null;
   try{
     var p = JSON.parse(raw);
-    if(!p || p.v !== 1) return null;
-    if(typeof p.custom !== 'string' || p.custom.indexOf('data:image/') !== 0) return null;
+    if(!p || p.v !== 2) return null;
+    if(Object.prototype.toString.call(p.customs) !== '[object Array]') return null;
+    if(p.customs.length !== 6) return null;
+    for(var i = 0; i < 6; i++){
+      var u = p.customs[i];
+      if(typeof u !== 'string' || u.indexOf('data:image/') !== 0) return null;
+    }
     return p;
   }catch(e){ return null; }
 }
 var saved = readSavedGame();
-var customDataUrl = saved ? saved.custom : '';
-var excludeId = saved && saved.animalId ? saved.animalId : '';
+var customs = saved ? saved.customs : null;
 var student = (saved && saved.profile) ? saved.profile : null;
 if(!student){
   try{ student = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); }catch(e){ student = null; }
 }
 student = student || {};
 
-/* ---- 6단계 구성 ---- */
+/* ---- 6단계 구성 (v2.4) — customs 6장이 모두 있으면 1~6단계 전부 내 그림, 없으면 기본 동물 6종 ---- */
 var tiers = [];   // { custom, file, src, name }
 (function buildTiers(){
   var chosen = [];
   function add(f){ if(f && chosen.indexOf(f) < 0) chosen.push(f); }
-  if(customDataUrl){
-    // 1단계 = ⭐ 내 이모티콘, 2~6단계 = 기본 동물 얼굴 5종 (고른 동물은 제외)
-    for(var i = 0; i < POOL.length && chosen.length < 5; i++){ if(POOL[i] !== excludeId) add(POOL[i]); }
-    for(var j = 0; j < ALL_ANIMALS.length && chosen.length < 5; j++){ if(ALL_ANIMALS[j] !== excludeId) add(ALL_ANIMALS[j]); }
-    tiers.push({ custom:true, file:'', src: customDataUrl, name:'내 이모티콘' });
-    for(var k = 0; k < chosen.length && tiers.length < TIER_COUNT; k++){
-      tiers.push({ custom:false, file:chosen[k], src:'animals/' + chosen[k], name: ANIMAL_NAME[chosen[k]] || '동물' });
+  if(customs && customs.length === TIER_COUNT){
+    for(var c = 0; c < TIER_COUNT; c++){
+      tiers.push({ custom:true, file:'', src: customs[c], name:'내 그림 ' + (c + 1) });
     }
   } else {
-    // 직접 주소로 들어온 경우: 기본 동물 6종으로 정상 실행
-    for(var m = 0; m < POOL.length && chosen.length < TIER_COUNT; m++){ if(POOL[m] !== excludeId) add(POOL[m]); }
-    for(var n = 0; n < ALL_ANIMALS.length && chosen.length < TIER_COUNT; n++){ if(ALL_ANIMALS[n] !== excludeId) add(ALL_ANIMALS[n]); }
+    // 저장값 없음 · 직접 주소 진입 · 예전 v1 값(1장) → 기본 동물 6종으로 오류 없이 실행
+    for(var m = 0; m < POOL.length && chosen.length < TIER_COUNT; m++) add(POOL[m]);
+    for(var n = 0; n < ALL_ANIMALS.length && chosen.length < TIER_COUNT; n++) add(ALL_ANIMALS[n]);
     for(var q = 0; q < chosen.length && tiers.length < TIER_COUNT; q++){
       tiers.push({ custom:false, file:chosen[q], src:'animals/' + chosen[q], name: ANIMAL_NAME[chosen[q]] || '동물' });
     }
@@ -255,6 +256,7 @@ var tiers = [];   // { custom, file, src, name }
   tiers = tiers.slice(0, TIER_COUNT);
 })();
 var customKind = !!tiers[0].custom;
+var allCustom = customKind && !!tiers[TIER_COUNT - 1].custom;
 
 /* =================================================================
    1. 그림 · 구슬 배지 스프라이트 (256×256, 시작 시 1회 렌더)
@@ -743,9 +745,10 @@ function showResult(title){
 
   var art = $('resArt');
   if(customKind){
-    art.src = customDataUrl;
+    var artT = (tiers[bt] && tiers[bt].src) ? tiers[bt] : tiers[0];
+    art.src = artT.src;
     art.classList.remove('hidden');
-    $('resArtName').textContent = '⭐ 내 이모티콘';
+    $('resArtName').textContent = allCustom ? ('⭐ ' + artT.name) : '⭐ 내 이모티콘';
   } else if(tiers[bt] && tiers[bt].src){
     art.src = tiers[bt].src;
     art.classList.remove('hidden');
@@ -843,7 +846,7 @@ function renderLegend(){
       box.appendChild(ar);
     }
     var item = document.createElement('div');
-    item.className = 'lg-item' + (tiers[i].custom ? ' mine' : '');
+    item.className = 'lg-item' + (tiers[i].custom && !allCustom ? ' mine' : '');
     var cv = document.createElement('canvas'); cv.width = 96; cv.height = 96; cv.className = 'lg-cv';
     var g = cv.getContext('2d');
     if(marbles[i]){
@@ -854,11 +857,14 @@ function renderLegend(){
     }
     var num = document.createElement('span'); num.className = 'lg-num'; num.textContent = String(i + 1);
     var nm = document.createElement('span'); nm.className = 'lg-name';
-    nm.textContent = tiers[i].custom ? '⭐내 이모티콘' : tiers[i].name;
+    nm.textContent = tiers[i].custom ? (allCustom ? tiers[i].name : '⭐내 이모티콘') : tiers[i].name;
     item.appendChild(cv); item.appendChild(num); item.appendChild(nm);
     box.appendChild(item);
   }
-  if(!customKind){
+  box.parentNode.classList.toggle('all-custom', allCustom);
+  if(allCustom){
+    $('legendTip').innerHTML = '내 그림 6개가 차례로 커져요! 같은 그림 2개가 만나면 합쳐져요 · 6+6 = <b>+1,000점</b>';
+  } else if(!customKind){
     $('legendTip').textContent = '내 이모티콘을 만들고 🎮를 누르면 1단계가 내 그림으로 바뀌어요!';
   }
 }
@@ -891,12 +897,13 @@ function loadAllImages(){
 /* 검증용 읽기 전용 훅 */
 window.__game = {
   tiers: function(){
-    return tiers.map(function(t, i){ return { tier: i + 1, name: t.name, custom: !!t.custom, file: t.file || '', src: t.custom ? 'data-url' : t.src }; });
+    return tiers.map(function(t, i){ return { tier: i + 1, name: t.name, custom: !!t.custom, file: t.file || '', src: t.custom ? 'data-url' : t.src, dataLen: t.custom ? t.src.length : 0 }; });
   },
   state: function(){
-    var loaded = 0; for(var i = 0; i < TIER_COUNT; i++) if(faceImgs[i]) loaded++;
+    var loaded = 0, customTiers = 0;
+    for(var i = 0; i < TIER_COUNT; i++){ if(faceImgs[i]) loaded++; if(tiers[i].custom) customTiers++; }
     return { score: score, playCount: playCount, running: running, gameOver: gameOver, timeLeftMs: timeLeftMs,
-             bestTier: bestTier + 1, finalMerges: finalMerges, bodies: normal.bodies.length, customKind: customKind, ready: spritesReady, loaded: loaded };
+             bestTier: bestTier + 1, finalMerges: finalMerges, bodies: normal.bodies.length, customKind: customKind, allCustom: allCustom, customTiers: customTiers, ready: spritesReady, loaded: loaded };
   }
 };
 

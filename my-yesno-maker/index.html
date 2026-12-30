@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#1B1F3B">
+<title>나만의 YES/NO 이야기 게임</title>
+<!--
+  나만의 YES / NO 이야기 게임 메이커 (학생용)
+  - 단일 HTML 파일. 외부 CDN·폰트·이미지·서버 0개. CSS/JS 전부 이 파일 안에 있음.
+  - 저사양 7인치 안드로이드 태블릿 기준: backdrop-filter·움직이는 배경·파티클 없음.
+    애니메이션은 질문 카드의 가벼운 반짝임(2프레임 border-color·opacity 변화)만 두었고, prefers-reduced-motion이면 끕니다.
+  - 선택 버튼(YES / NO)은 2열 grid로 한 줄에 나란히 놓입니다.
+  - 수렴형 구조: 시작 A와 결말 D는 어떤 선택이든 같고, 중간 과정(B·C)만 4가지 루트로 달라집니다.
+  - 고른 사진은 클라이언트 Canvas로 가로 최대 640px · 높이 최대 960px · JPEG 0.72로 줄여 data:image/jpeg로만 메모리에 둡니다.
+  - 서버 전송·로그인·학생 실명 입력 없음. 새로고침하면 처음부터입니다.
+-->
+<script>window.__err=[];window.addEventListener('error',function(e){window.__err.push('error: '+(e.message||e.type)+' @'+(e.lineno||0));});window.addEventListener('unhandledrejection',function(e){window.__err.push('rejection: '+e.reason);});</script>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  [hidden]{display:none!important;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic','Nanum Gothic',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+    background:#F4EEDD;
+    color:#23203A;
+    min-height:100dvh;
+    display:flex;
+    flex-direction:column;
+    word-break:keep-all;
+    overflow-wrap:anywhere;
+    -webkit-text-size-adjust:100%;
+  }
+  button{font-family:inherit;cursor:pointer;}
+  img{max-width:100%;}
+  input,textarea{font-family:inherit;}
+
+  /* ── 상단 바 ── */
+  .top{background:#1B1F3B;color:#fff;position:sticky;top:0;z-index:20;box-shadow:0 4px 0 #0F1228;}
+  .top-inner{max-width:720px;margin:0 auto;padding:9px 14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 10px;}
+  .top-txt{min-width:0;flex:1 1 180px;}
+  .top h1{margin:0;font-size:19px;line-height:1.25;letter-spacing:-.3px;}
+  .top .sub{margin:2px 0 0;font-size:12px;font-weight:800;color:#FFD23F;line-height:1.35;}
+  .top-acts{display:flex;gap:6px;flex-wrap:wrap;}
+  .hbtn{border-radius:999px;font-weight:900;font-size:13.5px;padding:8px 11px;line-height:1.2;white-space:nowrap;border:2px solid #0F1228;box-shadow:0 3px 0 #0F1228;}
+  .hbtn.ex{background:#FFD23F;color:#1B1F3B;}
+  .hbtn.clr{background:#fff;color:#1B1F3B;}
+  .hbtn:active{transform:translateY(2px);}
+  .found{background:#FFD23F;color:#1B1F3B;border-radius:999px;padding:7px 12px;font-weight:900;font-size:13px;white-space:nowrap;border:2px solid #0F1228;flex:0 0 auto;}
+
+  main{flex:1;width:100%;max-width:720px;margin:0 auto;padding:12px 12px 26px;display:flex;flex-direction:column;gap:12px;}
+  body.is-make main{padding-bottom:122px;}
+
+  /* ── 4단계 표시 (A B C D) ── */
+  .pips{display:flex;align-items:center;justify-content:center;gap:5px;padding:2px 0;}
+  .pip{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:18px;background:#fff;border:3px solid #C9C2B0;color:#9A93A8;}
+  .pip.red{--c:#E53935;--cd:#8E1B18;}
+  .pip.orange{--c:#F57C00;--cd:#9A4A00;}
+  .pip.green{--c:#22A352;--cd:#12602E;}
+  .pip.purple{--c:#7B3FE4;--cd:#4C1D95;}
+  .pip.on{background:var(--c);border-color:var(--cd);color:#fff;}
+  .pip.cur{box-shadow:0 0 0 3px #1B1F3B;}
+  .plink{width:16px;height:4px;border-radius:2px;background:#C9C2B0;}
+  .plink.on{background:#1B1F3B;}
+
+  /* ── 만들기: 제목 · 탭 ── */
+  .fl{display:block;font-size:13.5px;font-weight:900;color:#3A3556;margin:12px 0 5px;letter-spacing:-.1px;}
+  .fl.y{color:#12602E;}
+  .fl.n{color:#8A1F22;}
+  .titlebox{background:#fff;border:3px solid #1B1F3B;border-radius:20px;padding:10px 13px 13px;box-shadow:0 5px 0 #1B1F3B;}
+  .titlebox .fl{margin-top:0;}
+  .ti,.ta{display:block;width:100%;font-size:17px;font-weight:700;color:#23203A;background:#fff;border:3px solid #C9C2B0;border-radius:14px;padding:10px 12px;line-height:1.45;min-width:0;}
+  .ti::placeholder,.ta::placeholder{color:#9A93A8;font-weight:700;}
+  .ti:focus,.ta:focus{outline:none;border-color:#1B1F3B;box-shadow:0 0 0 3px #FFD23F;}
+  .ta{resize:vertical;min-height:68px;}
+  .title-input{font-size:20px;font-weight:900;border-color:#1B1F3B;}
+
+  .tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;padding-top:7px;}
+  .tab{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;border-radius:16px;border:3px solid #C9C2B0;background:#fff;padding:8px 3px 9px;color:#6B6680;min-width:0;}
+  .tab.red{--c:#E53935;--cd:#8E1B18;}
+  .tab.orange{--c:#F57C00;--cd:#9A4A00;}
+  .tab.green{--c:#22A352;--cd:#12602E;}
+  .tab.purple{--c:#7B3FE4;--cd:#4C1D95;}
+  .tab .tl{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;background:#EFE9D8;color:#8E879C;}
+  .tab .tn{font-size:13.5px;font-weight:900;letter-spacing:-.2px;white-space:nowrap;}
+  .tab.on{background:var(--c);border-color:var(--cd);color:#fff;box-shadow:0 4px 0 var(--cd);}
+  .tab.on .tl{background:#fff;color:var(--cd);}
+  .tab .done{position:absolute;top:-8px;right:-4px;width:22px;height:22px;border-radius:50%;background:#22A352;color:#fff;border:2px solid #fff;font-size:12px;font-weight:900;display:flex;align-items:center;justify-content:center;line-height:1;box-shadow:0 2px 0 #12602E;}
+
+  .tabhint{margin:0;font-size:14px;font-weight:800;color:#5A5570;line-height:1.5;background:#fff;border:2px solid #E2DAC6;border-radius:14px;padding:9px 12px;}
+
+  /* ── 만들기: 카드 ── */
+  .tabcards{display:flex;flex-direction:column;gap:12px;}
+  .mcard{border-radius:20px;border:3px solid var(--c);background:var(--bg);box-shadow:0 5px 0 var(--cd);overflow:hidden;min-width:0;}
+  .mcard.red{--c:#E53935;--cd:#8E1B18;--bg:#FFF1F1;}
+  .mcard.orange{--c:#F57C00;--cd:#9A4A00;--bg:#FFF5E6;}
+  .mcard.green{--c:#22A352;--cd:#12602E;--bg:#EAF8EE;}
+  .mcard.purple{--c:#7B3FE4;--cd:#4C1D95;--bg:#F3ECFF;}
+  .mcard-head{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--c);color:#fff;}
+  .mbadge{width:38px;height:38px;flex:0 0 38px;border-radius:50%;background:#fff;color:var(--cd);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;border:2px solid var(--cd);letter-spacing:-.5px;line-height:1;}
+  .mh-txt{min-width:0;}
+  .mcard-title{font-size:17px;font-weight:900;line-height:1.2;letter-spacing:-.3px;}
+  .mcard-sub{margin-top:1px;font-size:12.5px;font-weight:900;opacity:.95;line-height:1.3;}
+  .mcard-body{padding:12px 13px 14px;display:flex;flex-direction:column;min-width:0;}
+  .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;}
+  .two .ti{font-size:16px;padding:9px 10px;}
+
+  /* ── 만들기: 그림 고르기 ── */
+  .imgwrap{min-width:0;}
+  .imgbox.empty{border:3px dashed var(--c);border-radius:16px;background:#fff;padding:13px 12px;display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;}
+  .imgph{font-size:34px;line-height:1;}
+  .imptxt{font-size:15.5px;font-weight:900;color:#23203A;line-height:1.4;}
+  .imptxt span{display:block;margin-top:2px;font-size:12.5px;font-weight:800;color:#7A7590;}
+  .pickwrap{position:relative;display:inline-block;max-width:100%;margin-top:3px;}
+  .pickbtn{display:inline-flex;align-items:center;justify-content:center;border-radius:16px;background:#1B1F3B;color:#fff;border:3px solid #0F1228;box-shadow:0 5px 0 #0F1228;font-weight:900;font-size:16.5px;padding:10px 18px;line-height:1.2;white-space:nowrap;}
+  .filein{position:absolute;left:0;top:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0;margin:0;padding:0;border:0;}
+  .pickwrap:active .pickbtn{transform:translateY(3px);}
+  .imgbox.has{position:relative;}
+  .prev{display:block;width:100%;height:auto;max-height:260px;object-fit:contain;background:#fff;border:3px solid #1B1F3B;border-radius:14px;}
+  .rmbtn{position:absolute;top:8px;right:8px;background:#1B1F3B;color:#fff;border:2px solid #fff;border-radius:999px;padding:7px 12px;font-size:13px;font-weight:900;line-height:1.2;box-shadow:0 3px 0 #0F1228;}
+
+  /* ── 플레이: 이야기 카드 ── */
+  .card{border-radius:22px;border:3px solid;overflow:hidden;background:var(--bg);border-color:var(--c);box-shadow:0 6px 0 var(--cd);}
+  .card.red{--c:#E53935;--cd:#8E1B18;--bg:#FFF1F1;}
+  .card.orange{--c:#F57C00;--cd:#9A4A00;--bg:#FFF5E6;}
+  .card.green{--c:#22A352;--cd:#12602E;--bg:#EAF8EE;}
+  .card.purple{--c:#7B3FE4;--cd:#4C1D95;--bg:#F3ECFF;}
+  .card-head{display:flex;align-items:center;gap:10px;padding:9px 14px;background:var(--c);color:#fff;}
+  .card-head .badge{width:40px;height:40px;flex:0 0 40px;border-radius:50%;background:#fff;color:var(--cd);display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:900;border:2px solid var(--cd);letter-spacing:-.5px;line-height:1;}
+  .card-title{font-size:19px;font-weight:900;letter-spacing:-.3px;line-height:1.2;}
+  .card-tag{margin-left:auto;font-size:12.5px;font-weight:900;background:#fff;color:var(--cd);border-radius:999px;padding:4px 10px;white-space:nowrap;}
+  .card-body{padding:16px 16px 18px;}
+  .scene{display:block;width:100%;height:auto;max-height:320px;object-fit:contain;background:#fff;border:3px solid #1B1F3B;border-radius:14px;margin-bottom:12px;}
+  .noph{height:96px;border-radius:14px;border:3px dashed var(--c);background:#fff;display:flex;align-items:center;justify-content:center;font-size:42px;margin-bottom:12px;line-height:1;}
+  .story-text{margin:0;font-size:24px;line-height:1.5;font-weight:800;letter-spacing:-.4px;color:#23203A;}
+
+  /* ── 질문 카드 (반짝 효과) ── */
+  .q{position:relative;background:#fff;border:3px solid #1B1F3B;border-radius:20px;padding:13px 16px 14px;box-shadow:0 5px 0 #1B1F3B;display:flex;gap:12px;align-items:flex-start;animation:q-twinkle-border 1.6s steps(1,end) infinite;}
+  .q-mark{width:38px;height:38px;flex:0 0 38px;border-radius:50%;background:#FFD23F;border:2px solid #1B1F3B;display:flex;align-items:center;justify-content:center;font-size:21px;font-weight:900;color:#1B1F3B;animation:q-twinkle-mark 1.6s steps(1,end) infinite;}
+  .q-txtwrap{min-width:0;flex:1;}
+  /* 반짝 효과: 저사양태블릿용 — blur·움직임·파티클 없이 border-color/opacity만, 2프레임(steps) 변화 */
+  .spark{position:absolute;line-height:1;pointer-events:none;user-select:none;}
+  .spark.s1{top:-12px;right:22px;font-size:20px;animation:spark-a 1.6s steps(1,end) infinite;}
+  .spark.s2{top:-10px;right:50px;font-size:14px;animation:spark-b 1.6s steps(1,end) infinite;}
+  @keyframes q-twinkle-border{0%,49.99%{border-color:#1B1F3B;}50%,100%{border-color:#E8900A;}}
+  @keyframes q-twinkle-mark{0%,49.99%{background:#FFD23F;}50%,100%{background:#FFF3B0;}}
+  @keyframes spark-a{0%,49.99%{opacity:1;}50%,100%{opacity:.25;}}
+  @keyframes spark-b{0%,49.99%{opacity:.25;}50%,100%{opacity:1;}}
+  .q-label{font-size:12.5px;font-weight:900;color:#7A7590;letter-spacing:.5px;}
+  .q-text{margin:3px 0 0;font-size:21px;font-weight:900;line-height:1.4;letter-spacing:-.3px;}
+
+  /* ── YES / NO 버튼 (2열 나란히) ── */
+  .choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:stretch;}
+  .choice{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:9px;width:100%;min-width:0;text-align:left;border-radius:20px;border:3px solid;padding:12px 12px 14px;color:#fff;min-height:92px;}
+  .choice .yn{flex:0 0 auto;font-size:15px;padding:5px 10px;border-radius:999px;background:#fff;font-weight:900;white-space:nowrap;}
+  .choice .lbl{flex:0 0 auto;min-width:0;max-width:100%;font-size:21px;line-height:1.25;font-weight:900;letter-spacing:-.3px;}
+  .choice.yes{background:#22A352;border-color:#12602E;box-shadow:0 6px 0 #12602E;}
+  .choice.yes .yn{color:#12602E;}
+  .choice.no{background:#E5484D;border-color:#8A1F22;box-shadow:0 6px 0 #8A1F22;}
+  .choice.no .yn{color:#8A1F22;}
+  .choice:active{transform:translateY(3px);}
+
+  /* ── 큰 버튼 ── */
+  .bigbtn{width:100%;border-radius:20px;border:3px solid #4C1D95;background:#7B3FE4;color:#fff;font-size:22px;font-weight:900;letter-spacing:-.3px;padding:17px 14px;box-shadow:0 6px 0 #4C1D95;line-height:1.25;}
+  .bigbtn:active{transform:translateY(3px);}
+  .bigbtn.again{background:#1B1F3B;border-color:#0F1228;box-shadow:0 6px 0 #0F1228;font-size:20px;}
+  .bigbtn.fixbtn{background:#fff;color:#4C1D95;border-color:#7B3FE4;box-shadow:0 6px 0 #7B3FE4;font-size:19px;}
+  .ghost{background:#fff;border:2px solid #C9C2B0;border-radius:999px;padding:9px 15px;font-weight:900;font-size:14px;color:#5A5570;}
+  .playfoot{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:2px;}
+  .hint{margin:0;text-align:center;font-size:13.5px;font-weight:800;color:#6B6680;line-height:1.5;}
+
+  /* ── 하단 고정 바 ── */
+  .bottombar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#F4EEDD;border-top:3px solid #D9D0B8;padding:10px 12px calc(10px + env(safe-area-inset-bottom));}
+  .bottombar-inner{max-width:720px;margin:0 auto;}
+
+  /* ── 토스트 ── */
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 28px);background:#1B1F3B;color:#fff;font-size:15px;font-weight:900;border-radius:16px;padding:11px 16px;box-shadow:0 4px 0 #0F1228;opacity:0;pointer-events:none;transition:opacity .2s ease;z-index:50;text-align:center;line-height:1.4;}
+  .toast.show{opacity:1;}
+  body.is-make .toast{bottom:104px;}
+
+  /* ── 결말 화면 ── */
+  .end-head{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:2px;}
+  .end-title{font-size:28px;font-weight:900;letter-spacing:-.5px;line-height:1.2;text-align:center;}
+  .route-pill{display:inline-flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:6px;background:#F3ECFF;border:3px solid #7B3FE4;color:#4C1D95;border-radius:999px;padding:7px 16px;box-shadow:0 4px 0 #4C1D95;}
+  .route-name{font-size:19px;font-weight:900;}
+  .route-path{font-size:14.5px;font-weight:900;}
+
+  .found-box{background:#FFD23F;border:3px solid #1B1F3B;border-radius:20px;padding:13px 14px 14px;box-shadow:0 5px 0 #1B1F3B;}
+  .found-big{font-size:21px;font-weight:900;text-align:center;letter-spacing:-.3px;}
+  .found-big b{font-size:25px;}
+  .rchips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:10px;}
+  .rchip{background:#fff;border:2px solid #1B1F3B;border-radius:12px;padding:7px 9px;display:flex;flex-direction:column;line-height:1.25;min-width:0;}
+  .rchip .rn{font-size:14px;font-weight:900;color:#1B1F3B;}
+  .rchip .rp{font-size:12.5px;font-weight:900;color:#4C1D95;}
+  .rchip.no{background:#EFE9D8;border-color:#B9B2A0;}
+  .rchip.no .rn{color:#8E879C;}
+  .rchip.no .rp{color:#8E879C;}
+
+  /* ── 4컷 한눈에 보기 ── */
+  .summary-title{font-size:19px;font-weight:900;text-align:center;letter-spacing:-.3px;margin:2px 0 10px;}
+  .cuts{display:flex;flex-direction:column;gap:0;}
+  .cut{display:flex;gap:10px;align-items:stretch;}
+  .cut.red{--c:#E53935;--cd:#8E1B18;--bg:#FFF1F1;}
+  .cut.orange{--c:#F57C00;--cd:#9A4A00;--bg:#FFF5E6;}
+  .cut.green{--c:#22A352;--cd:#12602E;--bg:#EAF8EE;}
+  .cut.purple{--c:#7B3FE4;--cd:#4C1D95;--bg:#F3ECFF;}
+  .cut-rail{flex:0 0 36px;display:flex;flex-direction:column;align-items:center;}
+  .cut-dot{width:36px;height:36px;flex:0 0 36px;border-radius:50%;background:var(--c);border:3px solid var(--cd);color:#fff;font-weight:900;font-size:17px;display:flex;align-items:center;justify-content:center;}
+  .cut-line{flex:1;width:6px;background:var(--c);margin:2px 0 0;border-radius:3px;}
+  .cut:last-child .cut-line{display:none;}
+  .cut-body{flex:1;min-width:0;background:var(--bg);border:3px solid var(--c);border-radius:18px;padding:9px 11px 11px;margin-bottom:10px;box-shadow:0 4px 0 var(--cd);}
+  .cut-head{display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
+  .cut-name{font-size:14.5px;font-weight:900;color:var(--cd);}
+  .cut-note{margin-left:auto;font-size:11.5px;font-weight:900;background:#fff;color:var(--cd);border:2px solid var(--c);border-radius:999px;padding:2px 8px;white-space:nowrap;}
+  .cut-main{display:flex;gap:10px;align-items:flex-start;margin-top:7px;}
+  .cut-img{width:76px;height:76px;flex:0 0 76px;object-fit:cover;border-radius:12px;border:3px solid var(--c);background:#fff;}
+  .cut-ph{width:76px;height:76px;flex:0 0 76px;border-radius:12px;border:3px dashed var(--c);background:#fff;display:flex;align-items:center;justify-content:center;font-size:32px;line-height:1;}
+  .cut-text{margin:0;font-size:16px;line-height:1.45;font-weight:800;letter-spacing:-.2px;color:#23203A;flex:1;min-width:0;}
+
+  @media (min-width:680px){
+    .tabcards.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;}
+  }
+  @media (max-width:420px){
+    .top h1{font-size:17px;}
+    .story-text{font-size:21px;}
+    .q-text{font-size:19px;}
+    .choices{gap:8px;}
+    .choice{padding:10px 10px 12px;min-height:84px;gap:7px;border-radius:18px;}
+    .choice .yn{font-size:13px;padding:4px 8px;}
+    .choice .lbl{font-size:17px;}
+    .end-title{font-size:24px;}
+    .found-big{font-size:18px;}
+    .two .ti{font-size:15px;padding:8px 9px;}
+    .cut-text{font-size:15px;}
+    .cut-img,.cut-ph{width:62px;height:62px;flex-basis:62px;}
+  }
+
+  @media (prefers-reduced-motion:reduce){
+    .q,.q-mark,.spark.s1,.spark.s2{animation:none;}
+    .spark.s1,.spark.s2{opacity:1;}
+  }
+</style>
+</head>
+<body class="is-make">
+<header class="top" id="top"></header>
+<main id="app"></main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="bottombar" id="bottombar">
+  <div class="bottombar-inner">
+    <button type="button" class="bigbtn" id="startGameBtn">🎮 내 게임 시작!</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+
+  /* ===== 기본값 ===== */
+  var MAXW = 640, MAXH = 960, JPEG_Q = 0.72;
+  var DEF = {
+    title:'나의 YES/NO 이야기',
+    text:'(아직 대사가 없어요. 🛠️ 게임 고치기에서 채워 보세요!)',
+    question:'어떻게 할까요?',
+    yes:'그렇게 한다',
+    no:'그러지 않는다'
+  };
+  var ICONS = {A:'📖', B:'🧭', C:'✨', D:'🏁'};
+
+  var NODES = {
+    'A':{color:'red', badge:'A', name:'이야기 A', sub:'시작', kind:'q'},
+    'B.Y':{color:'orange', badge:'B-1', name:'이야기 B-1', sub:'YES 눌렀을 때', kind:'q'},
+    'B.N':{color:'orange', badge:'B-2', name:'이야기 B-2', sub:'NO 눌렀을 때', kind:'q'},
+    'C.YY':{color:'green', badge:'C-1', name:'이야기 C-1', sub:'YES → YES', kind:'t'},
+    'C.YN':{color:'green', badge:'C-2', name:'이야기 C-2', sub:'YES → NO', kind:'t'},
+    'C.NY':{color:'green', badge:'C-3', name:'이야기 C-3', sub:'NO → YES', kind:'t'},
+    'C.NN':{color:'green', badge:'C-4', name:'이야기 C-4', sub:'NO → NO', kind:'t'},
+    'D':{color:'purple', badge:'D', name:'이야기 D', sub:'결말', kind:'t'}
+  };
+  var ALL_NODES = ['A','B.Y','B.N','C.YY','C.YN','C.NY','C.NN','D'];
+
+  var TABS = [
+    {key:'A', letter:'A', name:'시작', color:'red', nodes:['A'],
+     hint:'이야기의 첫 장면이에요. 그림과 대사, 질문, YES·NO 버튼에 들어갈 말을 적어요.'},
+    {key:'B', letter:'B', name:'중간', color:'orange', nodes:['B.Y','B.N'],
+     hint:'YES를 고르면 B-1, NO를 고르면 B-2로 이어져요. 두 갈래 이야기를 각각 만들어요.'},
+    {key:'C', letter:'C', name:'반전', color:'green', nodes:['C.YY','C.YN','C.NY','C.NN'],
+     hint:'두 번 고른 길마다 다른 반전 장면이 펼쳐져요. 네 칸을 모두 채워요.'},
+    {key:'D', letter:'D', name:'결말', color:'purple', nodes:['D'],
+     hint:'어떤 선택을 해도 마지막에는 이 결말에 도착해요. 이야기를 멋지게 마무리해요.'}
+  ];
+  var ROUTES = {
+    YY:{name:'1번 루트', mark:'YES → YES'},
+    YN:{name:'2번 루트', mark:'YES → NO'},
+    NY:{name:'3번 루트', mark:'NO → YES'},
+    NN:{name:'4번 루트', mark:'NO → NO'}
+  };
+  var ROUTE_ORDER = ['YY','YN','NY','NN'];
+
+  function fieldsOf(id){ return NODES[id].kind === 'q' ? ['text','question','yes','no'] : ['text']; }
+  var ALL_TEXT_FIELDS = [];
+  (function(){
+    for(var i = 0; i < ALL_NODES.length; i++){
+      var f = fieldsOf(ALL_NODES[i]);
+      for(var j = 0; j < f.length; j++) ALL_TEXT_FIELDS.push(ALL_NODES[i] + '.' + f[j]);
+    }
+  })();
+
+  /* ===== 상태 (메모리에만 저장, 서버 전송 없음) ===== */
+  function blankGame(){
+    return {
+      title:'',
+      A:{img:null, text:'', question:'', yes:'', no:''},
+      B:{
+        Y:{img:null, text:'', question:'', yes:'', no:''},
+        N:{img:null, text:'', question:'', yes:'', no:''}
+      },
+      C:{
+        YY:{img:null, text:''}, YN:{img:null, text:''},
+        NY:{img:null, text:''}, NN:{img:null, text:''}
+      },
+      D:{img:null, text:''}
+    };
+  }
+
+  /* 순수 창작 예시 동화 (저작권 문제 없는 짧은 이야기) */
+  function exampleGame(){
+    return {
+      title:'반짝이는 열쇠',
+      A:{img:null,
+        text:'학교 뒷산에서 반짝이는 열쇠를 주웠다!',
+        question:'이 열쇠로 오래된 나무 문을 열어 볼까요?',
+        yes:'열어 본다',
+        no:'문을 두드려 본다'},
+      B:{
+        Y:{img:null,
+          text:'열쇠를 꽂자 나무 문이 삐걱 하고 열렸다. 안에는 작은 숲이 있었다!',
+          question:'문 안쪽으로 한 걸음 들어가 볼까요?',
+          yes:'안으로 들어간다',
+          no:'문 밖에서 불러 본다'},
+        N:{img:null,
+          text:'문을 톡톡 두드리자 안에서 다람쥐가 고개를 내밀고 열쇠를 보고 깜짝 놀랐다!',
+          question:'다람쥐를 따라가 볼까요?',
+          yes:'다람쥐를 따라간다',
+          no:'제자리에 서서 기다린다'}
+      },
+      C:{
+        YY:{img:null, text:'작은 숲 안에는 반짝이는 씨앗 상자가 숨어 있었다. 열쇠로 상자를 열자 씨앗들이 바람에 날려 올라갔다!'},
+        YN:{img:null, text:'문 밖에서 이름을 불렀더니 숲속에서 작은 종소리가 대답했다. 나무 문이 사르르 사라지며 열쇠가 다시 빛났다!'},
+        NY:{img:null, text:'다람쥐를 따라가 보니 숲속 동물들이 모여 있었다. 다람쥐가 열쇠를 가리키며 숨겨 둔 씨앗을 보여 주었다!'},
+        NN:{img:null, text:'가만히 서서 기다리자 바람이 불고, 열쇠가 저절로 빛나며 숲속 길을 가리켰다!'}
+      },
+      D:{img:null, text:'그날 이후 학교 뒷산에는 반짝이는 꽃밭이 생겼다. 주운 열쇠는 다시 작은 상자 속에 조용히 잠들었다.'}
+    };
+  }
+
+  var game = blankGame();
+  var mode = 'make';        /* 'make' | 'play' */
+  var activeTab = 'A';
+  var play = {step:1, path:''};
+  var foundSet = {};
+
+  var topEl = document.getElementById('top');
+  var app = document.getElementById('app');
+  var toastEl = document.getElementById('toast');
+  var bottombar = document.getElementById('bottombar');
+  var startBtn = document.getElementById('startGameBtn');
+
+  /* ===== 도우미 ===== */
+  function esc(s){
+    return String(s == null ? '' : s)
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+      .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  }
+  function pick(v, d){
+    v = (v == null ? '' : String(v)).trim();
+    return v ? v : d;
+  }
+  function domId(id){ return id.replace(/\./g, '-'); }
+  function nodeIn(g, id){
+    var p = id.split('.');
+    return p.length === 1 ? g[p[0]] : g[p[0]][p[1]];
+  }
+  function getNode(id){ return nodeIn(game, id); }
+  function getField(pathStr){
+    var i = pathStr.lastIndexOf('.');
+    return getNode(pathStr.slice(0, i))[pathStr.slice(i + 1)];
+  }
+  function foundCount(){ return Object.keys(foundSet).length; }
+  function pathMark(path){
+    return (path.charAt(0) === 'Y' ? 'YES' : 'NO') + ' → ' + (path.charAt(1) === 'Y' ? 'YES' : 'NO');
+  }
+  function cBadge(path){
+    if(path === 'YY') return 'C-1';
+    if(path === 'YN') return 'C-2';
+    if(path === 'NY') return 'C-3';
+    return 'C-4';
+  }
+
+  var toastTimer = null;
+  function toast(msg){
+    toastEl.textContent = msg;
+    toastEl.className = 'toast show';
+    if(toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toastEl.className = 'toast'; }, 2800);
+  }
+
+  /* ===== 상단 바 · 하단 바 ===== */
+  function renderTop(){
+    if(mode === 'make'){
+      topEl.innerHTML =
+        '<div class="top-inner">' +
+          '<div class="top-txt">' +
+            '<h1>나만의 YES/NO 이야기 게임</h1>' +
+            '<p class="sub">내 그림으로 직접 만들고 친구와 플레이해요!</p>' +
+          '</div>' +
+          '<div class="top-acts">' +
+            '<button type="button" class="hbtn ex" id="fillExBtn">📝 예시로 채우기</button>' +
+            '<button type="button" class="hbtn clr" id="clearBtn">🗑️ 새로 쓰기</button>' +
+          '</div>' +
+        '</div>';
+      document.getElementById('fillExBtn').addEventListener('click', onFillExample);
+      document.getElementById('clearBtn').addEventListener('click', onClearAll);
+      document.body.className = 'is-make';
+      bottombar.hidden = false;
+    } else {
+      var title = pick(game.title, DEF.title);
+      topEl.innerHTML =
+        '<div class="top-inner">' +
+          '<div class="top-txt">' +
+            '<h1>' + esc(title) + '</h1>' +
+            '<p class="sub">YES / NO 이야기 게임</p>' +
+          '</div>' +
+          '<div class="found" id="foundChip" aria-live="polite">4가지 루트 중 ' + foundCount() + '개 발견!</div>' +
+        '</div>';
+      document.body.className = 'is-play';
+      bottombar.hidden = true;
+    }
+  }
+  function updateFoundChip(){
+    var el = document.getElementById('foundChip');
+    if(el) el.textContent = '4가지 루트 중 ' + foundCount() + '개 발견!';
+  }
+
+  /* ===== 만들기 모드 ===== */
+  function tabDone(tab){
+    var total = 0, filled = 0;
+    for(var i = 0; i < tab.nodes.length; i++){
+      var node = getNode(tab.nodes[i]);
+      var f = fieldsOf(tab.nodes[i]);
+      for(var j = 0; j < f.length; j++){
+        total++;
+        if((node[f[j]] || '').trim()) filled++;
+      }
+    }
+    return filled === total;
+  }
+  function refreshTabDots(){
+    for(var i = 0; i < TABS.length; i++){
+      var dot = document.getElementById('tabdot-' + TABS[i].key);
+      if(dot) dot.hidden = !tabDone(TABS[i]);
+    }
+  }
+
+  function imgBoxHtml(id){
+    var node = getNode(id);
+    var did = domId(id);
+    if(node.img){
+      return '<div class="imgbox has">' +
+        '<img class="prev" src="' + node.img + '" alt="고른 그림 미리보기">' +
+        '<button type="button" class="rmbtn" data-action="rmimg" data-node="' + id + '">✕ 빼기</button>' +
+      '</div>';
+    }
+    return '<div class="imgbox empty">' +
+      '<span class="imgph" aria-hidden="true">🎨</span>' +
+      '<div class="imptxt">아직 그림이 없어요<span>그림 없이도 멋진 색 카드로 보여 줘요.</span></div>' +
+      '<div class="pickwrap">' +
+        '<label class="pickbtn" for="file-' + did + '">📷 사진 고르기</label>' +
+        '<input type="file" class="filein" id="file-' + did + '" accept="image/*" data-file="' + id + '">' +
+      '</div>' +
+    '</div>';
+  }
+  function refreshImgBox(id){
+    var el = document.getElementById('imgbox-' + domId(id));
+    if(el) el.innerHTML = imgBoxHtml(id);
+  }
+
+  function makerCardHtml(id){
+    var meta = NODES[id], node = getNode(id);
+    var h = '<article class="mcard ' + meta.color + '" data-node="' + id + '">' +
+      '<div class="mcard-head">' +
+        '<span class="mbadge">' + meta.badge + '</span>' +
+        '<div class="mh-txt">' +
+          '<div class="mcard-title">' + meta.name + '</div>' +
+          '<div class="mcard-sub">' + meta.sub + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="mcard-body">' +
+        '<div class="imgwrap" id="imgbox-' + domId(id) + '">' + imgBoxHtml(id) + '</div>' +
+        '<label class="fl">📖 대사</label>' +
+        '<textarea class="ta" rows="2" maxlength="160" data-field="' + id + '.text" placeholder="이 장면에서 무슨 일이 일어났는지 적어요">' + esc(node.text) + '</textarea>';
+    if(meta.kind === 'q'){
+      h += '<label class="fl">❓ 질문</label>' +
+        '<input type="text" class="ti" maxlength="70" data-field="' + id + '.question" placeholder="예: 이 열쇠로 문을 열어 볼까요?" value="' + esc(node.question) + '">' +
+        '<div class="two">' +
+          '<div><label class="fl y">⭕ YES 버튼 말</label><input type="text" class="ti" maxlength="30" data-field="' + id + '.yes" placeholder="예: 열어 본다" value="' + esc(node.yes) + '"></div>' +
+          '<div><label class="fl n">❌ NO 버튼 말</label><input type="text" class="ti" maxlength="30" data-field="' + id + '.no" placeholder="예: 그냥 지나간다" value="' + esc(node.no) + '"></div>' +
+        '</div>';
+    }
+    h += '</div></article>';
+    return h;
+  }
+
+  function renderMaker(){
+    var tab = TABS[0];
+    for(var i = 0; i < TABS.length; i++){ if(TABS[i].key === activeTab) tab = TABS[i]; }
+
+    var tabsHtml = '<div class="tabs" role="tablist" aria-label="이야기 단계">';
+    for(var t = 0; t < TABS.length; t++){
+      var tb = TABS[t];
+      var on = tb.key === activeTab;
+      tabsHtml += '<button type="button" role="tab" aria-selected="' + (on ? 'true' : 'false') + '" class="tab ' + tb.color + (on ? ' on' : '') + '" data-action="tab" data-tab="' + tb.key + '">' +
+        '<span class="tl">' + tb.letter + '</span>' +
+        '<span class="tn">' + tb.name + '</span>' +
+        '<span class="done" id="tabdot-' + tb.key + '"' + (tabDone(tb) ? '' : ' hidden') + '>✓</span>' +
+      '</button>';
+    }
+    tabsHtml += '</div>';
+
+    var cards = '';
+    for(var j = 0; j < tab.nodes.length; j++) cards += makerCardHtml(tab.nodes[j]);
+
+    app.innerHTML =
+      '<section class="titlebox">' +
+        '<label class="fl" for="gameTitle">🎮 게임 제목</label>' +
+        '<input id="gameTitle" type="text" class="ti title-input" maxlength="24" data-field="title" placeholder="예: 나의 요괴 모험" value="' + esc(game.title) + '">' +
+      '</section>' +
+      tabsHtml +
+      '<p class="tabhint">' + tab.hint + '</p>' +
+      '<div class="tabcards' + (tab.nodes.length > 1 ? ' g2' : '') + '">' + cards + '</div>';
+
+    window.scrollTo(0, 0);
+  }
+
+  function hasAnyContent(){
+    if((game.title || '').trim()) return true;
+    for(var i = 0; i < ALL_TEXT_FIELDS.length; i++){
+      if((getField(ALL_TEXT_FIELDS[i]) || '').trim()) return true;
+    }
+    for(var j = 0; j < ALL_NODES.length; j++){
+      if(getNode(ALL_NODES[j]).img) return true;
+    }
+    return false;
+  }
+
+  function onFillExample(){
+    if(hasAnyContent() && !window.confirm('지금 쓴 글자를 예시 이야기로 바꿀까요? (고른 사진은 그대로 남아요)')) return;
+    var ex = exampleGame();
+    game.title = ex.title;
+    for(var i = 0; i < ALL_NODES.length; i++){
+      var id = ALL_NODES[i];
+      var f = fieldsOf(id);
+      var src = nodeIn(ex, id), dst = getNode(id);
+      for(var j = 0; j < f.length; j++) dst[f[j]] = src[f[j]];
+    }
+    foundSet = {};
+    activeTab = 'A';
+    mode = 'make';
+    renderTop();
+    renderMaker();
+    toast('예시 이야기로 채웠어요! 🎮 내 게임 시작!을 눌러 보세요.');
+  }
+
+  function onClearAll(){
+    if(hasAnyContent() && !window.confirm('지금까지 만든 내용과 사진을 모두 지우고 처음부터 새로 쓸까요?')) return;
+    game = blankGame();
+    foundSet = {};
+    activeTab = 'A';
+    mode = 'make';
+    renderTop();
+    renderMaker();
+    toast('처음부터 새로 시작해요!');
+  }
+
+  /* ===== 사진 줄이기 (가로 최대 640px · JPEG 0.72) ===== */
+  function handleFile(id, file){
+    if(!file) return;
+    if(file.type && file.type.indexOf('image/') !== 0){
+      toast('사진 파일만 고를 수 있어요.');
+      return;
+    }
+    var url = URL.createObjectURL(file);
+    var im = new Image();
+    im.onload = function(){
+      var w = im.naturalWidth || im.width, h = im.naturalHeight || im.height;
+      if(!w || !h){
+        URL.revokeObjectURL(url);
+        toast('사진을 읽지 못했어요. 다른 사진으로 해 보세요.');
+        return;
+      }
+      try{
+        var scale = Math.min(1, MAXW / w, MAXH / h);
+        var cw = Math.max(1, Math.round(w * scale));
+        var ch = Math.max(1, Math.round(h * scale));
+        var cv = document.createElement('canvas');
+        cv.width = cw; cv.height = ch;
+        var ctx = cv.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, cw, ch);
+        ctx.drawImage(im, 0, 0, cw, ch);
+        var data = cv.toDataURL('image/jpeg', JPEG_Q);
+        getNode(id).img = data;
+        cv.width = 0; cv.height = 0;
+        URL.revokeObjectURL(url);
+        im.onload = null; im.onerror = null; im.src = '';
+        refreshImgBox(id);
+        toast('사진을 넣었어요! (가볍게 줄여서 저장했어요)');
+      }catch(err){
+        URL.revokeObjectURL(url);
+        toast('사진을 줄이지 못했어요. 다른 사진으로 해 보세요.');
+      }
+    };
+    im.onerror = function(){
+      URL.revokeObjectURL(url);
+      toast('사진을 읽지 못했어요. 다른 사진으로 해 보세요.');
+    };
+    im.src = url;
+  }
+
+  /* ===== 게임 시작 ===== */
+  function onStart(){
+    var anyText = false, allFilled = true;
+    for(var i = 0; i < ALL_TEXT_FIELDS.length; i++){
+      var v = (getField(ALL_TEXT_FIELDS[i]) || '').trim();
+      if(v) anyText = true; else allFilled = false;
+    }
+    if(!anyText){
+      toast('아직 만든 내용이 없어요. 📝 예시로 채우기를 눌러 시작해 봐요!');
+      return;
+    }
+    mode = 'play';
+    play.step = 1;
+    play.path = '';
+    renderTop();
+    renderPlay();
+    if(!allFilled) toast('빈칸은 기본 문구로 채워서 시작할게요!');
+  }
+
+  /* ===== 플레이 모드 ===== */
+  function pipsHtml(cur){
+    var items = [['A','red'],['B','orange'],['C','green'],['D','purple']];
+    var h = '<div class="pips" aria-label="이야기 순서">';
+    for(var i = 0; i < items.length; i++){
+      var n = i + 1;
+      var cls = 'pip ' + items[i][1] + (n <= cur ? ' on' : '') + (n === cur ? ' cur' : '');
+      if(i > 0) h += '<span class="plink' + (n <= cur ? ' on' : '') + '"></span>';
+      h += '<span class="' + cls + '">' + items[i][0] + '</span>';
+    }
+    return h + '</div>';
+  }
+
+  function cardHtml(color, badge, title, tag, node){
+    var h = '<section class="card ' + color + '">' +
+      '<div class="card-head">' +
+        '<span class="badge">' + badge + '</span>' +
+        '<span class="card-title">' + title + '</span>' +
+        '<span class="card-tag">' + tag + '</span>' +
+      '</div>' +
+      '<div class="card-body">';
+    if(node.img){
+      h += '<img class="scene" src="' + node.img + '" alt="내가 넣은 그림">';
+    } else {
+      var stepKey = color === 'red' ? 'A' : color === 'orange' ? 'B' : color === 'green' ? 'C' : 'D';
+      h += '<div class="noph" aria-hidden="true">' + ICONS[stepKey] + '</div>';
+    }
+    h += '<p class="story-text">' + esc(pick(node.text, DEF.text)) + '</p></div></section>';
+    return h;
+  }
+
+  function qHtml(q){
+    return '<section class="q">' +
+      '<span class="spark s1" aria-hidden="true">✨</span>' +
+      '<span class="spark s2" aria-hidden="true">✨</span>' +
+      '<span class="q-mark" aria-hidden="true">?</span>' +
+      '<div class="q-txtwrap">' +
+        '<div class="q-label">어떻게 할까요?</div>' +
+        '<p class="q-text">' + esc(q) + '</p>' +
+      '</div>' +
+    '</section>';
+  }
+
+  function choicesHtml(yl, nl){
+    return '<div class="choices">' +
+      '<button type="button" class="choice yes" data-action="choice" data-yn="Y">' +
+        '<span class="yn">⭕ YES</span>' +
+        '<span class="lbl">' + esc(yl) + '</span>' +
+      '</button>' +
+      '<button type="button" class="choice no" data-action="choice" data-yn="N">' +
+        '<span class="yn">❌ NO</span>' +
+        '<span class="lbl">' + esc(nl) + '</span>' +
+      '</button>' +
+    '</div>';
+  }
+
+  function renderPlay(){
+    window.scrollTo(0, 0);
+    if(play.step === 4){ renderEnding(); return; }
+    var html = '';
+
+    if(play.step === 1){
+      var a = game.A;
+      html = pipsHtml(1) +
+        cardHtml('red', 'A', '이야기 A', '시작', a) +
+        qHtml(pick(a.question, DEF.question)) +
+        choicesHtml(pick(a.yes, DEF.yes), pick(a.no, DEF.no));
+    } else if(play.step === 2){
+      var first = play.path.charAt(0);
+      var b = first === 'Y' ? game.B.Y : game.B.N;
+      html = pipsHtml(2) +
+        cardHtml('orange', first === 'Y' ? 'B-1' : 'B-2', '이야기 B', first === 'Y' ? 'YES 눌렀을 때' : 'NO 눌렀을 때', b) +
+        qHtml(pick(b.question, DEF.question)) +
+        choicesHtml(pick(b.yes, DEF.yes), pick(b.no, DEF.no));
+    } else {
+      var c = game.C[play.path];
+      html = pipsHtml(3) +
+        cardHtml('green', cBadge(play.path), '이야기 C', pathMark(play.path), c) +
+        '<button type="button" class="bigbtn" data-action="toend">✨ 결말 보기 (이야기 D)</button>';
+    }
+
+    html += '<div class="playfoot">' +
+      (play.step > 1 ? '<button type="button" class="ghost" data-action="resetplay">↺ 처음부터 다시</button>' : '') +
+      '<button type="button" class="ghost" data-action="fix">🛠️ 게임 고치기</button>' +
+    '</div>';
+
+    app.innerHTML = html;
+    updateFoundChip();
+  }
+
+  function renderEnding(){
+    var path = play.path;
+    if(!foundSet[path]) foundSet[path] = true;
+    updateFoundChip();
+    var n = foundCount();
+    var R = ROUTES[path];
+
+    var chips = '';
+    for(var i = 0; i < ROUTE_ORDER.length; i++){
+      var k = ROUTE_ORDER[i];
+      if(foundSet[k]){
+        chips += '<div class="rchip">' +
+          '<span class="rn">✅ ' + ROUTES[k].name + '</span>' +
+          '<span class="rp">' + ROUTES[k].mark + '</span>' +
+        '</div>';
+      } else {
+        chips += '<div class="rchip no">' +
+          '<span class="rn">??? 루트</span>' +
+          '<span class="rp">아직 발견 전</span>' +
+        '</div>';
+      }
+    }
+
+    var first = path.charAt(0);
+    var bNode = first === 'Y' ? game.B.Y : game.B.N;
+    var cNode = game.C[path];
+    var cutsData = [
+      {letter:'A', color:'red', icon:ICONS.A, name:'이야기 A', note:'시작', node:game.A},
+      {letter:'B', color:'orange', icon:ICONS.B, name:'이야기 B', note:first === 'Y' ? 'YES 눌렀을 때' : 'NO 눌렀을 때', node:bNode},
+      {letter:'C', color:'green', icon:ICONS.C, name:'이야기 C', note:R.mark, node:cNode},
+      {letter:'D', color:'purple', icon:ICONS.D, name:'이야기 D', note:'결말', node:game.D}
+    ];
+
+    var cuts = '<div class="cuts">';
+    for(var j = 0; j < cutsData.length; j++){
+      var cd = cutsData[j];
+      var thumb = cd.node.img
+        ? '<img class="cut-img" src="' + cd.node.img + '" alt="">'
+        : '<span class="cut-ph" aria-hidden="true">' + cd.icon + '</span>';
+      cuts += '<div class="cut ' + cd.color + '">' +
+        '<div class="cut-rail">' +
+          '<span class="cut-dot">' + cd.letter + '</span>' +
+          '<span class="cut-line"></span>' +
+        '</div>' +
+        '<div class="cut-body">' +
+          '<div class="cut-head">' +
+            '<span class="cut-name">' + cd.name + '</span>' +
+            '<span class="cut-note">' + cd.note + '</span>' +
+          '</div>' +
+          '<div class="cut-main">' + thumb +
+            '<p class="cut-text">' + esc(pick(cd.node.text, DEF.text)) + '</p>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }
+    cuts += '</div>';
+
+    var html =
+      pipsHtml(4) +
+      '<section class="end-head">' +
+        '<div class="end-title">🎉 이야기 완성!</div>' +
+        '<div class="route-pill"><span class="route-name">' + R.name + '</span><span class="route-path">(' + R.mark + ')</span></div>' +
+      '</section>' +
+      '<section class="found-box">' +
+        '<div class="found-big">4가지 루트 중 <b>' + n + '개</b> 발견!</div>' +
+        '<div class="rchips">' + chips + '</div>' +
+      '</section>' +
+      cardHtml('purple', 'D', '이야기 D', '공통 결말', game.D) +
+      '<section class="summary">' +
+        '<div class="summary-title">📚 내가 만든 4컷 이야기 (A → B → C → D)</div>' +
+        cuts +
+      '</section>' +
+      '<button type="button" class="bigbtn again" data-action="again">🔄 다른 선택으로 해 보기</button>' +
+      '<button type="button" class="bigbtn fixbtn" data-action="fix">🛠️ 게임 고치기</button>' +
+      '<p class="hint">어떤 길로 가도 마지막 이야기 D에 닿아요. 다른 선택으로 다시 해 보면 새로운 과정을 발견할 수 있어요!</p>';
+
+    app.innerHTML = html;
+    window.scrollTo(0, 0);
+  }
+
+  /* ===== 이벤트 (위임) ===== */
+  app.addEventListener('input', function(e){
+    var t = e.target;
+    if(!t || !t.getAttribute) return;
+    var f = t.getAttribute('data-field');
+    if(!f) return;
+    if(f === 'title'){ game.title = t.value; return; }
+    var i = f.lastIndexOf('.');
+    getNode(f.slice(0, i))[f.slice(i + 1)] = t.value;
+    refreshTabDots();
+  });
+
+  app.addEventListener('change', function(e){
+    var t = e.target;
+    if(!t || t.type !== 'file') return;
+    var id = t.getAttribute('data-file');
+    var file = t.files && t.files[0];
+    if(id && file) handleFile(id, file);
+    try{ t.value = ''; }catch(err){}
+  });
+
+  app.addEventListener('click', function(e){
+    var el = e.target && e.target.closest ? e.target.closest('[data-action]') : null;
+    if(!el) return;
+    var act = el.getAttribute('data-action');
+
+    if(act === 'tab'){
+      activeTab = el.getAttribute('data-tab');
+      renderMaker();
+    } else if(act === 'rmimg'){
+      var rid = el.getAttribute('data-node');
+      getNode(rid).img = null;
+      refreshImgBox(rid);
+      toast('그림을 뺐어요.');
+    } else if(act === 'choice'){
+      var yn = el.getAttribute('data-yn');
+      if(play.step === 1){ play.path = yn; play.step = 2; }
+      else if(play.step === 2){ play.path = play.path + yn; play.step = 3; }
+      renderPlay();
+    } else if(act === 'toend'){
+      play.step = 4;
+      renderPlay();
+    } else if(act === 'again'){
+      play.step = 1;
+      play.path = '';
+      renderPlay();
+    } else if(act === 'resetplay'){
+      play.step = 1;
+      play.path = '';
+      renderPlay();
+    } else if(act === 'fix'){
+      mode = 'make';
+      renderTop();
+      renderMaker();
+    }
+  });
+
+  startBtn.addEventListener('click', onStart);
+
+  /* ===== 시작 ===== */
+  renderTop();
+  renderMaker();
+})();
+</script>
+</body>
+</html>

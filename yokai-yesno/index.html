@@ -315,8 +315,7 @@
       html = pipsHtml(1) +
         cardHtml(s1, 'red') +
         qHtml(s1.question) +
-        choicesHtml(s1.choices) +
-        '<p class="hint">YES도 NO도 결말은 같아요. 과정만 달라진답니다!</p>';
+        choicesHtml(s1.choices);
     } else if(state.step === 2){
       var s2 = STEP2[state.path.charAt(0)];
       html = pipsHtml(2) +

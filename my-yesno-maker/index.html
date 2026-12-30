@@ -11,7 +11,7 @@
   - 저사양 7인치 안드로이드 태블릿 기준: backdrop-filter·움직이는 배경·파티클 없음.
     애니메이션은 질문 카드의 가벼운 반짝임(2프레임 border-color·opacity 변화)만 두었고, prefers-reduced-motion이면 끕니다.
   - 선택 버튼(YES / NO)은 2열 grid로 한 줄에 나란히 놓입니다.
-  - 수렴형 구조: 시작 A와 결말 D는 어떤 선택이든 같고, 중간 과정(B·C)만 4가지 루트로 달라집니다.
+  - 수렴형 구조: 기(시작)와 결(결말)은 어떤 선택이든 같고, 승(전개)·전(변화) 과정만 4가지 루트로 달라집니다.
   - 고른 사진은 클라이언트 Canvas로 가로 최대 640px · 높이 최대 960px · JPEG 0.72로 줄여 data:image/jpeg로만 메모리에 둡니다.
   - 서버 전송·로그인·학생 실명 입력 없음. 새로고침하면 처음부터입니다.
 -->
@@ -51,7 +51,7 @@
   main{flex:1;width:100%;max-width:720px;margin:0 auto;padding:12px 12px 26px;display:flex;flex-direction:column;gap:12px;}
   body.is-make main{padding-bottom:122px;}
 
-  /* ── 4단계 표시 (A B C D) ── */
+  /* ── 4단계 표시 (기 승 전 결) ── */
   .pips{display:flex;align-items:center;justify-content:center;gap:5px;padding:2px 0;}
   .pip{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:18px;background:#fff;border:3px solid #C9C2B0;color:#9A93A8;}
   .pip.red{--c:#E53935;--cd:#8E1B18;}
@@ -125,8 +125,9 @@
   .card.orange{--c:#F57C00;--cd:#9A4A00;--bg:#FFF5E6;}
   .card.green{--c:#22A352;--cd:#12602E;--bg:#EAF8EE;}
   .card.purple{--c:#7B3FE4;--cd:#4C1D95;--bg:#F3ECFF;}
-  .card-head{display:flex;align-items:center;gap:10px;padding:9px 14px;background:var(--c);color:#fff;}
+  .card-head{display:flex;align-items:center;gap:10px;padding:9px 14px;background:var(--c);color:#fff;flex-wrap:wrap;}
   .card-head .badge{width:40px;height:40px;flex:0 0 40px;border-radius:50%;background:#fff;color:var(--cd);display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:900;border:2px solid var(--cd);letter-spacing:-.5px;line-height:1;}
+  .card-head .badge.sm{font-size:13px;letter-spacing:-1px;}
   .card-title{font-size:19px;font-weight:900;letter-spacing:-.3px;line-height:1.2;}
   .card-tag{margin-left:auto;font-size:12.5px;font-weight:900;background:#fff;color:var(--cd);border-radius:999px;padding:4px 10px;white-space:nowrap;}
   .card-body{padding:16px 16px 18px;}
@@ -267,32 +268,32 @@
   var ICONS = {A:'📖', B:'🧭', C:'✨', D:'🏁'};
 
   var NODES = {
-    'A':{color:'red', badge:'A', name:'이야기 A', sub:'시작', kind:'q'},
-    'B.Y':{color:'orange', badge:'B-1', name:'이야기 B-1', sub:'YES 눌렀을 때', kind:'q'},
-    'B.N':{color:'orange', badge:'B-2', name:'이야기 B-2', sub:'NO 눌렀을 때', kind:'q'},
-    'C.YY':{color:'green', badge:'C-1', name:'이야기 C-1', sub:'YES → YES', kind:'t'},
-    'C.YN':{color:'green', badge:'C-2', name:'이야기 C-2', sub:'YES → NO', kind:'t'},
-    'C.NY':{color:'green', badge:'C-3', name:'이야기 C-3', sub:'NO → YES', kind:'t'},
-    'C.NN':{color:'green', badge:'C-4', name:'이야기 C-4', sub:'NO → NO', kind:'t'},
-    'D':{color:'purple', badge:'D', name:'이야기 D', sub:'결말', kind:'t'}
+    'A':{color:'red', badge:'기', name:'이야기 기', sub:'기 · 시작', kind:'q'},
+    'B.Y':{color:'orange', badge:'승-1', name:'이야기 승-1', sub:'기에서 YES를 골랐을 때', kind:'q'},
+    'B.N':{color:'orange', badge:'승-2', name:'이야기 승-2', sub:'기에서 NO를 골랐을 때', kind:'q'},
+    'C.YY':{color:'green', badge:'전-1', name:'이야기 전-1', sub:'승-1에서 YES를 골랐을 때', kind:'t'},
+    'C.YN':{color:'green', badge:'전-2', name:'이야기 전-2', sub:'승-1에서 NO를 골랐을 때', kind:'t'},
+    'C.NY':{color:'green', badge:'전-3', name:'이야기 전-3', sub:'승-2에서 YES를 골랐을 때', kind:'t'},
+    'C.NN':{color:'green', badge:'전-4', name:'이야기 전-4', sub:'승-2에서 NO를 골랐을 때', kind:'t'},
+    'D':{color:'purple', badge:'결', name:'이야기 결', sub:'결 · 결말', kind:'t'}
   };
   var ALL_NODES = ['A','B.Y','B.N','C.YY','C.YN','C.NY','C.NN','D'];
 
   var TABS = [
-    {key:'A', letter:'A', name:'시작', color:'red', nodes:['A'],
-     hint:'이야기의 첫 장면이에요. 그림과 대사, 질문, YES·NO 버튼에 들어갈 말을 적어요.'},
-    {key:'B', letter:'B', name:'중간', color:'orange', nodes:['B.Y','B.N'],
-     hint:'YES를 고르면 B-1, NO를 고르면 B-2로 이어져요. 두 갈래 이야기를 각각 만들어요.'},
-    {key:'C', letter:'C', name:'반전', color:'green', nodes:['C.YY','C.YN','C.NY','C.NN'],
-     hint:'두 번 고른 길마다 다른 반전 장면이 펼쳐져요. 네 칸을 모두 채워요.'},
-    {key:'D', letter:'D', name:'결말', color:'purple', nodes:['D'],
-     hint:'어떤 선택을 해도 마지막에는 이 결말에 도착해요. 이야기를 멋지게 마무리해요.'}
+    {key:'A', letter:'기', name:'시작', color:'red', nodes:['A'],
+     hint:'이야기의 첫 장면(기)이에요. 그림과 대사, 질문, YES·NO 버튼에 들어갈 말을 적어요.'},
+    {key:'B', letter:'승', name:'전개', color:'orange', nodes:['B.Y','B.N'],
+     hint:'기에서 YES를 고르면 승-1, NO를 고르면 승-2로 이어져요. 두 갈래 이야기를 각각 만들어요.'},
+    {key:'C', letter:'전', name:'변화', color:'green', nodes:['C.YY','C.YN','C.NY','C.NN'],
+     hint:'YES·NO를 두 번 고른 뒤 벌어지는 일이에요! (대사만 쓰기)<br>· 전-1 = 승-1에서 YES를 골랐을 때<br>· 전-2 = 승-1에서 NO를 골랐을 때<br>· 전-3 = 승-2에서 YES를 골랐을 때<br>· 전-4 = 승-2에서 NO를 골랐을 때'},
+    {key:'D', letter:'결', name:'결말', color:'purple', nodes:['D'],
+     hint:'어떤 선택을 해도 마지막에는 이 결말(결)에 도착해요. 이야기를 멋지게 마무리해요.'}
   ];
   var ROUTES = {
-    YY:{name:'1번 루트', mark:'YES → YES'},
-    YN:{name:'2번 루트', mark:'YES → NO'},
-    NY:{name:'3번 루트', mark:'NO → YES'},
-    NN:{name:'4번 루트', mark:'NO → NO'}
+    YY:{name:'1번 루트', mark:'전-1 · YES → YES'},
+    YN:{name:'2번 루트', mark:'전-2 · YES → NO'},
+    NY:{name:'3번 루트', mark:'전-3 · NO → YES'},
+    NN:{name:'4번 루트', mark:'전-4 · NO → NO'}
   };
   var ROUTE_ORDER = ['YY','YN','NY','NN'];
 
@@ -386,14 +387,17 @@
     return getNode(pathStr.slice(0, i))[pathStr.slice(i + 1)];
   }
   function foundCount(){ return Object.keys(foundSet).length; }
-  function pathMark(path){
-    return (path.charAt(0) === 'Y' ? 'YES' : 'NO') + ' → ' + (path.charAt(1) === 'Y' ? 'YES' : 'NO');
-  }
   function cBadge(path){
-    if(path === 'YY') return 'C-1';
-    if(path === 'YN') return 'C-2';
-    if(path === 'NY') return 'C-3';
-    return 'C-4';
+    if(path === 'YY') return '전-1';
+    if(path === 'YN') return '전-2';
+    if(path === 'NY') return '전-3';
+    return '전-4';
+  }
+  function cDesc(path){
+    if(path === 'YY') return '승-1에서 YES를 골랐을 때';
+    if(path === 'YN') return '승-1에서 NO를 골랐을 때';
+    if(path === 'NY') return '승-2에서 YES를 골랐을 때';
+    return '승-2에서 NO를 골랐을 때';
   }
 
   var toastTimer = null;
@@ -647,7 +651,7 @@
 
   /* ===== 플레이 모드 ===== */
   function pipsHtml(cur){
-    var items = [['A','red'],['B','orange'],['C','green'],['D','purple']];
+    var items = [['기','red'],['승','orange'],['전','green'],['결','purple']];
     var h = '<div class="pips" aria-label="이야기 순서">';
     for(var i = 0; i < items.length; i++){
       var n = i + 1;
@@ -661,7 +665,7 @@
   function cardHtml(color, badge, title, tag, node){
     var h = '<section class="card ' + color + '">' +
       '<div class="card-head">' +
-        '<span class="badge">' + badge + '</span>' +
+        '<span class="badge' + (badge.length > 1 ? ' sm' : '') + '">' + badge + '</span>' +
         '<span class="card-title">' + title + '</span>' +
         '<span class="card-tag">' + tag + '</span>' +
       '</div>' +
@@ -709,21 +713,21 @@
     if(play.step === 1){
       var a = game.A;
       html = pipsHtml(1) +
-        cardHtml('red', 'A', '이야기 A', '시작', a) +
+        cardHtml('red', '기', '이야기 기', '기 · 시작', a) +
         qHtml(pick(a.question, DEF.question)) +
         choicesHtml(pick(a.yes, DEF.yes), pick(a.no, DEF.no));
     } else if(play.step === 2){
       var first = play.path.charAt(0);
       var b = first === 'Y' ? game.B.Y : game.B.N;
       html = pipsHtml(2) +
-        cardHtml('orange', first === 'Y' ? 'B-1' : 'B-2', '이야기 B', first === 'Y' ? 'YES 눌렀을 때' : 'NO 눌렀을 때', b) +
+        cardHtml('orange', first === 'Y' ? '승-1' : '승-2', '이야기 승', first === 'Y' ? '기에서 YES를 골랐을 때' : '기에서 NO를 골랐을 때', b) +
         qHtml(pick(b.question, DEF.question)) +
         choicesHtml(pick(b.yes, DEF.yes), pick(b.no, DEF.no));
     } else {
       var c = game.C[play.path];
       html = pipsHtml(3) +
-        cardHtml('green', cBadge(play.path), '이야기 C', pathMark(play.path), c) +
-        '<button type="button" class="bigbtn" data-action="toend">✨ 결말 보기 (이야기 D)</button>';
+        cardHtml('green', cBadge(play.path), '이야기 전', cDesc(play.path), c) +
+        '<button type="button" class="bigbtn" data-action="toend">✨ 결말 보기 (이야기 결)</button>';
     }
 
     html += '<div class="playfoot">' +
@@ -762,10 +766,10 @@
     var bNode = first === 'Y' ? game.B.Y : game.B.N;
     var cNode = game.C[path];
     var cutsData = [
-      {letter:'A', color:'red', icon:ICONS.A, name:'이야기 A', note:'시작', node:game.A},
-      {letter:'B', color:'orange', icon:ICONS.B, name:'이야기 B', note:first === 'Y' ? 'YES 눌렀을 때' : 'NO 눌렀을 때', node:bNode},
-      {letter:'C', color:'green', icon:ICONS.C, name:'이야기 C', note:R.mark, node:cNode},
-      {letter:'D', color:'purple', icon:ICONS.D, name:'이야기 D', note:'결말', node:game.D}
+      {letter:'기', color:'red', icon:ICONS.A, name:'이야기 기', note:'기 · 시작', node:game.A},
+      {letter:'승', color:'orange', icon:ICONS.B, name:'이야기 ' + (first === 'Y' ? '승-1' : '승-2'), note:first === 'Y' ? '기에서 YES를 골랐을 때' : '기에서 NO를 골랐을 때', node:bNode},
+      {letter:'전', color:'green', icon:ICONS.C, name:'이야기 ' + cBadge(path), note:cDesc(path), node:cNode},
+      {letter:'결', color:'purple', icon:ICONS.D, name:'이야기 결', note:'결 · 결말', node:game.D}
     ];
 
     var cuts = '<div class="cuts">';
@@ -802,14 +806,14 @@
         '<div class="found-big">4가지 루트 중 <b>' + n + '개</b> 발견!</div>' +
         '<div class="rchips">' + chips + '</div>' +
       '</section>' +
-      cardHtml('purple', 'D', '이야기 D', '공통 결말', game.D) +
+      cardHtml('purple', '결', '이야기 결', '공통 결말', game.D) +
       '<section class="summary">' +
-        '<div class="summary-title">📚 내가 만든 4컷 이야기 (A → B → C → D)</div>' +
+        '<div class="summary-title">📚 내가 만든 4컷 이야기 (기 → 승 → 전 → 결)</div>' +
         cuts +
       '</section>' +
       '<button type="button" class="bigbtn again" data-action="again">🔄 다른 선택으로 해 보기</button>' +
       '<button type="button" class="bigbtn fixbtn" data-action="fix">🛠️ 게임 고치기</button>' +
-      '<p class="hint">어떤 길로 가도 마지막 이야기 D에 닿아요. 다른 선택으로 다시 해 보면 새로운 과정을 발견할 수 있어요!</p>';
+      '<p class="hint">어떤 길로 가도 마지막 결말(이야기 결)에 닿아요. 다른 선택으로 다시 해 보면 새로운 과정을 발견할 수 있어요!</p>';
 
     app.innerHTML = html;
     window.scrollTo(0, 0);

@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#232A5C">
+<title>요괴 퇴마록 · 이야기 연결 카드</title>
+<!--
+  요괴 퇴마록 이야기 연결 아이디어 완성 카드 (1차시 · 교재 6~7쪽 도우미)
+  - 단일 HTML 파일. 외부 CDN·폰트·이미지 없음. CSS/JS 전부 이 파일 안에 있음.
+  - 저사양 7인치 안드로이드 태블릿 기준: backdrop-filter·움직이는 배경·파티클·애니메이션 없음.
+  - 그리기 도구·이미지 업로드·서버 전송·로그인·학생 이름 입력 없음.
+  - 이야기 구조: 공통 ① "전국에 요괴가 창궐했다." → 갈래 선택 → 공통 ⑤ "이후 나는 퇴마사가 되었다."
+    · 빨간색 라인(복수·수련): ①고정 ②고정 ③빈칸(대사+그림) ④빈칸(그림 아이디어) ⑤고정
+    · 파란색 라인(위기·각성): ①고정 ②빈칸(대사만, 그림은 교재 고정) ③빈칸(대사+그림) ④고정 ⑤고정
+  - 보기는 교재 원화 없이 색·번호 배지·힌트 문장으로만 구성.
+-->
+<script>window.__err=[];window.addEventListener('error',function(e){window.__err.push('error: '+(e.message||e.type)+' @'+(e.lineno||0));});window.addEventListener('unhandledrejection',function(e){window.__err.push('rejection: '+e.reason);});</script>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  [hidden]{display:none!important;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic','Nanum Gothic',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+    background:#F3ECDD;
+    color:#26233A;
+    min-height:100dvh;
+    display:flex;flex-direction:column;
+    word-break:keep-all;
+    overflow-wrap:anywhere;
+    -webkit-text-size-adjust:100%;
+  }
+  button{font-family:inherit;}
+  .top{background:#232A5C;color:#fff;position:sticky;top:0;z-index:20;box-shadow:0 3px 0 #151a3d;}
+  .top-inner{max-width:720px;margin:0 auto;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;}
+  .top h1{margin:0;font-size:19px;letter-spacing:-.3px;line-height:1.25;}
+  .top .sub{margin:2px 0 0;font-size:12.5px;color:#FFD23F;font-weight:800;}
+  .ghost{background:#FFD23F;color:#232A5C;border:0;border-radius:12px;padding:10px 12px;font-weight:900;font-size:14px;cursor:pointer;box-shadow:0 3px 0 #c79f1e;white-space:nowrap;}
+  .ghost:active{transform:translateY(2px);box-shadow:0 1px 0 #c79f1e;}
+  main{flex:1;display:flex;flex-direction:column;width:100%;max-width:720px;margin:0 auto;padding:12px 12px 0;}
+
+  /* ── 시작(노선 선택) 화면 ── */
+  .start{display:flex;flex-direction:column;gap:14px;padding-bottom:24px;}
+  .hero{background:#fff;border:3px solid #232A5C;border-radius:22px;padding:16px 16px 14px;box-shadow:0 5px 0 #232A5C;}
+  .hero-badge{display:inline-block;background:#FFD23F;border:2px solid #232A5C;border-radius:999px;padding:3px 12px;font-weight:900;font-size:13px;}
+  .hero h2{margin:10px 0 6px;font-size:24px;line-height:1.3;letter-spacing:-.4px;}
+  .lead{margin:0;font-size:15.5px;line-height:1.55;color:#4A4660;font-weight:600;}
+  .route-list{display:flex;flex-direction:column;gap:14px;}
+  .route-btn{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border-radius:22px;padding:16px 14px;cursor:pointer;border:3px solid #232A5C;background:#fff;color:#26233A;}
+  .route-btn.red{background:#FFF4F4;border-color:#E53935;box-shadow:0 6px 0 #B71C1C;}
+  .route-btn.blue{background:#F1F8FF;border-color:#1E88E5;box-shadow:0 6px 0 #0D47A1;}
+  .route-btn:active{transform:translateY(3px);box-shadow:0 3px 0 #232A5C;}
+  .swatch{width:32px;height:32px;flex:0 0 32px;border-radius:50%;border:5px solid #fff;}
+  .swatch.red{background:#E53935;box-shadow:0 0 0 3px #E53935;}
+  .swatch.blue{background:#1E88E5;box-shadow:0 0 0 3px #1E88E5;}
+  .route-main{flex:1;min-width:0;}
+  .route-name{display:block;font-size:21px;font-weight:900;letter-spacing:-.3px;}
+  .route-name small{font-size:13px;font-weight:800;margin-left:4px;}
+  .route-btn.red .route-name small{color:#B71C1C;}
+  .route-btn.blue .route-name small{color:#0D47A1;}
+  .route-desc{display:block;font-size:14px;line-height:1.45;color:#4A4660;margin-top:4px;font-weight:700;}
+  .route-flow{display:inline-block;margin-top:8px;font-size:13px;font-weight:900;padding:3px 10px;border-radius:999px;background:#fff;border:2px solid #232A5C;}
+  .route-btn.red .route-flow{border-color:#E53935;color:#B71C1C;}
+  .route-btn.blue .route-flow{border-color:#1E88E5;color:#0D47A1;}
+  .route-go{font-size:20px;font-weight:900;padding-left:2px;}
+  .route-btn.red .route-go{color:#E53935;}
+  .route-btn.blue .route-go{color:#1E88E5;}
+  .start-note{margin:0;text-align:center;font-size:13.5px;font-weight:700;color:#7A7590;line-height:1.5;}
+
+  /* ── 단계 화면 ── */
+  .step-wrap{display:flex;flex-direction:column;gap:10px;padding-bottom:14px;}
+  .stepbar{display:flex;justify-content:space-between;align-items:center;}
+  .route-pill{display:inline-flex;align-items:center;gap:6px;font-weight:900;font-size:14px;padding:5px 12px 5px 8px;border-radius:999px;border:2px solid;}
+  .route-pill.red{background:#FFEBEE;color:#B71C1C;border-color:#E53935;}
+  .route-pill.blue{background:#E3F2FD;color:#0D47A1;border-color:#1E88E5;}
+  .swatch-sm{width:14px;height:14px;border-radius:50%;display:inline-block;}
+  .swatch-sm.red{background:#E53935;}
+  .swatch-sm.blue{background:#1E88E5;}
+  .counter{font-weight:900;font-size:16px;color:#4A4660;}
+  .pips{display:flex;gap:8px;justify-content:center;}
+  .pip{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:14px;background:#fff;border:3px solid #CFC8B8;color:#9A93A8;}
+  .pip.past{border-color:#232A5C;color:#232A5C;}
+  .pip.cur.red{background:#E53935;border-color:#B71C1C;color:#fff;}
+  .pip.cur.blue{background:#1E88E5;border-color:#0D47A1;color:#fff;}
+
+  .step-card{background:#fff;border-radius:22px;border:3px solid #232A5C;box-shadow:0 5px 0 #232A5C;padding:14px 14px 16px;}
+  .step-card.red{border-color:#B71C1C;box-shadow:0 5px 0 #8E1414;}
+  .step-card.blue{border-color:#0D47A1;box-shadow:0 5px 0 #08306e;}
+  .step-tag{display:inline-block;font-weight:900;font-size:14px;padding:4px 12px;border-radius:999px;background:#232A5C;color:#FFD23F;}
+  .step-card.red .step-tag{background:#E53935;color:#fff;}
+  .step-card.blue .step-tag{background:#1E88E5;color:#fff;}
+  .fixed-big{font-size:27px;font-weight:900;line-height:1.4;text-align:center;padding:26px 6px 18px;letter-spacing:-.3px;}
+  .note{background:#FFF6D6;border:2px dashed #E0B400;border-radius:14px;padding:10px 12px;font-size:14px;font-weight:800;color:#5C4A00;line-height:1.5;}
+  .prompt{margin:12px 2px 10px;font-size:17px;font-weight:900;line-height:1.45;}
+  .fixed-line{margin-top:12px;background:#F4F1FF;border:2px solid #B9AEFF;border-radius:14px;padding:10px 12px;}
+  .fixed-line span{display:block;font-size:12.5px;font-weight:900;color:#6A5ACD;}
+  .fixed-line b{display:block;font-size:19px;margin-top:3px;line-height:1.4;}
+
+  .options{display:flex;flex-direction:column;gap:9px;}
+  .opt{display:flex;align-items:flex-start;gap:10px;width:100%;text-align:left;background:#F8F5EC;border:3px solid #D9D2BF;border-radius:16px;padding:11px 12px;cursor:pointer;color:#26233A;min-height:56px;}
+  .opt:active{background:#EFEAE0;}
+  .opt-num{flex:0 0 28px;width:28px;height:28px;border-radius:50%;background:#232A5C;color:#fff;font-weight:900;font-size:14px;display:flex;align-items:center;justify-content:center;margin-top:1px;}
+  .opt-body{display:flex;flex-direction:column;gap:5px;flex:1;min-width:0;}
+  .opt-text{font-size:16.5px;font-weight:800;line-height:1.42;}
+  .opt-hint{font-size:13.5px;font-weight:800;color:#6B5B00;background:#FFF3B8;border-radius:10px;padding:5px 8px;line-height:1.4;}
+  .step-card.red .opt.sel{border-color:#E53935;background:#FFF0F0;}
+  .step-card.red .opt.sel .opt-num{background:#E53935;}
+  .step-card.blue .opt.sel{border-color:#1E88E5;background:#EEF6FF;}
+  .step-card.blue .opt.sel .opt-num{background:#1E88E5;}
+
+  .direct-btn{margin-top:12px;width:100%;min-height:52px;border-radius:16px;border:3px dashed #8B84A0;background:#fff;font-weight:900;font-size:16.5px;color:#4A4660;cursor:pointer;}
+  .direct-btn.sel{border-style:solid;border-color:#232A5C;background:#FFF6D6;color:#232A5C;}
+  .direct-box{display:none;margin-top:10px;background:#F7F4EA;border:2px solid #D9D2BF;border-radius:16px;padding:12px;}
+  .direct-box.open{display:block;}
+  .field{display:block;margin-bottom:10px;}
+  .field:last-child{margin-bottom:0;}
+  .field span{display:block;font-size:13.5px;font-weight:900;color:#4A4660;margin-bottom:5px;}
+  .field small{font-weight:700;color:#8A8499;}
+  .field textarea,.field input{width:100%;font-family:inherit;font-size:17px;font-weight:700;padding:10px 12px;border-radius:12px;border:2px solid #C9C1AE;background:#fff;color:#26233A;line-height:1.45;}
+  .field textarea{resize:vertical;min-height:66px;}
+
+  .nav{position:sticky;bottom:0;z-index:15;display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#F3ECDD;border-top:2px solid #DDD4C0;margin:0 -12px;width:auto;}
+  .nav-spacer{flex:1.35;}
+  .btn{font-weight:900;border-radius:16px;min-height:54px;font-size:16.5px;cursor:pointer;border:3px solid #232A5C;padding:0 10px;}
+  .btn.prev{flex:1;background:#fff;color:#232A5C;box-shadow:0 4px 0 #232A5C;border-color:#232A5C;}
+  .btn.prev:disabled{opacity:.35;box-shadow:none;cursor:default;}
+  .btn.rand{flex:1.35;background:#FFD23F;color:#232A5C;box-shadow:0 4px 0 #B88A00;}
+  .btn.next{flex:1.4;background:#232A5C;color:#fff;box-shadow:0 4px 0 #0E1230;}
+  .btn.dim{opacity:.55;}
+  .btn:active:not(:disabled){transform:translateY(2px);}
+
+  /* ── 완성 화면 ── */
+  .done{display:flex;flex-direction:column;gap:12px;padding-bottom:22px;}
+  .done-head{background:#232A5C;color:#fff;border-radius:22px;padding:16px;text-align:center;box-shadow:0 5px 0 #151a3d;}
+  .done-title{font-size:26px;font-weight:900;letter-spacing:-.4px;}
+  .done-sub{margin-top:8px;}
+  .done-sub .route-pill{background:#fff;}
+  .done-guide{margin:10px 0 0;font-size:14.5px;line-height:1.5;color:#FFE98A;font-weight:800;}
+  .story{position:relative;display:flex;flex-direction:column;gap:12px;}
+  .cc{position:relative;display:flex;gap:10px;}
+  .cc.red{--accent:#E53935;--accent-d:#B71C1C;}
+  .cc.blue{--accent:#1E88E5;--accent-d:#0D47A1;}
+  .cc-rail{flex:0 0 46px;width:46px;position:relative;display:flex;justify-content:center;padding-top:8px;}
+  .cc-rail::after{content:'';position:absolute;left:50%;transform:translateX(-50%);top:46px;bottom:-22px;width:7px;background:var(--accent);border-radius:4px;z-index:1;}
+  .cc:last-child .cc-rail::after{display:none;}
+  .cc-dot{position:relative;z-index:2;width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:18px;color:#fff;background:var(--accent);border:4px solid #fff;box-shadow:0 3px 0 var(--accent-d);}
+  .cc-body{flex:1;min-width:0;background:#fff;border-radius:18px;border:3px solid #D9D2BF;padding:11px 12px 13px;box-shadow:0 4px 0 #D9D2BF;}
+  .cc.blank .cc-body{border-color:var(--accent);box-shadow:0 4px 0 var(--accent);}
+  .cc-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;}
+  .cc-tag{font-size:12.5px;font-weight:900;color:#fff;background:#8A84A0;border-radius:999px;padding:3px 9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .cc.blank .cc-tag{background:var(--accent);}
+  .cc-edit{font-weight:800;font-size:12.5px;border:2px solid #C9C1AE;background:#F8F5EC;border-radius:999px;padding:4px 9px;cursor:pointer;color:#4A4660;white-space:nowrap;flex:0 0 auto;}
+  .cc-label{font-size:12.5px;font-weight:900;color:#8A8499;margin-bottom:2px;}
+  .cc-line-text{font-size:20px;font-weight:900;line-height:1.4;letter-spacing:-.2px;}
+  .cc.fixed .cc-line-text{font-size:19px;}
+  .cc-scene{margin-top:9px;background:#FFF3B8;border:2px solid #E5B800;border-radius:12px;padding:8px 10px;}
+  .cc-scene-label{font-size:12.5px;font-weight:900;color:#7A5F00;}
+  .cc-scene-text{font-size:18px;font-weight:900;line-height:1.4;color:#3B3000;margin-top:2px;}
+  .cc-fixedart{margin-top:8px;font-size:13.5px;font-weight:800;color:#6B6780;background:#F4F1EA;border-radius:10px;padding:6px 9px;}
+  .done-actions{display:flex;gap:8px;margin-top:6px;}
+  .btn.big{min-height:58px;font-size:17px;flex:1;}
+  .btn.ghost{background:#fff;color:#232A5C;box-shadow:0 4px 0 #232A5C;}
+  .btn.primary{background:#232A5C;color:#FFD23F;box-shadow:0 4px 0 #0E1230;}
+  .done-foot{text-align:center;font-size:13px;font-weight:700;color:#7A7590;margin:2px 0 0;}
+
+  .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#232A5C;color:#fff;font-weight:800;font-size:14.5px;padding:10px 16px;border-radius:999px;opacity:0;pointer-events:none;z-index:50;max-width:90vw;text-align:center;box-shadow:0 4px 0 rgba(0,0,0,.35);}
+  .toast.show{opacity:1;}
+
+  @media (max-width:430px){
+    .top h1{font-size:17px;}
+    .hero h2{font-size:21px;}
+    .fixed-big{font-size:24px;}
+    .cc-line-text{font-size:18.5px;}
+    .cc-scene-text{font-size:16.5px;}
+    .opt-text{font-size:15.5px;}
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <div>
+      <h1>요괴 퇴마록 · 이야기 연결 카드</h1>
+      <p class="sub">1차시 · 6~7쪽 도우미</p>
+    </div>
+    <button id="homeBtn" class="ghost" hidden>↩ 노선 바꾸기</button>
+  </div>
+</header>
+<main id="app"></main>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+
+/* ===== 교재 6~7쪽 이야기 구조 ===== */
+var FIXED1 = { kind:'fixed', no:'①', tag:'정해진 대사', text:'전국에 요괴가 창궐했다.', note:'이 컷은 정해진 대사예요. 교재에 그대로 써요.' };
+var FIXED5 = { kind:'fixed', no:'⑤', tag:'정해진 대사', text:'이후 나는 퇴마사가 되었다.', note:'이 컷은 정해진 대사예요. 교재에 그대로 써요.' };
+
+var ROUTES = {
+  red: {
+    key:'red', name:'빨간색 라인', desc:'복수 · 수련 루트',
+    flowDesc:'마을을 불태운 요괴에게 복수심을 품고 열심히 수련해요.',
+    steps: [
+      FIXED1,
+      { kind:'fixed', no:'②', tag:'정해진 대사', text:'요괴들은 마을을 불태웠다.', note:'이 컷은 정해진 대사예요. 교재에 그대로 써요.' },
+      { kind:'blank', no:'③', mode:'both', tag:'내 대사 + 그릴 장면',
+        prompt:'불타는 마을에서 나는 무슨 일을 겪었을까요?',
+        options: [
+          { text:'나의 소중한 집과 재산도 불타버렸다.', hint:'불타는 집 앞에서 깜짝 놀라 주저앉은 주인공' },
+          { text:'아끼던 반려동물과 뿔뿔이 흩어졌다.', hint:'연기 속에서 강아지·고양이를 부르며 찾는 모습' },
+          { text:'할아버지가 남긴 부적 상자만 겨우 챙겨 나왔다.', hint:'낡은 상자를 꼭 끌어안고 뛰쳐나오는 장면' },
+          { text:'어린 동생을 지키려다 요괴와 맞부딪혔다.', hint:'동생을 등 뒤로 감싸고 요괴를 노려보는 뒷모습' },
+          { text:'마을의 마지막 희망이었던 사당마저 무너졌다.', hint:'부서진 기둥 사이로 빛나는 부적 조각을 줍는 손' }
+        ] },
+      { kind:'blank', no:'④', mode:'scene', tag:'그릴 장면 아이디어',
+        fixedLine:'분노에 찬 나는 열심히 수련했다.',
+        prompt:'어떻게 수련했는지 그릴 장면을 골라요.',
+        options: [
+          { text:'폭포 밑에서 눈을 감고 정신을 집중한다' },
+          { text:'밤새 부적 100장을 직접 그리며 연습한다' },
+          { text:'산속 공터에서 목검을 휘두르며 땀을 흘린다' },
+          { text:'할아버지의 고서를 펴 놓고 주문을 외운다' },
+          { text:'온몸에 부적을 두르고 불꽃 기운을 모아 본다' }
+        ] },
+      FIXED5
+    ]
+  },
+  blue: {
+    key:'blue', name:'파란색 라인', desc:'위기 · 각성 루트',
+    flowDesc:'검은 요괴에게 몰려 위기를 넘기고 퇴마사가 돼요.',
+    steps: [
+      FIXED1,
+      { kind:'blank', no:'②', mode:'line', tag:'내 대사만 (그림은 교재 그대로)',
+        prompt:'검은 요괴가 붉은 기탄을 쏘려 해요! 이 순간 나는 무슨 말을 했을까요?',
+        options: [
+          { text:'한 요괴에게 궁지에 몰려 공격받기 직전..!!' },
+          { text:'꼼짝 못 하겠어! 피할 곳이 없다!' },
+          { text:'저 붉은 빛… 맞으면 큰일 나는데?!' },
+          { text:'누구 없어요? 이대로 당할 순 없어!' },
+          { text:'눈앞이 깜깜하다… 이게 끝인가?!' }
+        ] },
+      { kind:'blank', no:'③', mode:'both', tag:'내 대사 + 그릴 장면',
+        prompt:'위기에서 어떻게 벗어났을까요? 대사와 그림을 정해요.',
+        options: [
+          { text:'잠재된 퇴마사의 재능이 폭발해 겨우 도망쳤다!', hint:'온몸에서 푸른 빛이 뿜어져 나오며 튕겨 나가는 장면' },
+          { text:'주머니 속 부적이 빛나며 순간이동했다!', hint:'번쩍이는 빛과 함께 연기만 남기고 사라지는 모습' },
+          { text:'우연히 주운 부채로 바람을 일으켜 빠져나왔다!', hint:'큰 바람을 맞고 요괴가 뒤로 밀려나는 장면' },
+          { text:'정체불명의 작은 요괴가 길을 터 주어 탈출했다!', hint:'귀여운 요괴가 손을 잡고 샛길로 이끄는 모습' },
+          { text:'발밑의 낡은 문양이 빛나며 요괴를 잠시 막아 줬다!', hint:'빛나는 방패 벽 뒤에 숨어 숨을 고르는 주인공' }
+        ] },
+      { kind:'fixed', no:'④', tag:'정해진 대사', text:'무사히 집으로 피신했다.', note:'이 컷은 정해진 대사예요. 교재에 그대로 써요.' },
+      FIXED5
+    ]
+  }
+};
+
+/* ===== 상태 ===== */
+function newRS(){ return { idx:0, done:false, steps:[null,null,null,null,null] }; }
+var RS = { red:newRS(), blue:newRS() };
+var state = { screen:'start', route:null };
+
+function stepData(rk, i){
+  var rs = RS[rk];
+  if(!rs.steps[i]) rs.steps[i] = { choice:null, direct:false, text:'', hint:'', scene:'' };
+  return rs.steps[i];
+}
+function isAnswered(step, d){
+  if(step.kind !== 'blank') return true;
+  if(d.direct){
+    if(step.mode === 'scene') return d.scene.trim() !== '';
+    return d.text.trim() !== '';
+  }
+  return d.choice !== null && d.choice >= 0;
+}
+function contentOf(step, d){
+  if(step.mode === 'scene'){
+    return { line: step.fixedLine, scene: d.direct ? d.scene.trim() : step.options[d.choice].text };
+  }
+  if(step.mode === 'line'){
+    return { line: d.direct ? d.text.trim() : step.options[d.choice].text, scene: null };
+  }
+  if(d.direct){
+    return { line: d.text.trim(), scene: d.hint.trim() || '내가 생각한 장면을 그려요' };
+  }
+  var o = step.options[d.choice];
+  return { line: o.text, scene: o.hint };
+}
+function esc(s){
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+    return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c];
+  });
+}
+
+/* ===== 토스트 ===== */
+var toastTimer = null;
+function toast(msg){
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 2200);
+}
+
+var app = document.getElementById('app');
+var homeBtn = document.getElementById('homeBtn');
+homeBtn.addEventListener('click', function(){ state.route = null; renderStart(); window.scrollTo(0,0); });
+
+/* ===== 시작(노선 선택) 화면 ===== */
+function renderStart(){
+  state.screen = 'start';
+  state.route = null;
+  homeBtn.hidden = true;
+  var html = '<section class="start">' +
+    '<div class="hero">' +
+      '<span class="hero-badge">🗡️ 6~7쪽 도우미</span>' +
+      '<h2>이야기를 이어서 만들어 볼까요?</h2>' +
+      '<p class="lead">① 시작과 ⑤ 끝은 정해져 있어요. 가운데 빈칸을 골라 나만의 <b>요괴 퇴마록</b>을 완성해요!</p>' +
+    '</div>' +
+    '<div class="route-list">';
+  ['red','blue'].forEach(function(rk){
+    var R = ROUTES[rk];
+    var done = RS[rk].done;
+    html += '<button class="route-btn ' + rk + '" data-route="' + rk + '">' +
+      '<span class="swatch ' + rk + '"></span>' +
+      '<span class="route-main">' +
+        '<span class="route-name">' + R.name + ' <small>' + R.desc + '</small></span>' +
+        '<span class="route-desc">' + R.flowDesc + '</span>' +
+        '<span class="route-flow">① → ② → ③ → ④ → ⑤' + (done ? ' · ✓ 완성했어요' : '') + '</span>' +
+      '</span>' +
+      '<span class="route-go">▶</span>' +
+    '</button>';
+  });
+  html += '</div>' +
+    '<p class="start-note">라인을 고르면 5컷을 차례대로 정해요.<br>완성하면 한눈에 보는 카드가 나와요.</p>' +
+  '</section>';
+  app.innerHTML = html;
+  app.querySelectorAll('.route-btn').forEach(function(b){
+    b.addEventListener('click', function(){
+      var rk = b.dataset.route;
+      state.route = rk;
+      RS[rk].idx = 0;
+      if(RS[rk].done) renderDone(); else renderStep();
+      window.scrollTo(0,0);
+    });
+  });
+}
+
+/* ===== 단계 화면 ===== */
+function renderStep(){
+  state.screen = 'step';
+  var rk = state.route, R = ROUTES[rk], rs = RS[rk], i = rs.idx, step = R.steps[i];
+  homeBtn.hidden = false;
+
+  var pips = '';
+  R.steps.forEach(function(s, k){
+    var cls = 'pip';
+    if(k === i) cls += ' cur ' + rk; else if(k < i) cls += ' past';
+    pips += '<span class="' + cls + '">' + (k + 1) + '</span>';
+  });
+
+  var html = '<section class="step-wrap">' +
+    '<div class="stepbar">' +
+      '<span class="route-pill ' + rk + '"><span class="swatch-sm ' + rk + '"></span>' + R.name + '</span>' +
+      '<span class="counter">' + (i + 1) + ' / 5</span>' +
+    '</div>' +
+    '<div class="pips">' + pips + '</div>' +
+    '<div class="step-card ' + rk + ' ' + step.kind + '">';
+
+  if(step.kind === 'fixed'){
+    html += '<div class="step-tag">' + step.no + ' 컷 · ' + step.tag + '</div>' +
+      '<div class="fixed-big">“' + esc(step.text) + '”</div>' +
+      '<div class="note">📌 ' + step.note + '</div>';
+  } else {
+    var d = stepData(rk, i);
+    html += '<div class="step-tag">' + step.no + ' 컷 · ' + step.tag + '</div>';
+    if(step.mode === 'scene'){
+      html += '<div class="fixed-line"><span>이 컷의 대사는 정해져 있어요</span><b>“' + esc(step.fixedLine) + '”</b></div>';
+    }
+    html += '<p class="prompt">' + step.prompt + '</p>' +
+      '<div class="options">';
+    step.options.forEach(function(o, k){
+      var sel = (!d.direct && d.choice === k);
+      html += '<button class="opt' + (sel ? ' sel' : '') + '" data-opt="' + k + '">' +
+        '<span class="opt-num">' + (k + 1) + '</span>' +
+        '<span class="opt-body">' +
+          '<span class="opt-text">' + esc(o.text) + '</span>' +
+          (o.hint ? '<span class="opt-hint">🎨 그릴 장면: ' + esc(o.hint) + '</span>' : '') +
+        '</span>' +
+      '</button>';
+    });
+    html += '</div>' +
+      '<button class="direct-btn' + (d.direct ? ' sel' : '') + '" id="directBtn">✏️ 직접 쓰기</button>' +
+      '<div class="direct-box' + (d.direct ? ' open' : '') + '" id="directBox">';
+    if(step.mode === 'scene'){
+      html += '<label class="field"><span>그릴 장면을 직접 써 봐요</span>' +
+        '<textarea id="fScene" rows="2" placeholder="예: 새벽 마당에서 부적을 그리다 잠이 들었다">' + esc(d.scene) + '</textarea></label>';
+    } else if(step.mode === 'line'){
+      html += '<label class="field"><span>내 대사</span>' +
+        '<textarea id="fText" rows="2" placeholder="예: 으악! 저 붉은 빛이 날아온다!">' + esc(d.text) + '</textarea></label>';
+    } else {
+      html += '<label class="field"><span>내 대사</span>' +
+        '<textarea id="fText" rows="2" placeholder="예: 동생을 감싸고 요괴 앞에 섰다.">' + esc(d.text) + '</textarea></label>' +
+        '<label class="field"><span>그릴 장면 메모 <small>(선택)</small></span>' +
+        '<input id="fHint" type="text" placeholder="예: 불타는 집 앞에서 주저앉은 나" value="' + esc(d.hint) + '"></label>';
+    }
+    html += '</div>';
+  }
+  html += '</div></section>' +
+  '<div class="nav">' +
+    '<button class="btn prev" id="prevBtn"' + (i === 0 ? ' disabled' : '') + '>◀ 이전</button>' +
+    (step.kind === 'blank'
+      ? '<button class="btn rand" id="randBtn">🎲 랜덤 아이디어</button>'
+      : '<span class="nav-spacer"></span>') +
+    '<button class="btn next" id="nextBtn">' + (i === 4 ? '🎉 완성!' : '다음 ▶') + '</button>' +
+  '</div>';
+
+  app.innerHTML = html;
+  bindStep(rk, i, step);
+}
+
+function bindStep(rk, i, step){
+  var rs = RS[rk];
+  var d = stepData(rk, i);
+  var opts = Array.prototype.slice.call(document.querySelectorAll('.opt'));
+  var directBtn = document.getElementById('directBtn');
+  var directBox = document.getElementById('directBox');
+  var nextBtn = document.getElementById('nextBtn');
+  var prevBtn = document.getElementById('prevBtn');
+  var randBtn = document.getElementById('randBtn');
+
+  function updateNext(){
+    if(step.kind === 'blank' && !isAnswered(step, d)) nextBtn.classList.add('dim');
+    else nextBtn.classList.remove('dim');
+  }
+  updateNext();
+
+  opts.forEach(function(o){
+    o.addEventListener('click', function(){
+      var k = parseInt(o.dataset.opt, 10);
+      d.choice = k; d.direct = false;
+      opts.forEach(function(x){ x.classList.toggle('sel', x === o); });
+      if(directBtn) directBtn.classList.remove('sel');
+      if(directBox) directBox.classList.remove('open');
+      updateNext();
+    });
+  });
+
+  if(directBtn){
+    directBtn.addEventListener('click', function(){
+      d.direct = true; d.choice = null;
+      opts.forEach(function(x){ x.classList.remove('sel'); });
+      directBtn.classList.add('sel');
+      directBox.classList.add('open');
+      var f = document.getElementById('fText') || document.getElementById('fScene');
+      if(f) f.focus();
+      updateNext();
+    });
+  }
+
+  ['fText','fHint','fScene'].forEach(function(id){
+    var el = document.getElementById(id);
+    if(!el) return;
+    el.addEventListener('input', function(){
+      if(id === 'fText') d.text = el.value;
+      else if(id === 'fHint') d.hint = el.value;
+      else d.scene = el.value;
+      if(!d.direct){
+        d.direct = true; d.choice = null;
+        opts.forEach(function(x){ x.classList.remove('sel'); });
+        if(directBtn) directBtn.classList.add('sel');
+        if(directBox) directBox.classList.add('open');
+      }
+      updateNext();
+    });
+  });
+
+  if(randBtn){
+    randBtn.addEventListener('click', function(){
+      var n = step.options.length;
+      var k = Math.floor(Math.random() * n);
+      if(n > 1 && !d.direct && k === d.choice){
+        k = (k + 1 + Math.floor(Math.random() * (n - 1))) % n;
+      }
+      d.choice = k; d.direct = false;
+      opts.forEach(function(x, idx){ x.classList.toggle('sel', idx === k); });
+      directBtn.classList.remove('sel');
+      directBox.classList.remove('open');
+      updateNext();
+      if(opts[k] && opts[k].scrollIntoView) opts[k].scrollIntoView({ block:'nearest' });
+    });
+  }
+
+  prevBtn.addEventListener('click', function(){
+    if(i > 0){ rs.idx = i - 1; renderStep(); window.scrollTo(0,0); }
+  });
+
+  nextBtn.addEventListener('click', function(){
+    if(step.kind === 'blank' && !isAnswered(step, d)){
+      toast(step.mode === 'scene' ? '보기를 고르거나 ✏️ 직접 쓰기로 장면을 적어 보세요!' : '보기를 고르거나 ✏️ 직접 쓰기로 대사를 적어 보세요!');
+      return;
+    }
+    if(i === 4){ renderDone(); }
+    else { rs.idx = i + 1; renderStep(); window.scrollTo(0,0); }
+  });
+}
+
+/* ===== 완성 화면 (1~5컷 한눈에 보기) ===== */
+function renderDone(){
+  var rk = state.route, R = ROUTES[rk], rs = RS[rk];
+  var missing = -1;
+  for(var k = 0; k < R.steps.length; k++){
+    var s = R.steps[k];
+    if(s.kind === 'blank' && !isAnswered(s, stepData(rk, k))){ missing = k; break; }
+  }
+  if(missing >= 0){
+    rs.idx = missing; rs.done = false;
+    renderStep();
+    toast('아직 비어 있는 컷이 있어요!');
+    return;
+  }
+  rs.done = true;
+  state.screen = 'done';
+  homeBtn.hidden = false;
+
+  var html = '<section class="done">' +
+    '<div class="done-head">' +
+      '<div class="done-title">🎉 이야기 완성!</div>' +
+      '<div class="done-sub"><span class="route-pill ' + rk + '"><span class="swatch-sm ' + rk + '"></span>' + R.name + ' · ' + R.desc + '</span></div>' +
+      '<p class="done-guide">이 카드를 태블릿 옆에 두고, 교재 6~7쪽에 ①부터 차례대로 옮겨 그려요.</p>' +
+    '</div>' +
+    '<div class="story ' + rk + '">';
+
+  R.steps.forEach(function(s, k){
+    var isFixed = s.kind === 'fixed';
+    var lineText, sceneText = null, lineLabel = '', fixedArt = false;
+    if(isFixed){
+      lineText = s.text;
+    } else {
+      var c = contentOf(s, stepData(rk, k));
+      lineText = c.line; sceneText = c.scene || null;
+      if(s.mode === 'scene') lineLabel = '정해진 대사';
+      else lineLabel = '내 대사';
+      if(s.mode === 'line') fixedArt = true;
+    }
+    html += '<div class="cc ' + rk + ' ' + (isFixed ? 'fixed' : 'blank') + '">' +
+      '<div class="cc-rail"><div class="cc-dot">' + (k + 1) + '</div></div>' +
+      '<div class="cc-body">' +
+        '<div class="cc-head"><span class="cc-tag">' + s.no + ' 컷 · ' + s.tag + '</span>' +
+          '<button class="cc-edit" data-edit="' + k + '">✏️ 고치기</button></div>' +
+        (lineLabel ? '<div class="cc-label">' + lineLabel + '</div>' : '') +
+        '<div class="cc-line-text">“' + esc(lineText) + '”</div>' +
+        (sceneText ? '<div class="cc-scene"><div class="cc-scene-label">🎨 그릴 장면</div><div class="cc-scene-text">' + esc(sceneText) + '</div></div>' : '') +
+        (fixedArt ? '<div class="cc-fixedart">🖼 그림은 교재 그림 그대로!</div>' : '') +
+      '</div>' +
+    '</div>';
+  });
+
+  html += '</div>' +
+    '<div class="done-actions">' +
+      '<button class="btn big ghost" id="againBtn">처음으로 다시</button>' +
+      '<button class="btn big primary" id="otherBtn">다른 라인도 해 보기</button>' +
+    '</div>' +
+    '<p class="done-foot">✏️ 고치기를 누르면 그 컷을 다시 바꿀 수 있어요.</p>' +
+  '</section>';
+
+  app.innerHTML = html;
+  window.scrollTo(0,0);
+
+  app.querySelectorAll('.cc-edit').forEach(function(b){
+    b.addEventListener('click', function(){
+      rs.idx = parseInt(b.dataset.edit, 10);
+      renderStep();
+      window.scrollTo(0,0);
+    });
+  });
+  document.getElementById('againBtn').addEventListener('click', function(){
+    RS[rk] = newRS();
+    state.route = null;
+    renderStart();
+    window.scrollTo(0,0);
+  });
+  document.getElementById('otherBtn').addEventListener('click', function(){
+    state.route = null;
+    renderStart();
+    window.scrollTo(0,0);
+  });
+}
+
+renderStart();
+</script>
+</body>
+</html>

@@ -8,7 +8,9 @@
 <!--
   요괴 퇴마록 · YES / NO 선택형 스토리텔링 게임 (등현초 B반 3권 1차시 · 교재 5쪽 이야기 A~D 기반)
   - 단일 HTML 파일. 외부 CDN·폰트·이미지 0개. CSS/JS 전부 이 파일 안에 있음.
-  - 저사양 7인치 안드로이드 태블릿 기준: 흐림 효과·움직이는 배경·파티클·애니메이션 없음(정적 화면).
+  - 저사양 7인치 안드로이드 태블릿 기준: 흐림 효과(backdrop-filter/filter)·움직이는 배경·파티클 없음.
+    애니메이션은 질문 카드의 가벼운 반짝임(2프레임 border-color·opacity 변화)만 두었고, prefers-reduced-motion이면 끔니다.
+  - 선택 버튼(YES / NO)은 2열 grid로 한 줄에 나란히 놓입니다.
   - 교재 원화(투니코 저작물)는 넣지 않았습니다. 색(A 빨강·B 주황·C 초록·D 보라)과 배지 카드로만 꾸몄습니다.
   - 수렴형 구조: 시작 A와 결말 D는 어떤 선택이든 같고, 중간 과정(B·C)만 4가지 루트로 달라집니다.
     YES→YES 정석 / YES→NO 아슬아슬 / NO→YES 추리 / NO→NO 용기
@@ -68,16 +70,24 @@
   .story-text{margin:0;font-size:24px;line-height:1.5;font-weight:800;letter-spacing:-.4px;color:#23203A;}
 
   /* ── 질문 ── */
-  .q{background:#fff;border:3px solid #1B1F3B;border-radius:20px;padding:13px 16px 14px;box-shadow:0 5px 0 #1B1F3B;display:flex;gap:12px;align-items:flex-start;}
-  .q-mark{width:38px;height:38px;flex:0 0 38px;border-radius:50%;background:#FFD23F;border:2px solid #1B1F3B;display:flex;align-items:center;justify-content:center;font-size:21px;font-weight:900;color:#1B1F3B;}
+  .q{position:relative;background:#fff;border:3px solid #1B1F3B;border-radius:20px;padding:13px 16px 14px;box-shadow:0 5px 0 #1B1F3B;display:flex;gap:12px;align-items:flex-start;animation:q-twinkle-border 1.6s steps(1,end) infinite;}
+  .q-mark{width:38px;height:38px;flex:0 0 38px;border-radius:50%;background:#FFD23F;border:2px solid #1B1F3B;display:flex;align-items:center;justify-content:center;font-size:21px;font-weight:900;color:#1B1F3B;animation:q-twinkle-mark 1.6s steps(1,end) infinite;}
+  /* 반짝 효과: 저사양태블릿용 — blur·움직임·파티클 없이 border-color/opacity만, 2프레임(steps) 변화 */
+  .spark{position:absolute;line-height:1;pointer-events:none;user-select:none;}
+  .spark.s1{top:-12px;right:22px;font-size:20px;animation:spark-a 1.6s steps(1,end) infinite;}
+  .spark.s2{top:-10px;right:50px;font-size:14px;animation:spark-b 1.6s steps(1,end) infinite;}
+  @keyframes q-twinkle-border{0%,49.99%{border-color:#1B1F3B;}50%,100%{border-color:#E8900A;}}
+  @keyframes q-twinkle-mark{0%,49.99%{background:#FFD23F;}50%,100%{background:#FFF3B0;}}
+  @keyframes spark-a{0%,49.99%{opacity:1;}50%,100%{opacity:.25;}}
+  @keyframes spark-b{0%,49.99%{opacity:.25;}50%,100%{opacity:1;}}
   .q-label{font-size:12.5px;font-weight:900;color:#7A7590;letter-spacing:.5px;}
   .q-text{margin:3px 0 0;font-size:21px;font-weight:900;line-height:1.4;letter-spacing:-.3px;}
 
   /* ── YES / NO 버튼 ── */
-  .choices{display:flex;flex-direction:column;gap:12px;}
-  .choice{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border-radius:20px;border:3px solid;padding:13px 15px;color:#fff;min-height:78px;}
+  .choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:stretch;}
+  .choice{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:9px;width:100%;min-width:0;text-align:left;border-radius:20px;border:3px solid;padding:12px 12px 14px;color:#fff;min-height:92px;}
   .choice .yn{flex:0 0 auto;font-size:15px;padding:5px 10px;border-radius:999px;background:#fff;font-weight:900;white-space:nowrap;}
-  .choice .lbl{flex:1;min-width:0;font-size:21px;line-height:1.25;font-weight:900;letter-spacing:-.3px;}
+  .choice .lbl{flex:0 0 auto;min-width:0;max-width:100%;font-size:21px;line-height:1.25;font-weight:900;letter-spacing:-.3px;}
   .choice.yes{background:#22A352;border-color:#12602E;box-shadow:0 6px 0 #12602E;}
   .choice.yes .yn{color:#12602E;}
   .choice.no{background:#E5484D;border-color:#8A1F22;box-shadow:0 6px 0 #8A1F22;}
@@ -132,9 +142,17 @@
   @media (max-width:420px){
     .story-text{font-size:21px;}
     .q-text{font-size:19px;}
-    .choice .lbl{font-size:19px;}
+    .choices{gap:8px;}
+    .choice{padding:10px 10px 12px;min-height:84px;gap:7px;border-radius:18px;}
+    .choice .yn{font-size:13px;padding:4px 8px;}
+    .choice .lbl{font-size:17px;}
     .end-title{font-size:24px;}
     .found-big{font-size:18px;}
+  }
+
+  @media (prefers-reduced-motion:reduce){
+    .q,.q-mark,.spark.s1,.spark.s2{animation:none;}
+    .spark.s1,.spark.s2{opacity:1;}
   }
 </style>
 </head>
@@ -258,6 +276,8 @@
 
   function qHtml(q){
     return '<section class="q">' +
+      '<span class="spark s1" aria-hidden="true">✨</span>' +
+      '<span class="spark s2" aria-hidden="true">✨</span>' +
       '<span class="q-mark">?</span>' +
       '<div>' +
         '<div class="q-label">어떻게 할까요?</div>' +

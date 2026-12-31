@@ -286,7 +286,6 @@
   .dicebtn:active{transform:translateY(2px);}
 
   /* ── 완성 예시 미리보기 ── */
-  .hbtn.exv{background:#fff;color:#1B1F3B;}
   .exback{border-radius:999px;border:2px solid #0F1228;background:#FFD23F;color:#1B1F3B;font-weight:900;font-size:14px;padding:9px 13px;line-height:1.2;box-shadow:0 3px 0 #0F1228;white-space:nowrap;}
   .exback:active{transform:translateY(2px);}
   .exbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#FFD23F;border:3px solid #1B1F3B;border-radius:18px;padding:10px 12px;box-shadow:0 4px 0 #1B1F3B;}
@@ -1434,7 +1433,7 @@
       '</section>' +
       cardHtml('purple', '결', '이야기 결', '공통 결말', game.D) +
       '<section class="summary">' +
-        '<div class="summary-title">📚 내가 만든 4컷 이야기 (기 → 승 → 전 → 결)</div>' +
+        '<div class="summary-title">📚 ' + (isEx ? '예시' : '내가 만든') + ' 4컷 이야기 (기 → 승 → 전 → 결)</div>' +
         cuts +
       '</section>' +
       (isEx ? '' : '<button type="button" class="bigbtn submit" data-action="submit">🎉 완성! 선생님께 제출하기</button>') +

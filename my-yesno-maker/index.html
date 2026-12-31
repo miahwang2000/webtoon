@@ -1200,9 +1200,9 @@
     ctx.fillStyle = dark; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(label, x + 9 + tw / 2, y + h / 2 + 1);
     var lx = x + 9 + tw + 10, lw = x + w - 10 - lx;
-    var fl = fitLine(ctx, text, lw, 21, 12, 900);
-    fontSet(ctx, 900, fl.size); ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText(fl.text, lx, y + h / 2 + 1);
+    var f = fitLines(ctx, text, lw, h - 14, 21, 11, 900, 1.12);
+    var total = f.lines.length * f.lineH;
+    drawTextLines(ctx, f.lines, lx, y + (h - total) / 2, f.lineH, f.size, '#fff', 900);
     ctx.restore();
   }
   function drawQuestion(ctx, qText, x, y, w, h, size, minSize){

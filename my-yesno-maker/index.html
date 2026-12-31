@@ -399,6 +399,9 @@
     'D':{color:'purple', badge:'결', name:'이야기 결', sub:'결 · 결말', kind:'t'}
   };
   var ALL_NODES = ['A','B.Y','B.N','C.YY','C.YN','C.NY','C.NN','D'];
+  /* 🎲 이 칸 채우기는 기(시작 A)와 결(결말 D)에만 둘 수 있어요 */
+  var ROLL_NODES = {A:true, D:true};
+  function canRoll(id){ return ROLL_NODES[id] === true; }
 
   var TABS = [
     {key:'A', letter:'기', name:'시작', color:'red', nodes:['A'],
@@ -1040,7 +1043,7 @@
         '</div>' +
       '</div>' +
       '<div class="mcard-body">' +
-        '<button type="button" class="dicebtn" data-action="roll" data-node="' + id + '" aria-label="' + meta.badge + ' 칸을 이번 이야기 주제로 채우기">🎲 이 칸 채우기</button>' +
+        (canRoll(id) ? '<button type="button" class="dicebtn" data-action="roll" data-node="' + id + '" aria-label="' + meta.badge + ' 칸을 이번 이야기 주제로 채우기">🎲 이 칸 채우기</button>' : '') +
         '<div class="imgwrap" id="imgbox-' + domId(id) + '">' + imgBoxHtml(id) + '</div>' +
         '<label class="fl">📖 대사</label>' +
         '<textarea class="ta" rows="2" maxlength="160" data-field="' + id + '.text" placeholder="이 장면에서 무슨 일이 일어났는지 적어요">' + esc(node.text) + '</textarea>';
@@ -1067,7 +1070,7 @@
         var on = THEMES[i].key === selectedTheme;
         h += '<button type="button" class="thchip' + (on ? ' on' : '') + '" data-action="setTheme" data-theme="' + THEMES[i].key + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + THEMES[i].icon + ' ' + esc(THEMES[i].label) + '</button>';
       }
-      h += '</div><div class="tnote">이야기 전체에 쓰는 주제예요. 🎲 이 칸 채우기는 모두 이 주제에서 골라요.</div>';
+      h += '</div><div class="tnote">이야기 전체에 쓰는 주제예요. 기(시작)와 결(결말)의 🎲 이 칸 채우기가 이 주제에서 골라요.</div>';
     }
     return h + '</section>';
   }
@@ -1121,6 +1124,7 @@
 
   /* ── 카드 한 칸만 주제 보기에서 채우기 (사진·다른 칸은 그대로) ── */
   function rollCard(id){
+    if(!canRoll(id)) return;
     var pools = THEME_POOLS[selectedTheme] || THEME_POOLS.school;
     var pool = pools[id];
     if(!pool || !pool.length) return;

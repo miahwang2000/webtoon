@@ -8,12 +8,14 @@
 <!--
   나만의 YES / NO 이야기 게임 메이커 (학생용)
   - 단일 HTML 파일. 외부 CDN·폰트·이미지·서버 0개. CSS/JS 전부 이 파일 안에 있음.
-  - 저사양 7인치 안드로이드 태블릿 기준: backdrop-filter·움직이는 배경·파티클 없음.
+  - 저사양 7인치 안드로이드 태블릿 기준: 흐림(blur) 필터·움직이는 배경·파티클 없음.
     애니메이션은 질문 카드의 가벼운 반짝임(2프레임 border-color·opacity 변화)만 두었고, prefers-reduced-motion이면 끕니다.
   - 선택 버튼(YES / NO)은 2열 grid로 한 줄에 나란히 놓입니다.
   - 수렴형 구조: 기(시작)와 결(결말)은 어떤 선택이든 같고, 승(전개)·전(변화) 과정만 4가지 루트로 달라집니다.
   - 고른 사진은 클라이언트 Canvas로 가로 최대 640px · 높이 최대 960px · JPEG 0.72로 줄여 data:image/jpeg로만 메모리에 둡니다.
-  - 서버 전송·로그인·학생 실명 입력 없음. 새로고침하면 처음부터입니다.
+  - 대문 페이지에서 학교·반·이름을 받아 localStorage(myYesnoStudent)에 기억합니다. 상단 학생 배지를 누르면 대문으로 돌아가 고칠 수 있고, 만든 이야기는 그대로 남습니다.
+  - 📤 제출하기: 8장 이야기 지도(1400×2350 JPEG)를 Canvas로 그려 Cloudinary(qmbonapf · preset stickman · folder yesno/class_*)로 보냅니다.
+  - 제출 외에는 서버 전송·로그인 없음. 새로고침하면 만든 이야기는 처음부터입니다.
 -->
 <script>window.__err=[];window.addEventListener('error',function(e){window.__err.push('error: '+(e.message||e.type)+' @'+(e.lineno||0));});window.addEventListener('unhandledrejection',function(e){window.__err.push('rejection: '+e.reason);});</script>
 <style>
@@ -218,8 +220,61 @@
   .cut-ph{width:76px;height:76px;flex:0 0 76px;border-radius:12px;border:3px dashed var(--c);background:#fff;display:flex;align-items:center;justify-content:center;font-size:32px;line-height:1;}
   .cut-text{margin:0;font-size:16px;line-height:1.45;font-weight:800;letter-spacing:-.2px;color:#23203A;flex:1;min-width:0;}
 
+  /* ── 대문 페이지 (입장) ── */
+  body.gate-open{overflow:hidden;}
+  .gate{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-start;justify-content:center;padding:14px 12px calc(14px + env(safe-area-inset-bottom));overflow-y:auto;background:#F4EEDD;background-image:radial-gradient(#E4DAC2 1.1px,transparent 1.1px);background-size:20px 20px;}
+  .gate.hide{display:none;}
+  .gate-card{width:100%;max-width:460px;margin:auto;background:#fff;border:4px solid #1B1F3B;border-radius:26px;box-shadow:0 8px 0 #1B1F3B;padding:20px 18px 16px;text-align:center;}
+  .gate-badges{display:flex;justify-content:center;align-items:center;gap:6px;margin:0 0 10px;}
+  .gate-badge{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:19px;color:#fff;border:3px solid var(--cd);background:var(--c);box-shadow:0 3px 0 var(--cd);}
+  .gate-badge.red{--c:#E53935;--cd:#8E1B18;}
+  .gate-badge.orange{--c:#F57C00;--cd:#9A4A00;}
+  .gate-badge.green{--c:#22A352;--cd:#12602E;}
+  .gate-badge.purple{--c:#7B3FE4;--cd:#4C1D95;}
+  .gate-arrow{color:#9A93A8;font-weight:900;font-size:18px;line-height:1;}
+  .gate-card h1{margin:0;font-size:25px;line-height:1.25;letter-spacing:-.5px;color:#1B1F3B;}
+  .gate-card .gsub{margin:6px 0 0;font-size:14px;font-weight:800;color:#6B6680;line-height:1.45;}
+  .glabel{display:block;text-align:left;font-size:14.5px;font-weight:900;color:#3A3556;margin:14px 0 6px;}
+  .chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;}
+  .chips.c3{grid-template-columns:repeat(3,minmax(0,1fr));}
+  .chip{border-radius:14px;border:3px solid #C9C2B0;background:#fff;color:#4A4560;font-weight:900;font-size:16px;padding:11px 4px;line-height:1.2;min-width:0;white-space:nowrap;}
+  .chip.on{background:#FFD23F;border-color:#1B1F3B;color:#1B1F3B;box-shadow:0 3px 0 #1B1F3B;}
+  .chip:active{transform:translateY(2px);}
+  .gate-name{display:block;width:100%;font-size:18px;font-weight:800;color:#23203A;background:#fff;border:3px solid #C9C2B0;border-radius:14px;padding:12px 13px;line-height:1.3;min-width:0;}
+  .gate-name::placeholder{color:#9A93A8;font-weight:700;}
+  .gate-name:focus{outline:none;border-color:#1B1F3B;box-shadow:0 0 0 3px #FFD23F;}
+  .gate-start{width:100%;margin-top:16px;border-radius:18px;border:3px solid #4C1D95;background:#7B3FE4;color:#fff;font-size:22px;font-weight:900;letter-spacing:-.3px;padding:16px 12px;box-shadow:0 6px 0 #4C1D95;line-height:1.2;}
+  .gate-start:active{transform:translateY(3px);}
+  .gate-back{display:inline-block;margin-top:6px;font-size:13px;font-weight:800;color:#6B6680;text-decoration:none;padding:8px 6px;}
+
+  /* ── 상단 학생 배지 (대문으로 돌아가기) ── */
+  .who-badge{display:inline-flex;align-items:center;gap:5px;max-width:100%;margin-top:3px;background:#FFD23F;color:#1B1F3B;border:2px solid #0F1228;border-radius:999px;padding:3px 10px;font-size:12.5px;font-weight:900;line-height:1.3;box-shadow:0 2px 0 #0F1228;vertical-align:top;}
+  .who-badge .who-txt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .who-badge:active{transform:translateY(1px);}
+
+  /* ── 제출 버튼 · 모달 ── */
+  .bigbtn.submit{background:#F57C00;border-color:#8A4400;box-shadow:0 6px 0 #8A4400;font-size:20px;}
+  .bigbtn.submit:active{transform:translateY(3px);}
+  .bbar2{display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);gap:8px;align-items:stretch;}
+  .bbar2 .bigbtn{padding:15px 6px;font-size:19px;white-space:nowrap;}
+  .modal{position:fixed;inset:0;z-index:70;background:rgba(15,18,40,.62);display:flex;align-items:center;justify-content:center;padding:14px;overflow-y:auto;}
+  .modal-card{width:100%;max-width:400px;margin:auto;background:#fff;border:4px solid #1B1F3B;border-radius:24px;box-shadow:0 8px 0 #0F1228;padding:16px 14px;text-align:center;}
+  .modal-title{font-size:21px;font-weight:900;color:#1B1F3B;line-height:1.3;letter-spacing:-.3px;}
+  .modal-msg{margin:8px 0 0;font-size:15px;font-weight:800;color:#4A4560;line-height:1.5;}
+  .modal-prev{display:block;width:100%;max-height:42dvh;object-fit:contain;background:#F4EEDD;border:3px solid #1B1F3B;border-radius:14px;margin:10px auto 0;}
+  .modal-acts{display:flex;flex-direction:column;gap:8px;margin-top:12px;}
+  .modal-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+  .mbtn{width:100%;min-width:0;border-radius:16px;border:3px solid #1B1F3B;background:#fff;color:#1B1F3B;font-size:16.5px;font-weight:900;padding:12px 8px;line-height:1.25;box-shadow:0 4px 0 #1B1F3B;}
+  .mbtn:active{transform:translateY(2px);}
+  .mbtn.pri{background:#7B3FE4;border-color:#4C1D95;color:#fff;box-shadow:0 4px 0 #4C1D95;}
+  .mbtn.dl{background:#FFD23F;color:#1B1F3B;}
+  .mbtn:disabled{opacity:.55;}
+
   @media (min-width:680px){
     .tabcards.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;}
+  }
+  @media (max-width:400px){
+    .bbar2 .bigbtn{font-size:17px;}
   }
   @media (max-width:420px){
     .top h1{font-size:17px;}
@@ -243,13 +298,48 @@
 </style>
 </head>
 <body class="is-make">
+
+<!-- ===================== 대문 페이지 (입장 화면) ===================== -->
+<div id="gate" class="gate" role="dialog" aria-modal="true" aria-labelledby="gateTitle">
+  <div class="gate-card">
+    <div class="gate-badges" aria-hidden="true">
+      <span class="gate-badge red">기</span><span class="gate-arrow">›</span><span class="gate-badge orange">승</span><span class="gate-arrow">›</span><span class="gate-badge green">전</span><span class="gate-arrow">›</span><span class="gate-badge purple">결</span>
+    </div>
+    <h1 id="gateTitle">나만의 YES/NO 이야기 게임</h1>
+    <p class="gsub">학교와 이름을 넣고 나만의 이야기를 만들어 보세요!</p>
+    <label class="glabel">🏫 학교</label>
+    <div class="chips" id="gateSchools" role="group" aria-label="학교 선택">
+      <button type="button" class="chip" data-school="등현초" aria-pressed="false">등현초</button>
+      <button type="button" class="chip" data-school="신남초" aria-pressed="false">신남초</button>
+      <button type="button" class="chip" data-school="신도림초" aria-pressed="false">신도림초</button>
+      <button type="button" class="chip" data-school="신미림초" aria-pressed="false">신미림초</button>
+    </div>
+    <label class="glabel">👥 반</label>
+    <div class="chips c3" id="gateClasses" role="group" aria-label="반 선택">
+      <button type="button" class="chip" data-cls="A반" aria-pressed="false">A반</button>
+      <button type="button" class="chip" data-cls="B반" aria-pressed="false">B반</button>
+      <button type="button" class="chip" data-cls="" aria-pressed="false">반 없음</button>
+    </div>
+    <label class="glabel" for="gateName">✏️ 이름</label>
+    <input type="text" class="gate-name" id="gateName" maxlength="12" placeholder="예: 홍길동" autocomplete="off" enterkeyhint="done">
+    <button type="button" class="gate-start" id="gateStart">만들기 시작 ▶</button>
+    <a class="gate-back" href="../">← 메인 메뉴로</a>
+  </div>
+</div>
+
 <header class="top" id="top"></header>
 <main id="app"></main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="bottombar" id="bottombar">
-  <div class="bottombar-inner">
+  <div class="bottombar-inner bbar2">
+    <button type="button" class="bigbtn submit" id="submitBarBtn">📤 제출하기</button>
     <button type="button" class="bigbtn" id="startGameBtn">🎮 내 게임 시작!</button>
   </div>
+</div>
+
+<!-- ===================== 제출 모달 ===================== -->
+<div class="modal" id="submitModal" hidden role="dialog" aria-modal="true" aria-labelledby="submitTitle">
+  <div class="modal-card" id="submitBody"></div>
 </div>
 
 <script>
@@ -360,11 +450,35 @@
   var play = {step:1, path:''};
   var foundSet = {};
 
+  /* ===== 대문(학생 정보) · 제출(Cloudinary unsigned) 설정 ===== */
+  var PROFILE_KEY = 'myYesnoStudent';
+  var SCHOOLS = ['등현초', '신남초', '신도림초', '신미림초'];
+  var CLOUDINARY_URL = 'https://api.cloudinary.com/v1_1/qmbonapf/image/upload';
+  var CLOUDINARY_UPLOAD_PRESET = 'stickman';
+  /* 제출 폴더 — 영문 통일: yesno/class_{sn|sd|dh|sm}[_{A|B}] (emoticon-maker 와 같은 학교·반 코드) */
+  var CLOUDINARY_FOLDER_MAP = {
+    '신남초A': 'class_sn_A', '신남초B': 'class_sn_B',
+    '신도림초A': 'class_sd_A', '신도림초B': 'class_sd_B',
+    '등현초A': 'class_dh_A', '등현초B': 'class_dh_B',
+    '신미림초A': 'class_sm_A', '신미림초B': 'class_sm_B',
+    '신남초': 'class_sn', '신도림초': 'class_sd',
+    '등현초': 'class_dh', '신미림초': 'class_sm'
+  };
+  var profile = readProfile();
+
   var topEl = document.getElementById('top');
   var app = document.getElementById('app');
   var toastEl = document.getElementById('toast');
   var bottombar = document.getElementById('bottombar');
   var startBtn = document.getElementById('startGameBtn');
+  var submitBarBtn = document.getElementById('submitBarBtn');
+  var gateEl = document.getElementById('gate');
+  var gateSchoolsEl = document.getElementById('gateSchools');
+  var gateClassesEl = document.getElementById('gateClasses');
+  var gateName = document.getElementById('gateName');
+  var submitModal = document.getElementById('submitModal');
+  var submitBody = document.getElementById('submitBody');
+  var gateSel = { school: '', cls: '' };
 
   /* ===== 도우미 ===== */
   function esc(s){
@@ -408,6 +522,83 @@
     toastTimer = setTimeout(function(){ toastEl.className = 'toast'; }, 2800);
   }
 
+  /* ===== 학생 정보 (대문 페이지) ===== */
+  function readProfile(){
+    try{
+      var p = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null');
+      if(p && p.school && p.name && SCHOOLS.indexOf(p.school) !== -1){
+        var cls = (p.cls === 'A반' || p.cls === 'B반') ? p.cls : '';
+        return { school: p.school, cls: cls, name: String(p.name).slice(0, 12) };
+      }
+    }catch(e){}
+    return null;
+  }
+  function saveProfile(school, cls, name){
+    profile = { school: school, cls: cls || '', name: name };
+    try{ localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); }catch(e){}
+  }
+  function whoText(){
+    if(!profile) return '학교 · 이름';
+    return profile.school + (profile.cls ? ' ' + clsLetter(profile.cls) : '') + ' · ' + profile.name;
+  }
+  function updateWhoBadge(){
+    var el = document.getElementById('whoTxt');
+    if(el) el.textContent = whoText();
+  }
+  function paintGateChips(){
+    var sc = gateSchoolsEl.querySelectorAll('.chip');
+    for(var i = 0; i < sc.length; i++){
+      var on = sc[i].getAttribute('data-school') === gateSel.school;
+      sc[i].className = 'chip' + (on ? ' on' : '');
+      sc[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    var cc = gateClassesEl.querySelectorAll('.chip');
+    for(var j = 0; j < cc.length; j++){
+      var on2 = cc[j].getAttribute('data-cls') === gateSel.cls;
+      cc[j].className = 'chip' + (on2 ? ' on' : '');
+      cc[j].setAttribute('aria-pressed', on2 ? 'true' : 'false');
+    }
+  }
+  function syncGateFromProfile(){
+    gateSel.school = profile ? profile.school : '';
+    gateSel.cls = profile ? (profile.cls || '') : '';
+    gateName.value = profile ? profile.name : '';
+    paintGateChips();
+  }
+  function openGate(){
+    syncGateFromProfile();
+    gateEl.classList.remove('hide');
+    document.body.classList.add('gate-open');
+  }
+  function closeGate(){
+    gateEl.classList.add('hide');
+    document.body.classList.remove('gate-open');
+    if(mode === 'make') renderTop(); else updateWhoBadge();
+  }
+  function onGateStart(){
+    var name = gateName.value.trim();
+    if(!gateSel.school){ toast('학교를 먼저 눌러 주세요!'); return; }
+    if(!name){ toast('이름을 입력해 주세요!'); try{ gateName.focus(); }catch(e){} return; }
+    saveProfile(gateSel.school, gateSel.cls, name);
+    closeGate();
+  }
+  gateSchoolsEl.addEventListener('click', function(e){
+    var el = e.target && e.target.closest ? e.target.closest('[data-school]') : null;
+    if(!el) return;
+    gateSel.school = el.getAttribute('data-school');
+    paintGateChips();
+  });
+  gateClassesEl.addEventListener('click', function(e){
+    var el = e.target && e.target.closest ? e.target.closest('[data-cls]') : null;
+    if(!el) return;
+    gateSel.cls = el.getAttribute('data-cls');
+    paintGateChips();
+  });
+  gateName.addEventListener('keydown', function(e){
+    if(e.key === 'Enter'){ e.preventDefault(); onGateStart(); }
+  });
+  document.getElementById('gateStart').addEventListener('click', onGateStart);
+
   /* ===== 상단 바 · 하단 바 ===== */
   function renderTop(){
     if(mode === 'make'){
@@ -415,7 +606,9 @@
         '<div class="top-inner">' +
           '<div class="top-txt">' +
             '<h1>나만의 YES/NO 이야기 게임</h1>' +
-            '<p class="sub">내 그림으로 직접 만들고 친구와 플레이해요!</p>' +
+            '<button type="button" class="who-badge" id="whoBadge" title="학교·반·이름 바꾸기" aria-label="학교·반·이름 바꾸기">' +
+              '<span aria-hidden="true">🏫</span><span class="who-txt" id="whoTxt">' + esc(whoText()) + '</span><span aria-hidden="true">✏️</span>' +
+            '</button>' +
           '</div>' +
           '<div class="top-acts">' +
             '<button type="button" class="hbtn ex" id="fillExBtn">📝 예시로 채우기</button>' +
@@ -424,6 +617,7 @@
         '</div>';
       document.getElementById('fillExBtn').addEventListener('click', onFillExample);
       document.getElementById('clearBtn').addEventListener('click', onClearAll);
+      document.getElementById('whoBadge').addEventListener('click', openGate);
       document.body.className = 'is-make';
       bottombar.hidden = false;
     } else {
@@ -811,6 +1005,7 @@
         '<div class="summary-title">📚 내가 만든 4컷 이야기 (기 → 승 → 전 → 결)</div>' +
         cuts +
       '</section>' +
+      '<button type="button" class="bigbtn submit" data-action="submit">🎉 완성! 선생님께 제출하기</button>' +
       '<button type="button" class="bigbtn again" data-action="again">🔄 다른 선택으로 해 보기</button>' +
       '<button type="button" class="bigbtn fixbtn" data-action="fix">🛠️ 게임 고치기</button>' +
       '<p class="hint">어떤 길로 가도 마지막 결말(이야기 결)에 닿아요. 다른 선택으로 다시 해 보면 새로운 과정을 발견할 수 있어요!</p>';
@@ -818,6 +1013,510 @@
     app.innerHTML = html;
     window.scrollTo(0, 0);
   }
+
+  /* ================= 제출: 이야기 지도 캔버스 (1400×2350 JPEG) ================= */
+  var SHEET_W = 1400, SHEET_H = 2350;
+  var SHEET_FONT = "'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',sans-serif";
+  var EMOJI_FONT = "'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif";
+  var MAX_UPLOAD_BYTES = 600 * 1024;
+  var EMPTY_TEXT = '(아직 대사가 없어요)';
+  var SH = {
+    M:40, CW:1320, GUT:24, COLW:648,
+    BAN_Y:40, BAN_H:170,
+    R1_Y:252, R1_H:384,
+    R2_Y:690, R2_H:448,
+    R3A_Y:1184, R3_H:290,
+    R3B_Y:1518,
+    R4_Y:1856, R4_H:384,
+    FOOT_Y:2284
+  };
+  var SH_STAGE = {
+    red:{c:'#E53935', cd:'#8E1B18', bg:'#FFF1F1'},
+    orange:{c:'#F57C00', cd:'#9A4A00', bg:'#FFF5E6'},
+    green:{c:'#22A352', cd:'#12602E', bg:'#EAF8EE'},
+    purple:{c:'#7B3FE4', cd:'#4C1D95', bg:'#F3ECFF'}
+  };
+
+  function pad2(n){ return (n < 10 ? '0' : '') + n; }
+  function dateStamp(d){ return '' + d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()); }
+  function safeName(s, fallback){
+    var v = String(s || '').trim().replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, '_');
+    return v || fallback;
+  }
+  function clsLetter(cls){ return String(cls || '').replace(/^선택\s*안\s*함$/, '').replace(/반$/, '').trim(); }
+  function classKey(){ return (profile ? profile.school : '') + clsLetter(profile ? profile.cls : ''); }
+  function cloudFolder(){ return 'yesno/' + (CLOUDINARY_FOLDER_MAP[classKey()] || 'class_etc'); }
+  function ctxVal(s){ return String(s || '').replace(/[|=]/g, ' ').trim(); }
+
+  function rrect(ctx, x, y, w, h, r){
+    r = Math.max(0, Math.min(r, w / 2, h / 2));
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+  function fontSet(ctx, weight, size){ ctx.font = weight + ' ' + size + 'px ' + SHEET_FONT; }
+
+  /* 한글 줄바꿈: 띄어쓰기 기준(짧은 낱말)을 먼저 시도하고, 긴 낱말은 글자 단위로 넘김 */
+  function wrapLines(ctx, text, maxWidth){
+    var out = [];
+    var paras = String(text == null ? '' : text).split(/\n+/);
+    for(var p = 0; p < paras.length; p++){
+      var para = paras[p].replace(/\s+/g, ' ').trim();
+      if(!para) continue;
+      var line = '';
+      for(var i = 0; i < para.length; i++){
+        var ch = para.charAt(i);
+        if(line === '' || ctx.measureText(line + ch).width <= maxWidth){ line += ch; }
+        else {
+          var sp = line.lastIndexOf(' ');
+          if(sp > 0 && ch !== ' ' && line.length - sp <= 14){
+            out.push(line.slice(0, sp));
+            line = line.slice(sp + 1) + ch;
+          } else {
+            out.push(line);
+            line = (ch === ' ') ? '' : ch;
+          }
+        }
+      }
+      if(line) out.push(line);
+    }
+    return out.length ? out : [''];
+  }
+  /* 주어진 높이에 들어올 때까지 글자를 줄이고, 그래도 넘치면 말줄임 */
+  function fitLines(ctx, text, maxWidth, maxHeight, maxSize, minSize, weight, lh){
+    weight = weight || 800; lh = lh || 1.3;
+    var size = maxSize, lines = [];
+    for(; size > minSize; size--){
+      fontSet(ctx, weight, size);
+      lines = wrapLines(ctx, text, maxWidth);
+      if(lines.length * Math.round(size * lh) <= maxHeight) break;
+    }
+    fontSet(ctx, weight, size);
+    lines = wrapLines(ctx, text, maxWidth);
+    var lineH = Math.round(size * lh);
+    var maxLines = Math.max(1, Math.floor(maxHeight / lineH));
+    if(lines.length > maxLines){
+      lines = lines.slice(0, maxLines);
+      var last = lines[maxLines - 1];
+      while(last.length > 1 && ctx.measureText(last + '…').width > maxWidth) last = last.slice(0, -1);
+      lines[maxLines - 1] = last + '…';
+    }
+    return { size:size, lines:lines, lineH:lineH };
+  }
+  function fitLine(ctx, text, maxWidth, maxSize, minSize, weight){
+    weight = weight || 900;
+    text = String(text == null ? '' : text);
+    var size = maxSize;
+    for(; size > minSize; size--){
+      fontSet(ctx, weight, size);
+      if(ctx.measureText(text).width <= maxWidth) break;
+    }
+    fontSet(ctx, weight, size);
+    var t = text;
+    if(ctx.measureText(t).width > maxWidth){
+      while(t.length > 1 && ctx.measureText(t + '…').width > maxWidth) t = t.slice(0, -1);
+      t = t + '…';
+    }
+    return { size:size, text:t };
+  }
+  function drawTextLines(ctx, lines, x, y, lineH, size, color, weight){
+    fontSet(ctx, weight || 800, size);
+    ctx.fillStyle = color; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    for(var i = 0; i < lines.length; i++) ctx.fillText(lines[i], x, y + i * lineH);
+  }
+
+  function drawCardHead(ctx, x, y, w, headH, st, badge, title, pill, sub){
+    var r = headH >= 66 ? 21 : 23;
+    var cx = x + 14 + r, cy = y + headH / 2;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff'; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = st.cd; ctx.stroke();
+    ctx.fillStyle = st.cd; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    fontSet(ctx, 900, badge.length > 1 ? Math.round(r * 0.72) : Math.round(r * 1.05));
+    ctx.fillText(badge, cx, cy + 1);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    var tx = cx + r + 12;
+    ctx.fillStyle = '#fff';
+    if(sub){
+      fontSet(ctx, 900, 23); ctx.fillText(title, tx, y + headH * 0.33);
+      fontSet(ctx, 800, 14); ctx.fillStyle = 'rgba(255,255,255,.95)';
+      ctx.fillText(sub, tx, y + headH * 0.74);
+    } else {
+      fontSet(ctx, 900, 26); ctx.fillText(title, tx, cy + 1);
+    }
+    fontSet(ctx, 900, 18);
+    var pw = ctx.measureText(pill).width + 26, ph = 34;
+    var px = x + w - 14 - pw, py = cy - ph / 2;
+    rrect(ctx, px, py, pw, ph, 17); ctx.fillStyle = '#fff'; ctx.fill();
+    ctx.fillStyle = st.cd; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(pill, px + pw / 2, cy + 1);
+  }
+  function drawPanel(ctx, x, y, w, h, st, headH, badge, title, pill, sub){
+    ctx.save();
+    rrect(ctx, x, y + 7, w, h, 24); ctx.fillStyle = st.cd; ctx.fill();
+    rrect(ctx, x, y, w, h, 24); ctx.fillStyle = st.bg; ctx.fill();
+    ctx.save(); rrect(ctx, x, y, w, h, 24); ctx.clip();
+    ctx.fillStyle = st.c; ctx.fillRect(x, y, w, headH);
+    ctx.restore();
+    drawCardHead(ctx, x, y, w, headH, st, badge, title, pill, sub || '');
+    rrect(ctx, x + 2, y + 2, w - 4, h - 4, 22);
+    ctx.lineWidth = 4; ctx.strokeStyle = st.c; ctx.stroke();
+    ctx.restore();
+  }
+  function drawThumb(ctx, img, x, y, w, h, st, icon){
+    ctx.save();
+    rrect(ctx, x, y, w, h, 14); ctx.clip();
+    ctx.fillStyle = '#fff'; ctx.fillRect(x, y, w, h);
+    if(img && (img.naturalWidth || img.width)){
+      var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+      var sc = Math.max(w / iw, h / ih);
+      var sw = w / sc, sh = h / sc;
+      ctx.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, x, y, w, h);
+    } else {
+      ctx.fillStyle = st.c; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = Math.round(Math.min(w, h) * 0.42) + 'px ' + EMOJI_FONT;
+      ctx.fillText(icon, x + w / 2, y + h / 2 + 4);
+    }
+    ctx.restore();
+    rrect(ctx, x, y, w, h, 14);
+    ctx.lineWidth = 3;
+    if(img && (img.naturalWidth || img.width)){ ctx.strokeStyle = '#1B1F3B'; ctx.setLineDash([]); }
+    else { ctx.strokeStyle = st.c; ctx.setLineDash([9, 7]); }
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+  function drawChoice(ctx, x, y, w, h, kind, label, text){
+    var bg = kind === 'yes' ? '#22A352' : '#E5484D';
+    var dark = kind === 'yes' ? '#12602E' : '#8A1F22';
+    ctx.save();
+    rrect(ctx, x, y + 4, w, h, 14); ctx.fillStyle = dark; ctx.fill();
+    rrect(ctx, x, y, w, h, 14); ctx.fillStyle = bg; ctx.fill();
+    fontSet(ctx, 900, 17);
+    var tw = ctx.measureText(label).width + 22, th = h - 18;
+    rrect(ctx, x + 9, y + 9, tw, th, 10); ctx.fillStyle = '#fff'; ctx.fill();
+    ctx.fillStyle = dark; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(label, x + 9 + tw / 2, y + h / 2 + 1);
+    var lx = x + 9 + tw + 10, lw = x + w - 10 - lx;
+    var fl = fitLine(ctx, text, lw, 21, 12, 900);
+    fontSet(ctx, 900, fl.size); ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(fl.text, lx, y + h / 2 + 1);
+    ctx.restore();
+  }
+  function drawQuestion(ctx, qText, x, y, w, h, size, minSize){
+    var r = 18;
+    ctx.beginPath(); ctx.arc(x + r, y + h / 2, r, 0, Math.PI * 2);
+    ctx.fillStyle = '#FFD23F'; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = '#1B1F3B'; ctx.stroke();
+    ctx.fillStyle = '#1B1F3B'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    fontSet(ctx, 900, 22); ctx.fillText('?', x + r, y + h / 2 + 1);
+    var f = fitLines(ctx, qText, w - (r * 2 + 12), h, size, minSize, 900, 1.22);
+    var total = f.lines.length * f.lineH;
+    drawTextLines(ctx, f.lines, x + r * 2 + 12, y + Math.max(0, (h - total) / 2), f.lineH, f.size, '#1B1F3B', 900);
+  }
+
+  /* 기 · 결: 가로 넓은 카드 (그림 + 대사 + 질문 + YES/NO) */
+  function drawWideCard(ctx, node, img, x, y, w, h, st, badge, title, pill, icon){
+    drawPanel(ctx, x, y, w, h, st, 64, badge, title, pill, '');
+    var pad = 18;
+    var imgW = 330, imgH = h - 64 - pad * 2 - 8;
+    drawThumb(ctx, img, x + pad, y + 64 + pad, imgW, imgH, st, icon);
+    var tx = x + pad + imgW + 20;
+    var tw = w - pad - imgW - 20 - pad;
+    var ty = y + 64 + pad;
+    var f1 = fitLines(ctx, pick(node.text, EMPTY_TEXT), tw, 134, 30, 18, 800, 1.32);
+    drawTextLines(ctx, f1.lines, tx, ty, f1.lineH, f1.size, '#23203A', 800);
+    drawQuestion(ctx, pick(node.question, DEF.question), tx, ty + 140, tw, 56, 25, 16);
+    var cy = ty + 204, cw = (tw - 14) / 2;
+    drawChoice(ctx, tx, cy, cw, 50, 'yes', 'YES', pick(node.yes, DEF.yes));
+    drawChoice(ctx, tx + cw + 14, cy, cw, 50, 'no', 'NO', pick(node.no, DEF.no));
+  }
+  /* 승: 2열 카드 */
+  function drawBranchCard(ctx, node, img, x, y, w, h, st, badge, title, pill, icon){
+    drawPanel(ctx, x, y, w, h, st, 64, badge, title, pill, '');
+    var pad = 16, th = 220, imgW = 220;
+    var top = y + 64 + pad;
+    drawThumb(ctx, img, x + pad, top, imgW, th, st, icon);
+    var tx = x + pad + imgW + 14;
+    var tw = w - pad * 2 - imgW - 14;
+    var f1 = fitLines(ctx, pick(node.text, EMPTY_TEXT), tw, th, 24, 14, 800, 1.3);
+    drawTextLines(ctx, f1.lines, tx, top, f1.lineH, f1.size, '#23203A', 800);
+    var qy = top + th + 8;
+    drawQuestion(ctx, pick(node.question, DEF.question), x + pad, qy, w - pad * 2, 52, 22, 15);
+    var cy = qy + 52 + 8, cw = (w - pad * 2 - 12) / 2;
+    drawChoice(ctx, x + pad, cy, cw, 50, 'yes', 'YES', pick(node.yes, DEF.yes));
+    drawChoice(ctx, x + pad + cw + 12, cy, cw, 50, 'no', 'NO', pick(node.no, DEF.no));
+  }
+  /* 전: 2×2 카드 (대사만) */
+  function drawSmallCard(ctx, node, img, x, y, w, h, st, badge, title, pill, sub, icon){
+    drawPanel(ctx, x, y, w, h, st, 66, badge, title, pill, sub);
+    var pad = 14, th = 180;
+    var top = y + 66 + pad;
+    drawThumb(ctx, img, x + pad, top, th, th, st, icon);
+    var tx = x + pad + th + 14;
+    var tw = w - pad * 2 - th - 14;
+    var f1 = fitLines(ctx, pick(node.text, EMPTY_TEXT), tw, th, 23, 13, 800, 1.3);
+    drawTextLines(ctx, f1.lines, tx, top, f1.lineH, f1.size, '#23203A', 800);
+  }
+
+  function drawBanner(ctx, title, info){
+    var x = SH.M, y = SH.BAN_Y, w = SH.CW, h = SH.BAN_H;
+    rrect(ctx, x, y + 7, w, h, 28); ctx.fillStyle = '#0F1228'; ctx.fill();
+    rrect(ctx, x, y, w, h, 28); ctx.fillStyle = '#1B1F3B'; ctx.fill();
+    var letters = [['기','red'],['승','orange'],['전','green'],['결','purple']];
+    var d = 46, gap = 12, tot = 4 * d + 3 * gap;
+    var bx = x + w - 34 - tot, cy = y + 62;
+    for(var i = 0; i < 4; i++){
+      var st = SH_STAGE[letters[i][1]];
+      var cx = bx + d / 2 + i * (d + gap);
+      ctx.beginPath(); ctx.arc(cx, cy, d / 2, 0, Math.PI * 2);
+      ctx.fillStyle = st.c; ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = st.cd; ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      fontSet(ctx, 900, 21); ctx.fillText(letters[i][0], cx, cy + 1);
+      if(i < 3){
+        ctx.beginPath(); ctx.moveTo(cx + d / 2 + 2, cy); ctx.lineTo(cx + d / 2 + gap - 2, cy);
+        ctx.lineWidth = 4; ctx.strokeStyle = '#5A608F'; ctx.stroke();
+      }
+    }
+    var maxW = w - 72 - (tot + 50);
+    var ft = fitLine(ctx, title, maxW, 52, 28, 900);
+    fontSet(ctx, 900, ft.size); ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(ft.text, x + 36, y + 60);
+    var fi = fitLine(ctx, info, maxW, 29, 17, 800);
+    fontSet(ctx, 800, fi.size); ctx.fillStyle = '#FFD23F'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(fi.text, x + 36, y + 122);
+  }
+
+  function drawTreeLines(ctx){
+    function poly(pts, color){
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for(var i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.lineWidth = 6; ctx.strokeStyle = color; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      ctx.stroke();
+    }
+    var cx1 = SH.M + SH.COLW / 2;
+    var cx2 = SH.M + SH.CW - SH.COLW / 2;
+    var mid = SH.M + SH.CW / 2;
+    var g1 = SH.R1_Y + SH.R1_H, t2 = SH.R2_Y, yb1 = (g1 + t2) / 2;
+    poly([[mid, g1], [mid, yb1], [cx1, yb1], [cx1, t2]], SH_STAGE.orange.c);
+    poly([[mid, g1], [mid, yb1], [cx2, yb1], [cx2, t2]], SH_STAGE.orange.c);
+    poly([[cx1, SH.R2_Y + SH.R2_H], [cx1, SH.R3A_Y]], SH_STAGE.green.c);
+    poly([[cx1, SH.R3A_Y + SH.R3_H], [cx1, SH.R3B_Y]], SH_STAGE.green.c);
+    poly([[cx2, SH.R2_Y + SH.R2_H], [cx2, SH.R3A_Y]], SH_STAGE.green.c);
+    poly([[cx2, SH.R3A_Y + SH.R3_H], [cx2, SH.R3B_Y]], SH_STAGE.green.c);
+    var g3 = SH.R3B_Y + SH.R3_H, t4 = SH.R4_Y, yb2 = (g3 + t4) / 2;
+    poly([[cx1, g3], [cx1, yb2], [mid, yb2], [mid, t4]], SH_STAGE.purple.c);
+    poly([[cx2, g3], [cx2, yb2], [mid, yb2], [mid, t4]], SH_STAGE.purple.c);
+  }
+
+  function drawStorySheet(canvas, imgs){
+    canvas.width = SHEET_W; canvas.height = SHEET_H;
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#F4EEDD'; ctx.fillRect(0, 0, SHEET_W, SHEET_H);
+    var now = new Date();
+    var dateStr = now.getFullYear() + '-' + pad2(now.getMonth() + 1) + '-' + pad2(now.getDate());
+    var who = profile ? (profile.school + (profile.cls ? ' ' + profile.cls : '') + ' · ' + profile.name) : '학교 · 이름';
+    drawBanner(ctx, pick(game.title, '제목 없음'), who + ' · ' + dateStr);
+    drawTreeLines(ctx);
+    var A = SH_STAGE.red, B = SH_STAGE.orange, C = SH_STAGE.green, D = SH_STAGE.purple;
+    var M = SH.M, CW = SH.CW, COLW = SH.COLW, GUT = SH.GUT;
+    drawWideCard(ctx, game.A, imgs['A'], M, SH.R1_Y, CW, SH.R1_H, A, '기', '이야기 기', '기 · 시작', ICONS.A);
+    drawBranchCard(ctx, game.B.Y, imgs['B.Y'], M, SH.R2_Y, COLW, SH.R2_H, B, '승-1', '이야기 승-1', '기에서 YES', ICONS.B);
+    drawBranchCard(ctx, game.B.N, imgs['B.N'], M + COLW + GUT, SH.R2_Y, COLW, SH.R2_H, B, '승-2', '이야기 승-2', '기에서 NO', ICONS.B);
+    var r3 = [
+      { key:'YY', badge:'전-1', pill:'YES → YES', x:M, y:SH.R3A_Y },
+      { key:'NY', badge:'전-3', pill:'NO → YES', x:M + COLW + GUT, y:SH.R3A_Y },
+      { key:'YN', badge:'전-2', pill:'YES → NO', x:M, y:SH.R3B_Y },
+      { key:'NN', badge:'전-4', pill:'NO → NO', x:M + COLW + GUT, y:SH.R3B_Y }
+    ];
+    for(var i = 0; i < r3.length; i++){
+      drawSmallCard(ctx, game.C[r3[i].key], imgs['C.' + r3[i].key], r3[i].x, r3[i].y, COLW, SH.R3_H, C, r3[i].badge, '이야기 ' + r3[i].badge, r3[i].pill, cDesc(r3[i].key), ICONS.C);
+    }
+    drawWideCard(ctx, game.D, imgs['D'], M, SH.R4_Y, CW, SH.R4_H, D, '결', '이야기 결', '결 · 공통 결말', ICONS.D);
+    ctx.fillStyle = '#6B6680'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    fontSet(ctx, 800, 22);
+    ctx.fillText('기 · 승 · 전 · 결  |  나만의 YES/NO 이야기 지도', M + CW / 2, SH.FOOT_Y + 20);
+  }
+
+  function loadNodeImages(){
+    var out = {};
+    var jobs = [];
+    for(var i = 0; i < ALL_NODES.length; i++){
+      (function(id){
+        var src = getNode(id).img;
+        if(!src){ out[id] = null; return; }
+        jobs.push(new Promise(function(resolve){
+          var im = new Image();
+          im.onload = function(){ out[id] = im; resolve(); };
+          im.onerror = function(){ out[id] = null; resolve(); };
+          im.src = src;
+        }));
+      })(ALL_NODES[i]);
+    }
+    return Promise.all(jobs).then(function(){ return out; });
+  }
+  function buildStorySheetCanvas(){
+    return loadNodeImages().then(function(imgs){
+      var c = document.createElement('canvas');
+      drawStorySheet(c, imgs);
+      return c;
+    });
+  }
+
+  /* ================= 제출 (Cloudinary unsigned upload — emoticon-maker 와 같은 설정) ================= */
+  function nextPublicId(){
+    var stamp = dateStamp(new Date());
+    var base = safeName(profile.name, '이름') + '_' + stamp;
+    var key = 'myYesno_submits_' + stamp + '_' + safeName(profile.name, '이름');
+    var n = 0;
+    try{ n = parseInt(localStorage.getItem(key) || '0', 10) || 0; }catch(e){}
+    return { id: (n === 0 ? base : base + '_' + (n + 1)), key: key, n: n };
+  }
+  function markSubmitted(meta){
+    try{ localStorage.setItem(meta.key, String(meta.n + 1)); }catch(e){}
+  }
+  function canvasToBlob(c, type, quality){
+    return new Promise(function(resolve, reject){
+      try{
+        if(typeof c.toBlob === 'function'){
+          c.toBlob(function(b){ b ? resolve(b) : reject(new Error('blob')); }, type, quality);
+        } else {
+          var parts = c.toDataURL(type, quality).split(',');
+          var bin = atob(parts[1]), len = bin.length, arr = new Uint8Array(len);
+          for(var i = 0; i < len; i++) arr[i] = bin.charCodeAt(i);
+          resolve(new Blob([arr], { type: type }));
+        }
+      }catch(e){ reject(e); }
+    });
+  }
+  /* 교실 와이파이용: 0.85로 먼저, 600KB가 넘으면 화질을 조금씩 낮춤 */
+  function canvasToJpegBlob(c){
+    var qualities = [0.85, 0.78, 0.70, 0.62];
+    var i = 0, best = null;
+    function next(){
+      if(i >= qualities.length) return Promise.resolve(best);
+      var q = qualities[i++];
+      return canvasToBlob(c, 'image/jpeg', q).then(function(b){
+        if(!best || b.size < best.size) best = b;
+        if(b.size <= MAX_UPLOAD_BYTES) return b;
+        return next();
+      });
+    }
+    return next();
+  }
+  function buildSubmitForm(){
+    if(!profile || !profile.school || !profile.name) return Promise.reject(new Error('no profile'));
+    return buildStorySheetCanvas().then(function(c){
+      return canvasToJpegBlob(c).then(function(blob){
+        var pid = nextPublicId();
+        var f = new FormData();
+        f.append('file', blob, pid.id + '.jpg');
+        f.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
+        f.append('folder', cloudFolder());
+        f.append('public_id', pid.id);
+        f.append('context', 'student=' + ctxVal(profile.name) + '|school=' + ctxVal(profile.school) + '|className=' + ctxVal(profile.cls) + '|kind=yesno');
+        return { form: f, canvas: c, blob: blob, meta: pid };
+      });
+    });
+  }
+  function makePreviewUrl(canvas, maxW){
+    try{
+      var s = Math.min(1, maxW / canvas.width);
+      var pc = document.createElement('canvas');
+      pc.width = Math.max(1, Math.round(canvas.width * s));
+      pc.height = Math.max(1, Math.round(canvas.height * s));
+      var px = pc.getContext('2d');
+      px.fillStyle = '#F4EEDD'; px.fillRect(0, 0, pc.width, pc.height);
+      px.drawImage(canvas, 0, 0, pc.width, pc.height);
+      var u = pc.toDataURL('image/jpeg', 0.72);
+      pc.width = 0; pc.height = 0;
+      return u;
+    }catch(e){ return ''; }
+  }
+
+  var submitting = false;
+  var lastSheet = null;   /* { url, blob } — 저장 버튼용 */
+
+  function setModal(html){ submitBody.innerHTML = html; submitModal.hidden = false; }
+  function closeSubmitModal(){ submitModal.hidden = true; submitBody.innerHTML = ''; }
+  function successHtml(previewUrl){
+    return '<div class="modal-title" id="submitTitle">✅ 제출 완료!</div>' +
+      '<p class="modal-msg">선생님께 내 이야기 지도를 보냈어요.<br>내 태블릿에도 저장해 둘 수 있어요.</p>' +
+      (previewUrl ? '<img class="modal-prev" src="' + previewUrl + '" alt="내 이야기 지도 미리보기">' : '') +
+      '<div class="modal-acts">' +
+        '<button type="button" class="mbtn dl" data-mact="download">🖼 내 태블릿에도 저장</button>' +
+        '<div class="modal-row">' +
+          '<button type="button" class="mbtn" data-mact="continue">계속 플레이하기</button>' +
+          '<button type="button" class="mbtn pri" data-mact="close">확인</button>' +
+        '</div>' +
+      '</div>';
+  }
+  function failHtml(hasSheet){
+    return '<div class="modal-title" id="submitTitle">⚠️ 제출하지 못했어요</div>' +
+      '<p class="modal-msg">인터넷 연결을 확인하고 다시 눌러 주세요.<br>만든 이야기는 그대로 남아 있어요!</p>' +
+      '<div class="modal-acts">' +
+        (hasSheet ? '<button type="button" class="mbtn dl" data-mact="download">🖼 이미지로 저장</button>' : '') +
+        '<div class="modal-row">' +
+          '<button type="button" class="mbtn" data-mact="close">닫기</button>' +
+          '<button type="button" class="mbtn pri" data-mact="retry">📤 다시 제출</button>' +
+        '</div>' +
+      '</div>';
+  }
+  function downloadSheet(){
+    if(!lastSheet || !lastSheet.url){ toast('저장할 이미지가 없어요. 다시 제출해 주세요.'); return; }
+    var fname = safeName(classKey(), '학교') + '_' + safeName(profile ? profile.name : '', '이름') + '_YESNO이야기지도.jpg';
+    var a = document.createElement('a');
+    a.href = lastSheet.url; a.download = fname;
+    document.body.appendChild(a);
+    try{ a.click(); }catch(e){}
+    setTimeout(function(){ try{ document.body.removeChild(a); }catch(e){} }, 600);
+    toast('🖼 내 태블릿에도 저장했어요!');
+  }
+  function onSubmit(){
+    if(submitting) return;
+    if(!profile || !profile.school || !profile.name){ openGate(); toast('학교와 이름을 먼저 넣어 주세요!'); return; }
+    if(!hasAnyContent()){ toast('아직 만든 내용이 없어요. 내용을 먼저 채워 주세요!'); return; }
+    submitting = true;
+    if(lastSheet && lastSheet.objUrl && lastSheet.url){ try{ URL.revokeObjectURL(lastSheet.url); }catch(e){} }
+    lastSheet = null;
+    setModal('<div class="modal-title" id="submitTitle">📤 선생님께 제출하기</div>' +
+      '<p class="modal-msg">⏳ 선생님께 보내는 중...<br>잠시만 기다려 주세요!</p>' +
+      '<button type="button" class="mbtn" disabled>보내는 중…</button>');
+    buildSubmitForm().then(function(res){
+      var prevUrl = makePreviewUrl(res.canvas, 360);
+      var objUrl = '';
+      try{ objUrl = URL.createObjectURL(res.blob); }catch(e){}
+      if(!objUrl){ try{ objUrl = res.canvas.toDataURL('image/jpeg', 0.8); }catch(e){} }
+      lastSheet = { url: objUrl, blob: res.blob, objUrl: !!objUrl };
+      return fetch(CLOUDINARY_URL, { method: 'POST', body: res.form }).then(function(r){
+        if(!r.ok) throw new Error('upload ' + r.status);
+        return r.json();
+      }).then(function(){
+        markSubmitted(res.meta);
+        submitting = false;
+        setModal(successHtml(prevUrl));
+      });
+    }).catch(function(err){
+      window.__err.push('submit: ' + ((err && err.message) || err));
+      submitting = false;
+      setModal(failHtml(!!lastSheet));
+    });
+  }
+
+  /* ===== verification hooks ===== */
+  window.__yesno = {
+    getProfile: function(){ return profile ? JSON.parse(JSON.stringify(profile)) : null; },
+    cloudFolder: cloudFolder,
+    getGateState: function(){ return { school: gateSel.school, cls: gateSel.cls, name: gateName.value, open: !gateEl.classList.contains('hide') }; },
+    buildStorySheetCanvas: buildStorySheetCanvas,
+    buildSubmitForm: buildSubmitForm,
+    canvasToJpegBlob: function(c){ return canvasToJpegBlob(c).then(function(b){ return { size: b.size, type: b.type }; }); },
+    getGame: function(){ return JSON.parse(JSON.stringify(game)); }
+  };
 
   /* ===== 이벤트 (위임) ===== */
   app.addEventListener('input', function(e){
@@ -873,12 +1572,28 @@
       mode = 'make';
       renderTop();
       renderMaker();
+    } else if(act === 'submit'){
+      onSubmit();
     }
   });
 
   startBtn.addEventListener('click', onStart);
+  submitBarBtn.addEventListener('click', onSubmit);
+  submitModal.addEventListener('click', function(e){
+    var el = e.target && e.target.closest ? e.target.closest('[data-mact]') : null;
+    if(!el) return;
+    var act = el.getAttribute('data-mact');
+    if(act === 'close'){ closeSubmitModal(); }
+    else if(act === 'download'){ downloadSheet(); }
+    else if(act === 'retry'){ onSubmit(); }
+    else if(act === 'continue'){
+      closeSubmitModal();
+      if(mode === 'make') onStart();
+    }
+  });
 
   /* ===== 시작 ===== */
+  syncGateFromProfile();
   renderTop();
   renderMaker();
 })();

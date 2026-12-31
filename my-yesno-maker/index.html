@@ -1217,8 +1217,9 @@
     drawTextLines(ctx, f.lines, x + r * 2 + 12, y + Math.max(0, (h - total) / 2), f.lineH, f.size, '#1B1F3B', 900);
   }
 
-  /* 기 · 결: 가로 넓은 카드 (그림 + 대사 + 질문 + YES/NO) */
+  /* 기 · 결: 가로 넓은 카드 (그림 + 대사, 기에는 질문·YES/NO까지 · 결은 대사만) */
   function drawWideCard(ctx, node, img, x, y, w, h, st, badge, title, pill, icon){
+    var hasQ = (typeof node.question === 'string');
     drawPanel(ctx, x, y, w, h, st, 64, badge, title, pill, '');
     var pad = 18;
     var imgW = 330, imgH = h - 64 - pad * 2 - 8;
@@ -1226,8 +1227,11 @@
     var tx = x + pad + imgW + 20;
     var tw = w - pad - imgW - 20 - pad;
     var ty = y + 64 + pad;
-    var f1 = fitLines(ctx, pick(node.text, EMPTY_TEXT), tw, 134, 30, 18, 800, 1.32);
-    drawTextLines(ctx, f1.lines, tx, ty, f1.lineH, f1.size, '#23203A', 800);
+    var th = hasQ ? 134 : 230;
+    var f1 = fitLines(ctx, pick(node.text, EMPTY_TEXT), tw, th, hasQ ? 30 : 34, 18, 800, 1.32);
+    var tTop = hasQ ? ty : ty + Math.max(0, (th - f1.lines.length * f1.lineH) / 2);
+    drawTextLines(ctx, f1.lines, tx, tTop, f1.lineH, f1.size, '#23203A', 800);
+    if(!hasQ) return;
     drawQuestion(ctx, pick(node.question, DEF.question), tx, ty + 140, tw, 56, 25, 16);
     var cy = ty + 204, cw = (tw - 14) / 2;
     drawChoice(ctx, tx, cy, cw, 50, 'yes', 'YES', pick(node.yes, DEF.yes));

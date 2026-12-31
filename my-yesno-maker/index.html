@@ -1041,7 +1041,7 @@
         '</div>' +
       '</div>' +
       '<div class="mcard-body">' +
-        '<button type="button" class="dicebtn" data-action="roll" data-node="' + id + '" aria-label="' + meta.badge + ' 칸을 ' + esc(themeLabel(selectedTheme)) + ' 주제로 채우기">🎲 이 칸 채우기</button>' +
+        '<button type="button" class="dicebtn" data-action="roll" data-node="' + id + '" aria-label="' + meta.badge + ' 칸을 이번 이야기 주제로 채우기">🎲 이 칸 채우기</button>' +
         '<div class="imgwrap" id="imgbox-' + domId(id) + '">' + imgBoxHtml(id) + '</div>' +
         '<label class="fl">📖 대사</label>' +
         '<textarea class="ta" rows="2" maxlength="160" data-field="' + id + '.text" placeholder="이 장면에서 무슨 일이 일어났는지 적어요">' + esc(node.text) + '</textarea>';
@@ -1334,20 +1334,20 @@
 
     if(play.step === 1){
       var a = game.A;
-      html = pipsHtml(1) +
+      html += pipsHtml(1) +
         cardHtml('red', '기', '이야기 기', '기 · 시작', a) +
         qHtml(pick(a.question, DEF.question)) +
         choicesHtml(pick(a.yes, DEF.yes), pick(a.no, DEF.no));
     } else if(play.step === 2){
       var first = play.path.charAt(0);
       var b = first === 'Y' ? game.B.Y : game.B.N;
-      html = pipsHtml(2) +
+      html += pipsHtml(2) +
         cardHtml('orange', first === 'Y' ? '승-1' : '승-2', '이야기 승', first === 'Y' ? '기에서 YES를 골랐을 때' : '기에서 NO를 골랐을 때', b) +
         qHtml(pick(b.question, DEF.question)) +
         choicesHtml(pick(b.yes, DEF.yes), pick(b.no, DEF.no));
     } else {
       var c = game.C[play.path];
-      html = pipsHtml(3) +
+      html += pipsHtml(3) +
         cardHtml('green', cBadge(play.path), '이야기 전', cDesc(play.path), c) +
         '<button type="button" class="bigbtn" data-action="toend">✨ 결말 보기 (이야기 결)</button>';
     }
